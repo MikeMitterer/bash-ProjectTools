@@ -319,10 +319,11 @@ testSetupOhneIndexKlar() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# tag-* taggt nur lokal, auch mit push.followTags (BashLib ab T-14);
+# tag-* bumpt, taggt und committet CHANGELOG.md, alles nur lokal, auch mit
+# push.followTags (BashLib ab T-14, changelog --commit ab T-20);
 # veroeffentlicht wird von Hand mit git push --follow-tags.
 testTagPatchPushtNicht() {
-    local project="${fixture}/project" remote="${fixture}/remote.git" before after
+    local project="${fixture}/project" remote="${fixture}/remote.git" before after start
     git init -q --bare "${remote}"
     git -C "${project}" init -q -b master
     git -C "${project}" config user.name T
@@ -332,6 +333,7 @@ testTagPatchPushtNicht() {
     git -C "${project}" commit -q -m "chore: Ausgangsstand"
     git -C "${project}" remote add origin "${remote}"
     git -C "${project}" push -q -u origin master
+    start="$(git -C "${project}" rev-parse HEAD)"
     before="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
 
     runMake help
@@ -345,10 +347,22 @@ testTagPatchPushtNicht() {
     runMake tag-patch
     MAKE_ENV=()
     assertEquals "0" "${rc}" "tag-patch: Exit 0 mit BashLib"
-    assertEquals "1" "$(git -C "${project}" tag --points-at HEAD | grep -c '^v')" \
-        "tag-patch: Release-Tag lokal auf HEAD"
+    local tag
+    tag="$(git -C "${project}" tag --points-at HEAD~1 | grep '^v')"
+    assertEquals "1" "$(grep -c . <<< "${tag}")" "tag-patch: Release-Tag lokal auf dem Bump-Commit"
+    assertEquals "CHANGELOG.md" \
+        "$(git -C "${project}" diff-tree --no-commit-id --name-only -r HEAD)" \
+        "tag-patch: Changelog-Commit danach, nur CHANGELOG.md"
+    if [[ -n "${tag}" ]] && git -C "${project}" show HEAD:CHANGELOG.md | grep -qF "## ${tag}"; then
+        report 0 "tag-patch: Changelog nennt das neue Release"
+    else
+        report 1 "tag-patch: Changelog nennt das neue Release ${YELLOW}(${tag:-kein Tag} fehlt)${NC}"
+    fi
+    assertEquals "" "$(git -C "${project}" status --porcelain --untracked-files=no)" \
+        "tag-patch: Arbeitsbaum danach sauber"
     after="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
     assertEquals "${before}" "${after}" "tag-patch: nichts im Remote (weder Commit noch Tag)"
+    git -C "${project}" reset -q --hard "${start}"
     command rm -rf -- "${project}/.git" "${remote}"
 }
 
