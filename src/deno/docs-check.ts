@@ -197,7 +197,8 @@ const ENV_READS = [
   /process\.env\[['"]([A-Z][A-Z0-9_]+)/g,
   /import\.meta\.env\.([A-Z][A-Z0-9_]+)/g,
   /Deno\.env\.get\(['"]([A-Z][A-Z0-9_]+)/g,
-  /os\.environ(?:\.get)?\(?\[?['"]([A-Z][A-Z0-9_]+)/g,
+  // os.environ["X"], .get("X"), .pop("X") — pop liest und entfernt zugleich
+  /os\.environ(?:\.get|\.pop)?\(?\[?['"]([A-Z][A-Z0-9_]+)/g,
   // getenv (Python, PHP, C), Getenv/LookupEnv (Go), System.getenv (Java/Kotlin)
   /[Gg]etenv\(['"]([A-Z][A-Z0-9_]+)/g,
   /LookupEnv\(['"]([A-Z][A-Z0-9_]+)/g,

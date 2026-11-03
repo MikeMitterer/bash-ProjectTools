@@ -125,15 +125,25 @@ function fixture(): string {
   );
   // Code, dessen Umgebungsvariablen dokumentiert sein müssen: eine
   // dokumentiert, eine nicht, eine intern; Zuweisung und Test zählen nicht.
+  // os.environ.pop liest und entfernt zugleich: auch das ist eine Lesestelle.
   write(
     root,
     "svc/server.ts",
     "const port = process.env.SVC_PORT\nconst x = process.env.SVC_HIDDEN\n" +
       "const y = import.meta.env.SVC_INTERNAL\n",
   );
-  write(root, "svc/run.py", 'import os\nos.environ["SVC_CHILD"] = "1"\n');
+  write(
+    root,
+    "svc/run.py",
+    'import os\nos.environ["SVC_CHILD"] = "1"\n' +
+      'cd_file = os.environ.pop("SVC_CD_FILE", "")\ntoken = os.environ.pop("SVC_POPPED")\n',
+  );
   write(root, "svc/server.test.ts", "const t = process.env.SVC_TEST_ONLY\n");
-  write(root, "svcdocs/config.md", "# Config\n\n`SVC_PORT` sets the port.\n");
+  write(
+    root,
+    "svcdocs/config.md",
+    "# Config\n\n`SVC_PORT` sets the port, `SVC_POPPED` the token.\n",
+  );
   const git = (...args: string[]) =>
     new Deno.Command("git", { args: ["-C", root, ...args], stdout: "null", stderr: "null" })
       .outputSync();
@@ -328,6 +338,8 @@ const codeVariables = run(
   "SVC_INTERNAL|nur für Entwickler",
   "--internal-variable",
   "SVC_GONE|früher gebraucht",
+  "--internal-variable",
+  "SVC_CD_FILE|setzt die Shell-Funktion",
   "svcdocs",
 );
 const alerts = run("--root", root, "--max-alerts", "2", `${root}/ui/README.md`);
@@ -681,11 +693,17 @@ Deno.test("Variablen aus dem Code müssen dokumentiert oder intern sein", () => 
   );
   assert(lineFor(out, "SVC_INTERNAL").includes("intern: nur für Entwickler"), "intern mit Grund");
   assert(!out.includes("SVC_CHILD"), "Zuweisung liest nicht");
+  assert(lineFor(out, "SVC_POPPED").includes("dokumentiert in svcdocs/config.md"), out);
+  const popped = lineFor(out, "SVC_CD_FILE");
+  assert(
+    popped.includes("intern: setzt die Shell-Funktion") && !popped.includes("liest sie nicht"),
+    `os.environ.pop liest:\n${out}`,
+  );
   assert(!out.includes("SVC_TEST_ONLY"), "Tests zählen nicht");
   assert(lineFor(out, "SVC_GONE").includes("liest sie nicht mehr"), "veralteter Eintrag");
   assert(lineFor(out, "nirgends").includes("trifft keine Codedatei"), "Eintrag ohne Code");
   assert(
-    out.includes("3 Code-Variablen geprüft · 2 Probleme · 1 Hinweis"),
+    out.includes("5 Code-Variablen geprüft · 2 Probleme · 1 Hinweis"),
     `Zählung:\n${out}`,
   );
   assert(codeVariables.code === 1, "undokumentierte Variable lässt die Prüfung scheitern");
