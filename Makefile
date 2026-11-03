@@ -239,6 +239,14 @@ clean: ## Test- und Lint-Caches und Build-Reste löschen
 # semVerBump). tag-* bleibt lokal (BashLib ab v0.3.0); veröffentlicht wird von
 # Hand mit git push --follow-tags.
 
+# $(call release,major|minor|patch): bumpen, taggen und CHANGELOG.md committen,
+# alles nur lokal. Scheitert nur der Changelog, bleibt das Release:
+# changelog.sh --commit wiederholen, nicht erneut bumpen.
+define release
+	source "$${BASH_LIBS}/version.lib.sh" && semVerBump $(1) auto "" "$${MSG:-}"
+	@"$(PROJECT_TOOLS)/bash/changelog.sh" --commit
+endef
+
 ##@ Versionierung
 
 .PHONY: version
@@ -259,13 +267,13 @@ tags: ## Letzte 10 Tags mit Message anzeigen
 	@echo
 
 .PHONY: tag-major
-tag-major: precheck ## Version committen und lokal taggen, ohne Push — Major (X.y.z → X+1.0.0)  [MSG="..."] — Maintainer
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump major auto "" "$${MSG:-}"
+tag-major: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Major (X.y.z → X+1.0.0)  [MSG="..."] — Maintainer
+	$(call release,major)
 
 .PHONY: tag-minor
-tag-minor: precheck ## Version committen und lokal taggen, ohne Push — Minor (x.Y.z → x.Y+1.0)  [MSG="..."] — Maintainer
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump minor auto "" "$${MSG:-}"
+tag-minor: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Minor (x.Y.z → x.Y+1.0)  [MSG="..."] — Maintainer
+	$(call release,minor)
 
 .PHONY: tag-patch
-tag-patch: precheck ## Version committen und lokal taggen, ohne Push — Patch (x.y.Z → x.y.Z+1)  [MSG="..."] — Maintainer
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump patch auto "" "$${MSG:-}"
+tag-patch: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Patch (x.y.Z → x.y.Z+1)  [MSG="..."] — Maintainer
+	$(call release,patch)

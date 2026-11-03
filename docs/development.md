@@ -75,7 +75,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
-| `make tag-patch MSG="…"` | Version erhöhen, committen und lokal taggen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0). Veröffentlichen: `git push --follow-tags` |
+| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0) |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -159,6 +159,18 @@ Mindestversion aus `requires-python` auflösen lassen.
 Ein Release ist ein Tag `vX.Y.Z+JJMMTT.HHMM.hash` auf `master`, dessen
 Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
 Tag setzen, dann den Tag in `dependencies` anheben.
+
+`make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal: Bump
+und Version-Commit, Tag, danach der Changelog-Commit mit
+[`changelog --commit`](tools/changelog.md#einbindung-beim-release).
+Gepusht wird nichts; veröffentlicht wird danach von Hand:
+
+```bash
+git push --follow-tags
+```
+
+Scheitert nur der Changelog-Schritt, bleibt das Release:
+`src/bash/changelog.sh --commit` wiederholen, nicht erneut bumpen.
 
 [↑ Übersicht](#übersicht)
 
