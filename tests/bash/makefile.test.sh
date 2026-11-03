@@ -319,6 +319,39 @@ testSetupOhneIndexKlar() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
+# tag-* taggt nur lokal, auch mit push.followTags (BashLib ab T-14);
+# veroeffentlicht wird von Hand mit git push --follow-tags.
+testTagPatchPushtNicht() {
+    local project="${fixture}/project" remote="${fixture}/remote.git" before after
+    git init -q --bare "${remote}"
+    git -C "${project}" init -q -b master
+    git -C "${project}" config user.name T
+    git -C "${project}" config user.email t@example.invalid
+    git -C "${project}" config push.followTags true
+    git -C "${project}" add -A
+    git -C "${project}" commit -q -m "chore: Ausgangsstand"
+    git -C "${project}" remote add origin "${remote}"
+    git -C "${project}" push -q -u origin master
+    before="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
+
+    runMake help
+    if grep -E '^[[:space:]]+tag-(major|minor|patch)[[:space:]]' <<< "${output}" | grep -qi "pushen"; then
+        report 1 "help: tag-* versprechen keinen Push ${YELLOW}(pushen in der Beschreibung)${NC}"
+    else
+        report 0 "help: tag-* versprechen keinen Push"
+    fi
+
+    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+    runMake tag-patch
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "tag-patch: Exit 0 mit BashLib"
+    assertEquals "1" "$(git -C "${project}" tag --points-at HEAD | grep -c '^v')" \
+        "tag-patch: Release-Tag lokal auf HEAD"
+    after="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
+    assertEquals "${before}" "${after}" "tag-patch: nichts im Remote (weder Commit noch Tag)"
+    command rm -rf -- "${project}/.git" "${remote}"
+}
+
 testCleanEntferntBuildReste() {
     mkdir -p "${fixture}/project/build/lib" "${fixture}/project/src/python/demo.egg-info"
     runMake clean
@@ -349,6 +382,7 @@ runAll() {
     testSetupMitBashLibAusVenv
     testDenoAusVenv
     testSetupOhneIndexKlar
+    testTagPatchPushtNicht
     testCleanEntferntBuildReste
 
     echo

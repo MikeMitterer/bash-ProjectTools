@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 # changelog.py — Git-Releases als Markdown aufbereiten
 #
-# Aufruf: python3 src/python/changelog.py -g | -n | -p
+# Aufruf: python3 src/python/changelog.py -g | -n | -c
 # Standardbibliothek; Git-Zugriff liegt in projecttools/git_access/changelog.py.
 # Farben und Abstände: projecttools/colors.py, abgestimmt mit den Shell-Themes.
 # Beispiel: MAKE_THEME=ocean python3 changelog.py --help
@@ -77,10 +77,14 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         help=_("Print a preview without writing a file."),
     )
     action.add_argument(
-        "-p",
-        "--publish",
+        "-c",
+        "--commit",
         action="store_true",
-        help=_("Write, commit and push the changelog."),
+        help=_("Write and commit the changelog without pushing."),
+    )
+    # Alter Name für --commit, für bestehende Makefiles; pusht ebenso wenig.
+    action.add_argument(
+        "-p", "--publish", dest="commit", action="store_true", help=argparse.SUPPRESS
     )
     group.add_argument(
         "-o",
@@ -117,7 +121,7 @@ def validate_inputs(options: argparse.Namespace) -> GitRepository:
     if output.exists() and not output.is_file():
         raise ChangelogError(_("The output must be a regular file in an existing directory."))
     options.output = output
-    if options.publish:
+    if options.commit:
         # Fremde Änderungen nicht versehentlich in den Release-Commit aufnehmen.
         if repository.run(
             "status",
@@ -127,11 +131,10 @@ def validate_inputs(options: argparse.Namespace) -> GitRepository:
             ".",
             f":(exclude){output.relative_to(root)}",
         ):
-            raise ChangelogError(_("Commit or stash tracked changes before publishing."))
+            raise ChangelogError(_("Commit or stash tracked changes before committing."))
         if repository.run("diff", "--cached", "--name-only"):
-            raise ChangelogError(_("The Git index must be empty before publishing."))
+            raise ChangelogError(_("The Git index must be empty before committing."))
         repository.run("symbolic-ref", "--quiet", "HEAD")
-        repository.run("rev-parse", "--abbrev-ref", "@{upstream}")
     if not repository.releases():
         raise ChangelogError(_("No release tags found on the current branch."))
     return repository
@@ -225,8 +228,8 @@ def main(arguments: list[str]) -> int:
             print(content, end="")
         else:
             write_output(options.output, content)
-            if options.publish:
-                repository.publish(options.output)
+            if options.commit:
+                repository.commit_changelog(options.output)
             print(
                 Theme().indent_group
                 + Theme().style(
