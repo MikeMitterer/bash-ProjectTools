@@ -18,16 +18,17 @@ Paketinstallation.
 ```bash
 python3 "${PROJECT_TOOLS}/python/changelog.py" --dry-run
 python3 "${PROJECT_TOOLS}/python/changelog.py" --generate
-python3 "${PROJECT_TOOLS}/python/changelog.py" --publish
+python3 "${PROJECT_TOOLS}/python/changelog.py" --commit
 ```
 
 - **`-n`/`--dry-run`** zeigt die Datei nur, **`-g`/`--generate`** schreibt sie.
-- **`-p`/`--publish`** schreibt, committet ausschließlich diese Datei und pusht
-  den aktuellen Branch über dessen Upstream.  
-  Ein wiederholter Publish pusht erneut, erzeugt bei gleichem Inhalt aber
-  keinen neuen Commit. Fremde Änderungen an versionierten Dateien oder ein
-  gefüllter Git-Index verhindern Publish; die Ausgabedatei selbst darf lokal
-  geändert sein.
+- **`-c`/`--commit`** schreibt die Datei und committet ausschließlich sie, nur
+  lokal; gepusht wird nie.  
+  Ein Upstream ist nicht nötig. Ein wiederholter Aufruf erzeugt bei gleichem
+  Inhalt keinen neuen Commit. Fremde Änderungen an versionierten Dateien oder
+  ein gefüllter Git-Index verhindern den Commit; die Ausgabedatei selbst darf
+  lokal geändert sein. Der alte Name `-p`/`--publish` wirkt wie `--commit` und
+  pusht ebenfalls nicht mehr.
 - **`-o`/`--output`** wählt eine andere Datei innerhalb des Arbeitsbaums.
 
 Ohne Argumente oder mit `--help` erscheint nur die Hilfe. `LANGUAGE=en`
@@ -62,10 +63,15 @@ erzeugten Datei werden überschrieben.
 ## Einbindung beim Release
 
 Das konsumierende Makefile ruft nach einem erfolgreichen `semVerBump` das
-Skript mit `--publish` auf. Der Changelog-Commit liegt damit nach dem
-Release-Tag.
+Skript mit `--commit` auf. Bump, Tag und Changelog-Commit bleiben lokal; der
+Changelog-Commit liegt nach dem Release-Tag. Veröffentlicht wird danach von
+Hand:
 
-Scheitert dieser Schritt, bleibt das Release bestehen: nur `--publish`
+```bash
+git push --follow-tags
+```
+
+Scheitert der Changelog-Schritt, bleibt das Release bestehen: nur `--commit`
 wiederholen, nicht erneut bumpen. Hinterlässt ein abgebrochener Commit einen
 vorgemerkten Changelog, zuerst die Ursache beheben und den Commit gezielt
 abschließen.

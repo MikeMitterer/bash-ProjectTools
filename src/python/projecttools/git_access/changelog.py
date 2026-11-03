@@ -85,10 +85,9 @@ class GitRepository:
             "CHANGELOG.md",
         }
 
-    def publish(self, output: Path) -> None:
-        """Committet nur den Changelog und pusht auch beim Wiederholungsaufruf."""
+    def commit_changelog(self, output: Path) -> None:
+        """Committet nur den Changelog; gepusht wird nie (git push --follow-tags)."""
         relative = str(output.relative_to(self.directory))
         self.run("add", "--", relative)
         if self.run("diff", "--cached", "--name-only", "--", relative):
             self.run("commit", "-m", "docs(changelog): update release history", "--", relative)
-        self.run("push")

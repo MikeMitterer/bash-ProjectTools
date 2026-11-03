@@ -75,7 +75,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
-| `make tag-patch MSG="…"` | Version erhöhen, committen, taggen und pushen; ebenso `tag-minor`, `tag-major` (braucht BashLib) |
+| `make tag-patch MSG="…"` | Version erhöhen, committen und lokal taggen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0). Veröffentlichen: `git push --follow-tags` |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:

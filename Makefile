@@ -236,7 +236,8 @@ clean: ## Test- und Lint-Caches und Build-Reste löschen
 
 # Nach versioning-conventions (templates/versioning.mk): Die Version steht in
 # pyproject.toml; lesen und erhöhen nur über BashLib (readProjectVersion,
-# semVerBump).
+# semVerBump). tag-* bleibt lokal (BashLib ab v0.3.0); veröffentlicht wird von
+# Hand mit git push --follow-tags.
 
 ##@ Versionierung
 
@@ -258,13 +259,13 @@ tags: ## Letzte 10 Tags mit Message anzeigen
 	@echo
 
 .PHONY: tag-major
-tag-major: precheck ## Version committen, taggen UND pushen — Major (X.y.z → X+1.0.0)  [MSG="..."] — Maintainer
+tag-major: precheck ## Version committen und lokal taggen, ohne Push — Major (X.y.z → X+1.0.0)  [MSG="..."] — Maintainer
 	source "$${BASH_LIBS}/version.lib.sh" && semVerBump major auto "" "$${MSG:-}"
 
 .PHONY: tag-minor
-tag-minor: precheck ## Version committen, taggen UND pushen — Minor (x.Y.z → x.Y+1.0)  [MSG="..."] — Maintainer
+tag-minor: precheck ## Version committen und lokal taggen, ohne Push — Minor (x.Y.z → x.Y+1.0)  [MSG="..."] — Maintainer
 	source "$${BASH_LIBS}/version.lib.sh" && semVerBump minor auto "" "$${MSG:-}"
 
 .PHONY: tag-patch
-tag-patch: precheck ## Version committen, taggen UND pushen — Patch (x.y.Z → x.y.Z+1)  [MSG="..."] — Maintainer
+tag-patch: precheck ## Version committen und lokal taggen, ohne Push — Patch (x.y.Z → x.y.Z+1)  [MSG="..."] — Maintainer
 	source "$${BASH_LIBS}/version.lib.sh" && semVerBump patch auto "" "$${MSG:-}"

@@ -12,8 +12,8 @@ msgstr "Schreibt den Changelog ohne Commit."
 msgid "Print a preview without writing a file."
 msgstr "Zeigt eine Vorschau, ohne eine Datei zu schreiben."
 
-msgid "Write, commit and push the changelog."
-msgstr "Schreibt, committet und pusht den Changelog."
+msgid "Write and commit the changelog without pushing."
+msgstr "Schreibt und committet den Changelog, ohne zu pushen."
 
 msgid "Output file inside the current repository."
 msgstr "Ausgabedatei innerhalb des aktuellen Repositorys."
@@ -27,11 +27,11 @@ msgstr "Wähle eine normale Datei in einem vorhandenen Verzeichnis."
 msgid "The output must be inside the working tree, outside .git."
 msgstr "Wähle eine Datei im Arbeitsbaum außerhalb von .git."
 
-msgid "Commit or stash tracked changes before publishing."
-msgstr "Committe oder sichere vorhandene Änderungen vor dem Veröffentlichen."
+msgid "Commit or stash tracked changes before committing."
+msgstr "Committe oder sichere vorhandene Änderungen vor dem Changelog-Commit."
 
-msgid "The Git index must be empty before publishing."
-msgstr "Leere den Git-Index vor dem Veröffentlichen."
+msgid "The Git index must be empty before committing."
+msgstr "Leere den Git-Index vor dem Changelog-Commit."
 
 msgid "No release tags found on the current branch."
 msgstr "Auf dem aktuellen Branch wurden keine Release-Tags gefunden."

@@ -100,39 +100,54 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotEqual(self.run_tool("-g").returncode, 0)
         self.assertFalse((self.repo / "CHANGELOG.md").exists())
 
-    def test_publish_only_changelog_and_retries_push(self) -> None:
+    def remote_refs(self, remote: Path) -> str:
+        return subprocess.check_output(
+            ["git", "--git-dir", str(remote), "for-each-ref", "--format=%(refname) %(objectname)"],
+            text=True,
+        )
+
+    def test_commit_only_changelog_and_never_push(self) -> None:
         remote = self.root / "remote.git"
         subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
         self.git("remote", "add", "origin", str(remote))
+        self.git("config", "push.followTags", "true")
         self.commit("feat: Initial")
-        self.git("tag", "-a", "v0.1.0", "-m", "Initial release")
         self.git("push", "-u", "origin", "master")
-        result = self.run_tool("--publish")
+        self.git("tag", "-a", "v0.1.0", "-m", "Initial release")
+        before = self.remote_refs(remote)
+        result = self.run_tool("--commit")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"),
             "CHANGELOG.md",
         )
+        self.assertEqual(before, self.remote_refs(remote))
         head = self.git("rev-parse", "HEAD")
-        self.assertEqual(self.run_tool("--publish").returncode, 0)
+        self.assertEqual(self.run_tool("--commit").returncode, 0)
         self.assertEqual(head, self.git("rev-parse", "HEAD"))
         (self.repo / "CHANGELOG.md").write_text("previous generated content")
-        self.assertEqual(self.run_tool("--publish").returncode, 0)
+        self.assertEqual(self.run_tool("--commit").returncode, 0)
         self.assertEqual(head, self.git("rev-parse", "HEAD"))
+        # --publish bleibt als alter Name für --commit und pusht ebenfalls nicht.
         self.commit("feat: Another feature")
         self.git("tag", "v0.2.0")
-        self.git("remote", "set-url", "origin", str(self.root / "unavailable.git"))
-        failed = self.run_tool("--publish")
-        self.assertNotEqual(failed.returncode, 0)
-        published_head = self.git("rev-parse", "HEAD")
-        self.git("remote", "set-url", "origin", str(remote))
         self.assertEqual(self.run_tool("--publish").returncode, 0)
-        self.assertEqual(published_head, self.git("rev-parse", "HEAD"))
-        self.assertEqual(published_head, self.git("rev-parse", "origin/master"))
+        self.assertNotEqual(head, self.git("rev-parse", "HEAD"))
+        self.assertEqual(before, self.remote_refs(remote))
         (self.repo / "foreign.txt").write_text("preserve")
         self.git("add", "foreign.txt")
-        self.assertNotEqual(self.run_tool("--publish").returncode, 0)
+        self.assertNotEqual(self.run_tool("--commit").returncode, 0)
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "foreign.txt")
+
+    def test_commit_without_upstream(self) -> None:
+        self.commit("feat: Initial")
+        self.git("tag", "v0.1.0")
+        result = self.run_tool("--commit")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"),
+            "CHANGELOG.md",
+        )
 
     def test_unreachable_and_side_branch_tags_are_ignored(self) -> None:
         self.commit("feat: Main feature")
@@ -231,7 +246,7 @@ class ChangelogTests(unittest.TestCase):
         descriptions = [
             "Write the changelog",
             "Print a preview",
-            "Write, commit",
+            "Write and commit",
             "Output file",
             "Show this help",
         ]
@@ -241,5 +256,6 @@ class ChangelogTests(unittest.TestCase):
         )
         self.assertRegex(lines[3], r"OUTPUT {3,}Output file")
         self.assertIn("python3 changelog.py --dry-run", output)
+        self.assertNotIn("--publish", output)
         self.assertNotRegex(output, re.compile(r"\x1b\["))
         self.assertFalse((self.root / "cache").exists())
