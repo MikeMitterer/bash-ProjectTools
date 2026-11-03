@@ -15,6 +15,8 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
+from projecttools.ui.colors import HelpFormatter, Theme
+
 DISTRIBUTION = "mmit-projecttools"
 COMMANDS = {
     "docs-check": "Nutzerdokumente gegen das Projekt prüfen",
@@ -104,13 +106,36 @@ def changelog() -> int:
     return 0
 
 
+class OverviewParser(argparse.ArgumentParser):
+    """Hilfe mit einer Zeile je Befehl aus COMMANDS, im Layout von changelog."""
+
+    def format_help(self) -> str:
+        theme = Theme()
+        formatter = self._get_formatter()
+        formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
+        formatter.add_text(self.description)
+        head = formatter.format_help()
+        commands = theme.indent_group + theme.style("Befehle:", "GROUP") + "\n"
+        commands += "".join(theme.line(name, text) for name, text in COMMANDS.items())
+        formatter = self._get_formatter()
+        for group in self._action_groups:
+            formatter.start_section(group.title)
+            formatter.add_arguments(group._group_actions)
+            formatter.end_section()
+        # Jede Ausgabe endet mit einer Leerzeile (code-conventions).
+        return "\n" + head + "\n" + commands + "\n" + formatter.format_help() + "\n"
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(
+    parser = OverviewParser(
         prog="projecttools",
-        description="ProjectTools: "
-        + "; ".join(f"{name} – {text}" for name, text in COMMANDS.items()),
+        description="Gemeinsame Entwicklungswerkzeuge; Hilfe zu einem Befehl: <befehl> --help",
+        formatter_class=HelpFormatter,
+        add_help=False,
     )
-    parser.add_argument("--version", action="store_true", help="Version ausgeben")
+    options = parser.add_argument_group("Optionen")
+    options.add_argument("--version", action="store_true", help="Zeigt die installierte Version.")
+    options.add_argument("-h", "--help", action="help", help="Zeigt diese Hilfe.")
     arguments = parser.parse_args()
     if arguments.version:
         print(metadata.version(DISTRIBUTION))

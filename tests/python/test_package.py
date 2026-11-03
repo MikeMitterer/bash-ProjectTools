@@ -8,6 +8,7 @@ Python ab 3.11 und Zugriff auf setuptools über den Paketindex oder den pip-Cach
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -134,6 +135,22 @@ def test_version(installed: Path, tmp_path: Path) -> None:
     result = run(installed, "projecttools", "--version", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == VERSION
+
+
+@pytest.mark.parametrize("arguments", [(), ("--help",)])
+def test_overview_lists_each_command_on_one_line(
+    installed: Path, arguments: tuple[str, ...], tmp_path: Path
+) -> None:
+    """projecttools zeigt je Befehl des Pakets eine Zeile, auch bei schmalem Terminal."""
+    result = run(installed, "projecttools", *arguments, cwd=tmp_path, NO_COLOR="1", COLUMNS="60")
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    for command in sorted(set(PYPROJECT["project"]["scripts"]) - {"projecttools"}):
+        rows = [line for line in lines if re.match(rf"\s+{re.escape(command)}\s{{2,}}\S", line)]
+        assert len(rows) == 1, f"{command}:\n{result.stdout}"
+    assert "Optionen" in result.stdout and "options:" not in result.stdout
+    assert result.stdout.endswith("\n\n"), repr(result.stdout[-20:])
+    assert "\x1b[" not in result.stdout
 
 
 @pytest.mark.parametrize("command", COMMANDS)
