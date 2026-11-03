@@ -74,7 +74,9 @@ else
     }
 fi
 
-APPNAME="$(basename "$0")"
+# Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
+APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
+unset PROJECTTOOLS_APPNAME
 readonly APPNAME
 APPNAME_WITHOUT_EXTENSION="${APPNAME%%.*}"
 readonly APPNAME_WITHOUT_EXTENSION

@@ -1,4 +1,5 @@
-"""Befehle des pip-Pakets: projecttools, docs-check, repo-status und changelog.
+"""Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
+dev-ports und dockerhub-readme.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -19,6 +20,8 @@ COMMANDS = {
     "docs-check": "Nutzerdokumente gegen das Projekt prüfen",
     "repo-status": "Git-Status aller Workspace-Repos",
     "changelog": "CHANGELOG.md aus Release-Tags erzeugen",
+    "dev-ports": "Ports des Dev-Stacks anzeigen und freigeben",
+    "dockerhub-readme": "Container-README nach Docker Hub übertragen",
 }
 
 
@@ -51,7 +54,28 @@ def tool_environment() -> dict[str, str]:
 
 def _run_bash(name: str) -> int:
     script = tool_root() / "bash" / f"{name}.sh"
-    os.execve(script, [str(script), *sys.argv[1:]], tool_environment())
+    environment = tool_environment()
+    # Hilfe und Tipps nennen den Befehl, nicht das Skript im Paket.
+    environment["PROJECTTOOLS_APPNAME"] = name
+    os.execve(script, [str(script), *sys.argv[1:]], environment)
+    return 1  # pragma: no cover - execve kehrt nicht zurück
+
+
+def _run_python(name: str) -> int:
+    """Python-Werkzeug über py-run.py, mit eigener venv aus <name>.requirements.txt.
+
+    Nicht über bash/<name>.sh: Der Link auf py-run.py kommt nicht ins Wheel.
+    Die Werkzeug-venv findet projecttools über PYTHONPATH.
+    """
+    runner = tool_root() / "python" / "py-run.py"
+    environment = tool_environment()
+    environment["PROJECTTOOLS_APPNAME"] = name
+    package_parent = str(Path(__file__).resolve().parents[1])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [package_parent, environment.get("PYTHONPATH")])
+    )
+    arguments = [sys.executable, str(runner), "--run", name, *sys.argv[1:]]
+    os.execve(sys.executable, arguments, environment)
     return 1  # pragma: no cover - execve kehrt nicht zurück
 
 
@@ -61,6 +85,14 @@ def docs_check() -> int:
 
 def repo_status() -> int:
     return _run_bash("repo-status")
+
+
+def dev_ports() -> int:
+    return _run_bash("dev-ports")
+
+
+def dockerhub_readme() -> int:
+    return _run_python("dockerhub-readme")
 
 
 def changelog() -> int:
