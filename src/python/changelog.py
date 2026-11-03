@@ -152,8 +152,9 @@ def categorize(subject: str, body: str) -> tuple[str, str] | None:
     if not match:
         return None
     kind, scope, breaking, title = match.groups()
-    # docs(changelog) pflegt nur die erzeugte Datei; feat/fix(changelog) betreffen
-    # das Werkzeug und gehören in den Changelog.
+    # Jeder docs(changelog)-Commit entfällt, gleich welche Dateien er ändert (so
+    # auch die Pflege der erzeugten Datei); alle übrigen Typen mit Scope changelog
+    # gelten wie jeder andere Commit.
     if scope in {"tickets", "activity", "lessons"} or (scope, kind) == ("changelog", "docs"):
         return None
     if breaking or re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE):
