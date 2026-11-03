@@ -76,6 +76,17 @@ class ChangelogTests(unittest.TestCase):
         self.assertEqual(self.run_tool("-g").returncode, 0)
         self.assertEqual(content, (self.repo / "CHANGELOG.md").read_text())
 
+    def test_changelog_scope_hides_only_own_maintenance(self) -> None:
+        self.commit("feat(changelog): Commit without push")
+        self.commit("fix(changelog): Keep merged fixes")
+        self.commit("docs(changelog): update release history")
+        self.git("tag", "v0.1.0")
+        result = self.run_tool("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- Commit without push", result.stdout.split("### Features")[1])
+        self.assertIn("- Keep merged fixes", result.stdout.split("### Fixes")[1])
+        self.assertNotIn("update release history", result.stdout)
+
     def test_lightweight_tag_breaking_change_and_preview(self) -> None:
         self.commit("chore(api)!: Remove obsolete endpoint\n\nBREAKING CHANGE: Use /v2.")
         self.git("tag", "v1.0.0")

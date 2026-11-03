@@ -49,7 +49,9 @@ nächsten Release genau einmal; noch nicht getaggte Änderungen fehlen bewusst.
 Gruppiert wird nach inkompatiblen Änderungen, Funktionen, Fehlerkorrekturen,
 Geschwindigkeit, weiteren Änderungen und Dokumentation. Es entfallen:
 
-- die internen Scopes `tickets`, `activity`, `lessons` und `changelog`,
+- die internen Scopes `tickets`, `activity` und `lessons`,
+- `docs(changelog)`-Commits, die nur die erzeugte Datei pflegen;
+  `feat(changelog)` und `fix(changelog)` zum Werkzeug selbst erscheinen,
 - normale `chore`-, `test`- und `ci`-Commits sowie Merge-Commits,
 - reine Änderungen unter `_tickets/` oder in Agenten-Regeldateien,
 - nicht konventionelle Commit-Titel.
