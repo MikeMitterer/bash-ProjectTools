@@ -2,50 +2,55 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
-WORKSPACE    := $(realpath $(shell pwd))
-PROJECT_NAME := $(notdir $(WORKSPACE))
+WORKSPACE    := $(CURDIR)
+WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
+PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
+# Werte von außen (Pfad, Umgebung) nur über die Umgebung in Rezepte geben, nie als $(VAR).
+export WORKSPACE WORKSPACE_SQ PROJECT_NAME
 
 # Dieses Repo ist selbst ProjectTools: Die Targets nehmen immer die Skripte aus
-# diesem Checkout, nicht die aus der Umgebung (~/.ci.machine.bashrc). Im
-# pre-commit-Hook ist das der vorgemerkte Stand.
-PROJECT_TOOLS := $(WORKSPACE)/src
+# diesem Checkout, nicht die installierten Befehle oder ein PROJECT_TOOLS aus
+# der Umgebung. Darum gibt es hier weder .dev-tools.conf.sh noch require-tools.
+# Im pre-commit-Hook ist das der vorgemerkte Stand.
+export PROJECT_TOOLS := $(WORKSPACE)/src
 
-# BashLib: Umgebung, dann .libs/ (make setup), dann der Nachbar im DevBash-Baum
-# — derselbe Fallback wie in den Skripten (siehe AGENTS.md).
-# Zuletzt BashLib aus der Entwicklungs-venv (make setup installiert sie über
-# pyproject.toml); bashlib-path nennt ihr Verzeichnis.
-BASH_LIBS ?= $(or $(wildcard $(WORKSPACE)/.libs/BashLib/src),$(wildcard $(WORKSPACE)/../BashLib/src),$(shell test -x $(WORKSPACE)/.venv/bin/bashlib-path && $(WORKSPACE)/.venv/bin/bashlib-path),$(WORKSPACE)/.libs/BashLib/src)
-DEV_MAKE  ?= $(WORKSPACE)/.libs/MakeLib
-export BASH_LIBS PROJECT_TOOLS
+# BashLib für version, tag-* und die Bash-Tests: ein gesetztes BASH_LIBS geht
+# vor, sonst bashlib-path aus der .venv (make setup installiert BashLib über
+# pyproject.toml).
+ifndef BASH_LIBS
+BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
+endif
+export BASH_LIBS
 
--include ${DEV_MAKE}/colours.mk
--include ${DEV_MAKE}/tools.mk
+# MakeLib ist optional und kommt nur aus der Umgebung (DEV_MAKE); sonst gelten
+# die Ersatzfarben.
+-include $(DEV_MAKE)/colours.mk
 
-# Fallbacks, wenn MakeLib nicht verfügbar ist (frischer Klon ohne .libs/)
 YELLOW ?= $(shell printf "\033[38;5;3m")
 GREEN  ?= $(shell printf "\033[38;5;2m")
 BLUE   ?= $(shell printf "\033[38;5;6m")
+ORANGE ?= $(shell printf "\033[38;5;214m")
 RED    ?= $(shell printf "\033[38;5;1m")
-WHITE  ?= $(shell printf "\033[38;5;7m")
 RESET  ?= $(shell printf "\033[0m")
 THEME_COLOR_GROUP   ?= $(YELLOW)
 THEME_COLOR_TARGET  ?= $(BLUE)
 THEME_COLOR_DESC    ?= $(GREEN)
+THEME_COLOR_SERVER  ?= $(ORANGE)
 THEME_COLOR_DANGER  ?= $(RED)
 THEME_INDENT_GROUP  ?= $(shell printf '%2s' '')
 THEME_INDENT_TARGET ?= $(shell printf '%7s' '')
 THEME_WIDTH_TARGET  ?= 22
 THEME_COLUMN_GAP    ?= 1
-THEME_GROUP_SPACING ?= 1
 
-# Kennzeichnet in der Hilfe Targets, die die private BashLib brauchen. In der
+# Kennzeichnet in der Hilfe Targets, die BashLib brauchen. In der
 # Target-Beschreibung steht dafür am Ende „— Maintainer“.
 MAINTAINER_MARK = $(THEME_COLOR_DANGER)[Maintainer]$(THEME_COLOR_DESC)
 
-# Prüft vor Maintainer-Targets, ob die private BashLib vorhanden ist.
+# Prüft vor Maintainer-Targets, ob BashLib vorhanden ist.
 define require_bash_libs
-	@test -r "$(BASH_LIBS)/version.lib.sh" || { \
-		echo -e "  $(RED)✗$(RESET) Nur für Maintainer: benötigt die private BashLib ($(YELLOW)BASH_LIBS$(RESET))." >&2; \
+	@test -r "$${BASH_LIBS}/version.lib.sh" || { \
+		echo -e "  $(RED)✗$(RESET) Nur für Maintainer: benötigt BashLib ($(YELLOW)BASH_LIBS$(RESET))." >&2; \
+		echo -e "    $(YELLOW)make setup$(RESET) installiert sie in die .venv, oder BASH_LIBS auf deren src setzen." >&2; \
 		exit 1; }
 endef
 
@@ -59,39 +64,45 @@ VENV := .venv
 VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt pyproject.toml
 # deno aus der venv (Abhängigkeit in pyproject.toml) vorn im PATH. Ein eigener
 # Ordner mit nur dem deno-Link, damit Python und pytest der venv nichts verdecken.
-VENV_TOOLS := $(WORKSPACE)/$(VENV)/tools
-export PATH := $(VENV_TOOLS):$(PATH)
+VENV_TOOLS := $(VENV)/tools
+export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
+# Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
+export HELP_FILES = $(value MAKEFILE_LIST)
+
+# Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
+# docs/development.md. Platzhalter {name} füllt HELP_VALUES (awk), die Version
+# liest help mit readProjectVersion.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
 	@echo
 	@echo "Please use \`make <$(THEME_COLOR_GROUP)target$(RESET)>' where <target> is one of"
 	@echo
-	@echo "Project: $(THEME_COLOR_GROUP)$(PROJECT_NAME)$(RESET)"
-	@echo
-	@grep -hE '^(##@|[a-zA-Z0-9_-]+:.*?## )' $(MAKEFILE_LIST) | \
-	  awk 'function row(label, description) { \
-	      sub(/ — Maintainer$$/, " $(MAINTAINER_MARK)", description); \
-	      printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%s$(RESET)", label; \
-	      padding = $(THEME_WIDTH_TARGET) - length(label) + $(THEME_COLUMN_GAP); \
-	      if (length(label) > $(THEME_WIDTH_TARGET)) { printf "\n$(THEME_INDENT_TARGET)"; padding = $(THEME_WIDTH_TARGET) + $(THEME_COLUMN_GAP) }; \
-	      printf "%*s$(THEME_COLOR_DESC)%s$(RESET)\n", padding, "", description \
-	    }; BEGIN {FS = ":.*## "}; \
-	    /^##@/ { for (i=0; i<$(THEME_GROUP_SPACING); i++) printf "\n"; heading=substr($$0, 4); sub(/^[[:space:]]+/, "", heading); printf "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)%s$(RESET)\n", heading; next }; \
-	    /## / { row($$1, $$2) }'
+	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
+	@set -o pipefail; \
+	 VER=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null); \
+	 grep -hE '^(##@|[a-zA-Z0-9_-]+:.*?##[RD]? )' $${HELP_FILES} | \
+	  awk -v ver="$$VER" 'BEGIN {FS = ":.*##[RD]? "; $(HELP_VALUES)}; \
+	    { desc = $$2; sub(/ — Maintainer$$/, " $(MAINTAINER_MARK)", desc); \
+	      for (k in value) gsub("\\{" k "\\}", value[k], desc) }; \
+	    /^##@/ { printf "\n$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)%s$(RESET)\n", substr($$0, 4); next }; \
+	    /##D /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_DANGER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
+	    /##R /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_SERVER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
+	    /## /   { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc }'
 	@echo
 
 .PHONY: info
-info: ## Umgebungsvariablen anzeigen
+info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 	@echo
-	@echo "    $(YELLOW)PROJECT_NAME$(RESET)     = $(BLUE)$(PROJECT_NAME)$(RESET)"
-	@echo "    $(YELLOW)WORKSPACE$(RESET)        = $(BLUE)$(WORKSPACE)$(RESET)"
-	@echo "    $(YELLOW)PROJECT_TOOLS$(RESET)    = $(BLUE)$(PROJECT_TOOLS)$(RESET)"
-	@echo "    $(YELLOW)BASH_LIBS$(RESET)        = $(BLUE)$(BASH_LIBS)$(RESET)"
-	@echo "    $(YELLOW)DEV_MAKE$(RESET)         = $(BLUE)$(DEV_MAKE)$(RESET)"
-	@echo "    $(YELLOW)PYTHON_BOOTSTRAP$(RESET) = $(BLUE)$(PYTHON_BOOTSTRAP)$(RESET)"
+	@printf '    $(YELLOW)%-16s$(RESET) = $(BLUE)%s$(RESET)\n' \
+		'PROJECT_NAME' "$${PROJECT_NAME}" \
+		'WORKSPACE' "$${WORKSPACE}" \
+		'PROJECT_TOOLS' "$${PROJECT_TOOLS}" \
+		'BASH_LIBS' "$${BASH_LIBS:-nicht gefunden (make setup)}" \
+		'DEV_MAKE' "$${DEV_MAKE:-nicht gesetzt (Ersatzfarben)}" \
+		'PYTHON_BOOTSTRAP' '$(PYTHON_BOOTSTRAP)'
 	@echo
 
 # Repo-Adresse aus git remote origin (SSH oder HTTPS) als https-URL, und der
@@ -113,19 +124,22 @@ hint_row = label="$(1)"; \
 		"$$label" $$(( $(THEME_WIDTH_TARGET) - chars + $(THEME_COLUMN_GAP) )) "" "$(2)"
 
 .PHONY: hints
-hints: ## Nützliche Links und Hinweise anzeigen
-	@for ((i=0; i<$(THEME_GROUP_SPACING); i++)); do echo; done
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Erster Start$(RESET)"
-	@$(call hint_row,1. Setup,make setup)
-	@$(call hint_row,2. Prüfen,make test && make lint)
-	@for ((i=0; i<$(THEME_GROUP_SPACING); i++)); do echo; done
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Konsum in anderen Projekten$(RESET)"
-	@$(call hint_row,Installieren,$(if $(REPO_URL),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(NO_REMOTE)))
-	@$(call hint_row,Umgebung,PROJECT_TOOLS=$(WORKSPACE)/src)
-	@$(call hint_row,Projekt-Symlink,.libs/ProjectTools (setup-libs.sh im Projekt))
-	@for ((i=0; i<$(THEME_GROUP_SPACING); i++)); do echo; done
+hints: ## Links, Installation und Tipps für die tägliche Arbeit
+	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Links$(RESET)"
 	@$(call hint_row,Repository,$(or $(REPO_URL),$(NO_REMOTE)))
+	@$(call hint_row,Letzter Release,$(RELEASE_TAG))
+	@echo
+	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
+	@$(call hint_row,Release per pipx,$(if $(REPO_URL),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(NO_REMOTE)))
+	@$(call hint_row,Diese Arbeitskopie,pipx install -e $${WORKSPACE_SQ})
+	@$(call hint_row,Ohne Installation,PROJECT_TOOLS=$${WORKSPACE_SQ}/src)
+	@echo
+	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Im Alltag$(RESET)"
+	@$(call hint_row,Vor dem Commit,make check)
+	@$(call hint_row,Einzelne Tests,make test-python ARGS='-k changelog')
+	@$(call hint_row,Nach make tag-*,git push --follow-tags)
+	@$(call hint_row,Alle Werkzeuge,projecttools --help)
 	@echo
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
@@ -140,18 +154,17 @@ precheck:
 
 ##@ Setup
 
-# Idempotent: vorhandene Links bleiben; die .venv wird nur neu abgeglichen,
-# wenn eine Abhängigkeitsdatei neuer ist als die Stempeldatei.
+# Idempotent: Die .venv wird nur neu abgeglichen, wenn eine Abhängigkeitsdatei
+# neuer ist als die Stempeldatei. Legt keine Links auf Bibliotheks-Repos an.
 .PHONY: setup
-setup: $(VENV)/.installed ## .libs-Symlinks, Git-Hooks und Python-.venv einrichten
-	@if [[ "$(BASH_LIBS)" == */src && -r "$(BASH_LIBS)/tools.lib.sh" ]]; then \
-		./scripts/setup-libs.sh --install; \
-	elif [[ -r "$(BASH_LIBS)/tools.lib.sh" ]]; then \
-		echo -e "  $(GREEN)✓$(RESET) BashLib aus der venv ($(BASH_LIBS)) — .libs-Links nur mit einem BashLib-Klon"; \
-	else \
-		echo -e "  $(YELLOW)⚠$(RESET) BashLib nicht verfügbar — .libs-Verlinkung übersprungen (nur Maintainer-Targets brauchen sie)"; \
-	fi
+setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, pre-commit-Hook
 	@git config core.hooksPath .githooks
+	@lib="$${BASH_LIBS:-$$($(VENV)/bin/bashlib-path 2>/dev/null)}"; \
+	if [[ -r "$$lib/tools.lib.sh" ]]; then \
+		echo -e "  $(GREEN)✓$(RESET) BashLib: $$lib"; \
+	else \
+		echo -e "  $(YELLOW)⚠$(RESET) BashLib nicht gefunden — nur Maintainer-Targets und Bash-Tests brauchen sie"; \
+	fi
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
@@ -176,8 +189,8 @@ require-setup:
 ##@ Status
 
 .PHONY: status
-status: precheck ## Git-Status des Repos und offene Blocker-Issues — Maintainer
-	@bash "$(PROJECT_TOOLS)/bash/repo-status.sh" --show
+status: precheck ## Git-Stand des Repos und offene Blocker-Issues — Maintainer
+	@bash "$${PROJECT_TOOLS}/bash/repo-status.sh" --show
 
 # ─── Tests ───────────────────────────────────────────────────────────────────
 
@@ -186,48 +199,44 @@ status: precheck ## Git-Status des Repos und offene Blocker-Issues — Maintaine
 # Voller Prüflauf, auch für agent-lessons (integration_check: make check).
 # require-setup zuerst, damit ohne Einrichtung nichts anläuft.
 .PHONY: check
-check: require-setup test lint ## Voller Prüflauf — Doku, alle Tests und Lint
+check: require-setup test lint ## Alles prüfen wie vor einer Übergabe: Doku, Tests, Lint
 
 .PHONY: test
-test: docs-check require-setup test-bash test-deno test-python ## Alle Tests — Doku, Bash, Deno, Python
+test: docs-check require-setup test-bash test-deno test-python ## Doku und alle Tests prüfen (Bash, Deno, Python)
 
 .PHONY: docs-check
-docs-check: ## Nutzerdoku gegen das Projekt prüfen (Links, Befehle, Variablen)
-	@if [[ -r "$(PROJECT_TOOLS)/bash/docs-check.sh" ]]; then \
-		"$(PROJECT_TOOLS)/bash/docs-check.sh" --run; \
-	else \
-		echo -e "  $(YELLOW)⚠$(RESET) ProjectTools nicht verfügbar — Doku nicht geprüft"; \
-	fi
+docs-check: ## Nutzerdoku gegen den Code prüfen (Links, Befehle, Variablen)
+	@"$${PROJECT_TOOLS}/bash/docs-check.sh" --run
 
 .PHONY: test-bash
-test-bash: ## Bash-Testsuiten (tests/bash) mit der Bash aus dem PATH
+test-bash: ## Nur die Bash-Tests
 	@./scripts/test-bash.sh --run
 
 # Die Skripte müssen auch unter /bin/bash 3.2 (macOS) laufen.
 .PHONY: test-bash32
-test-bash32: ## Bash-Testsuiten unter /bin/bash 3.2 (macOS)
+test-bash32: ## Nur die Bash-Tests, unter /bin/bash 3.2 (macOS)
 	@./scripts/test-bash.sh --bash32
 
 .PHONY: test-deno
-test-deno: ## Deno-Tests der Doku-Prüfung
+test-deno: ## Nur die Deno-Tests (docs-check)
 	@deno test --allow-read --allow-write --allow-run=git,deno tests/deno/
 
 .PHONY: test-python
-test-python: require-setup ## Python-Tests (pytest, .venv aus make setup)  [ARGS="-k name"]
+test-python: require-setup ## Nur die Python-Tests  [ARGS="-k name"]
 	@$(VENV)/bin/python -m pytest -q tests/python $(ARGS)
 
 # Shellcheck nur für Bash-Skripte: changelog.sh und dockerhub-readme.sh sind
 # Links auf den Python-Einstieg py-run.py.
 .PHONY: lint
-lint: require-setup ## Shellcheck, deno lint und Ruff
+lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* | xargs shellcheck
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
 	@echo -e "  $(GREEN)✓$(RESET) Lint sauber"
 
-# Löscht nur Erzeugtes (Caches, Reste von Paket-Builds); .venv und .libs/ bleiben.
+# Löscht nur Erzeugtes (Caches, Reste von Paket-Builds); .venv bleibt.
 .PHONY: clean
-clean: ## Test- und Lint-Caches und Build-Reste löschen
+clean: ## Caches und Build-Reste löschen; .venv bleibt
 	@find src tests -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf {} +
 	@rm -rf .pytest_cache .ruff_cache build
 	@echo -e "  $(GREEN)✓$(RESET) aufgeräumt"
@@ -236,21 +245,12 @@ clean: ## Test- und Lint-Caches und Build-Reste löschen
 
 # Nach versioning-conventions (templates/versioning.mk): Die Version steht in
 # pyproject.toml; lesen und erhöhen nur über BashLib (readProjectVersion,
-# semVerBump). tag-* bleibt lokal (BashLib ab v0.3.0); veröffentlicht wird von
-# Hand mit git push --follow-tags.
-
-# $(call release,major|minor|patch): bumpen, taggen und CHANGELOG.md committen,
-# alles nur lokal. Scheitert nur der Changelog, bleibt das Release:
-# changelog.sh --commit wiederholen, nicht erneut bumpen.
-define release
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump $(1) auto "" "$${MSG:-}"
-	@"$(PROJECT_TOOLS)/bash/changelog.sh" --commit
-endef
+# semVerBump). Den Ablauf eines Releases beschreibt docs/development.md.
 
 ##@ Versionierung
 
 .PHONY: version
-version: precheck ## Aktuelle Version anzeigen (Versionsdatei + git tag) — Maintainer
+version: precheck ## Version in pyproject.toml und letzter Tag — Maintainer
 	@echo
 	@VER=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null); \
 	 [[ -z "$$VER" ]] && VER='nicht gesetzt'; \
@@ -260,20 +260,33 @@ version: precheck ## Aktuelle Version anzeigen (Versionsdatei + git tag) — Mai
 	@echo
 
 .PHONY: tags
-tags: ## Letzte 10 Tags mit Message anzeigen
+tags: ## Die letzten 10 Tags mit Nachricht
 	@echo
 	@git tag --sort=-version:refname -n1 | head -10 | \
 	  awk '{printf "    $(BLUE)%-28s$(RESET) $(GREEN)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
 	@echo
 
-.PHONY: tag-major
-tag-major: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Major (X.y.z → X+1.0.0)  [MSG="..."] — Maintainer
-	$(call release,major)
+.PHONY: changelog
+changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
+	@"$${PROJECT_TOOLS}/bash/changelog.sh" --generate
 
-.PHONY: tag-minor
-tag-minor: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Minor (x.Y.z → x.Y+1.0)  [MSG="..."] — Maintainer
-	$(call release,minor)
+# Platzhalter {major}, {minor} und {patch} der Hilfe: „<jetzt> → <danach>“ aus der
+# Version, die help mit readProjectVersion liest; gerechnet wie semVerBump.
+HELP_VALUES += if (ver ~ /^[0-9]+\.[0-9]+\.[0-9]+$$/ && split(ver, v, ".") == 3) { \
+	  value["major"] = ver " → " (v[1] + 1) ".0.0"; \
+	  value["minor"] = ver " → " v[1] "." (v[2] + 1) ".0"; \
+	  value["patch"] = ver " → " v[1] "." v[2] "." (v[3] + 1) } \
+	else { value["major"] = value["minor"] = value["patch"] = "(Version unbekannt: make version)" };
 
-.PHONY: tag-patch
-tag-patch: precheck ## Version, Tag und Changelog lokal committen, ohne Push — Patch (x.y.Z → x.y.Z+1)  [MSG="..."] — Maintainer
-	$(call release,patch)
+.PHONY: tag-major tag-minor tag-patch
+tag-major: ## Major-Release {major}, inkompatibel  [MSG="..."] — Maintainer
+tag-minor: ## Minor-Release {minor}, neue Funktion  [MSG="..."] — Maintainer
+tag-patch: ## Patch-Release {patch}, Korrektur  [MSG="..."] — Maintainer
+
+# Ein Rezept für alle Stufen: bumpen, taggen und CHANGELOG.md committen, alles
+# nur lokal; veröffentlicht wird mit git push --follow-tags. Scheitert nur der
+# Changelog, bleibt das Release: changelog.sh --commit wiederholen, nicht
+# erneut bumpen.
+tag-major tag-minor tag-patch: precheck
+	source "$${BASH_LIBS}/version.lib.sh" && semVerBump "$(patsubst tag-%,%,$@)" auto "" "$${MSG:-}"
+	@"$${PROJECT_TOOLS}/bash/changelog.sh" --commit
