@@ -270,6 +270,46 @@ def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> No
     assert result.returncode == script.returncode
 
 
+def own_config(command: str, project: Path) -> tuple[str, ...]:
+    """Eigene Config des Skripts im Projektordner; gibt die Argumente für einen Lauf zurück."""
+    subprocess.run(["git", "init", "-q", str(project)], check=True)
+    if command == "dev-ports":
+        (project / ".dev-ports.conf.sh").write_text(f"PORTS=({free_port()})\n", encoding="utf-8")
+        return ("--kill",)
+    if command == "docs-check":
+        (project / "README.md").write_text("# Demo\n\nText.\n", encoding="utf-8")
+        (project / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
+        return ("--run",)
+    (project / ".repo-status.conf.sh").write_text('REPOS=(".:Demo")\n', encoding="utf-8")
+    return ("--show",)
+
+
+@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status"])
+def test_appname_does_not_choose_config(command: str, tmp_path: Path) -> None:
+    """PROJECTTOOLS_APPNAME ändert nur den Namen in Hilfe und Tipps, nie die Config-Datei."""
+    arguments = own_config(command, tmp_path)
+    plain = script_by_path(command, *arguments, cwd=tmp_path)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    foreign = subprocess.run(
+        [str(ROOT / "src/bash" / f"{command}.sh"), *arguments],
+        cwd=tmp_path,
+        env={**os.environ, "BASH_LIBS": BASH_LIBS, "PROJECTTOOLS_APPNAME": "fremd"},
+        capture_output=True,
+        text=True,
+    )
+    assert foreign.returncode == plain.returncode, foreign.stdout + foreign.stderr
+    assert ".fremd.conf" not in foreign.stdout + foreign.stderr
+
+
+@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status"])
+def test_command_reads_same_config_as_script(package: Path, command: str, tmp_path: Path) -> None:
+    """Als pipx-Befehl liest jedes Skript dieselbe Config wie per Pfad."""
+    arguments = own_config(command, tmp_path)
+    script = script_by_path(command, *arguments, cwd=tmp_path)
+    result = run(package, command, *arguments, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+    assert result.returncode == script.returncode == 0, result.stdout + result.stderr
+
+
 def test_dependencies_resolve_for_minimum_python(tmp_path: Path) -> None:
     """Jede Abhängigkeit vom Paketindex gibt es für die kleinste unterstützte Python-Version."""
     minimum = PYPROJECT["project"]["requires-python"].removeprefix(">=")
