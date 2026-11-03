@@ -369,7 +369,8 @@ testHintsOhneAblauf() {
 testPfadMitSonderzeichen() {
     local name="it's \$(touch PWNED)" plain="${fixture}/plainws" odd target dir normal strange odd_sq
     odd="${fixture}/${name}"
-    odd_sq="'${odd//\'/\'\\\'\'}'"
+    # Wie WORKSPACE_SQ im Makefile; sed statt ${//}, das Bash 3.2 hier anders quotet.
+    odd_sq="'$(printf '%s' "${odd}" | sed "s/'/'\\\\''/g")'"
     for dir in "${plain}" "${odd}"; do
         command cp -R "${fixture}/project" "${dir}"
         git -C "${dir}" init -q
