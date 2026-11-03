@@ -79,13 +79,21 @@ class ChangelogTests(unittest.TestCase):
     def test_changelog_scope_hides_only_own_maintenance(self) -> None:
         self.commit("feat(changelog): Commit without push")
         self.commit("fix(changelog): Keep merged fixes")
+        self.commit("perf(changelog): Faster rendering")
         self.commit("docs(changelog): update release history")
+        # docs(changelog) entfällt immer, auch wenn er andere Dateien ändert.
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs/tool.md").write_text("# Tool\n")
+        self.git("add", "docs/tool.md")
+        self.git("commit", "-m", "docs(changelog): Document options")
         self.git("tag", "v0.1.0")
         result = self.run_tool("--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("- Commit without push", result.stdout.split("### Features")[1])
         self.assertIn("- Keep merged fixes", result.stdout.split("### Fixes")[1])
+        self.assertIn("- Faster rendering", result.stdout.split("### Performance")[1])
         self.assertNotIn("update release history", result.stdout)
+        self.assertNotIn("Document options", result.stdout)
 
     def test_lightweight_tag_breaking_change_and_preview(self) -> None:
         self.commit("chore(api)!: Remove obsolete endpoint\n\nBREAKING CHANGE: Use /v2.")

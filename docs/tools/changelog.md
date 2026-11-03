@@ -50,8 +50,9 @@ Gruppiert wird nach inkompatiblen Änderungen, Funktionen, Fehlerkorrekturen,
 Geschwindigkeit, weiteren Änderungen und Dokumentation. Es entfallen:
 
 - die internen Scopes `tickets`, `activity` und `lessons`,
-- `docs(changelog)`-Commits, die nur die erzeugte Datei pflegen;
-  `feat(changelog)` und `fix(changelog)` zum Werkzeug selbst erscheinen,
+- alle `docs(changelog)`-Commits, gleich welche Dateien sie ändern, darunter
+  der eigene Commit „update release history“; andere Typen mit Scope
+  `changelog` (etwa `feat`, `fix`, `perf`) erscheinen wie jeder andere Commit,
 - normale `chore`-, `test`- und `ci`-Commits sowie Merge-Commits,
 - reine Änderungen unter `_tickets/` oder in Agenten-Regeldateien,
 - nicht konventionelle Commit-Titel.
