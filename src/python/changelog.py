@@ -152,7 +152,9 @@ def categorize(subject: str, body: str) -> tuple[str, str] | None:
     if not match:
         return None
     kind, scope, breaking, title = match.groups()
-    if scope in {"tickets", "activity", "lessons", "changelog"}:
+    # docs(changelog) pflegt nur die erzeugte Datei; feat/fix(changelog) betreffen
+    # das Werkzeug und gehören in den Changelog.
+    if scope in {"tickets", "activity", "lessons"} or (scope, kind) == ("changelog", "docs"):
         return None
     if breaking or re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE):
         return _("Breaking changes"), title
