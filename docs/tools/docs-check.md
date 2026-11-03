@@ -269,8 +269,8 @@ die Prüfung weiter. Je Eintrag `"TARGET|grund"`, etwa
 **Variablen aus dem Code (`CODE_VARIABLES`, `INTERNAL_VARIABLES`):** Die
 Gegenrichtung zu den Variablen in der Doku. Jede Umgebungsvariable, die der
 Code in diesen Pfaden ausdrücklich liest (`process.env.X`,
-`import.meta.env.X`, `Deno.env.get("X")`, `os.environ["X"]`, `getenv("X")`
-u. a.), muss in mindestens einem Dokument aus `DOCS` stehen; sonst ist das
+`import.meta.env.X`, `Deno.env.get("X")`, `os.environ["X"]`,
+`os.environ.pop("X")`, `getenv("X")` u. a.), muss in mindestens einem Dokument aus `DOCS` stehen; sonst ist das
 ein Problem. So fällt eine neue Variable beim ersten Testlauf auf. Tests und
 Zuweisungen (`os.environ["X"] = …`) zählen nicht. Was bewusst nicht in die
 Doku gehört, steht mit Grund in `INTERNAL_VARIABLES`; liest der Code einen
