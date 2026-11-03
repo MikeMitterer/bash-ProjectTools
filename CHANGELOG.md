@@ -9,6 +9,7 @@ Befehle dev-ports und dockerhub-readme im pipx-Paket, changelog --commit ohne Pu
 ### Features
 
 - Befehle dev-ports und dockerhub-readme im pipx-Paket (T-16) (`62e4ee6`)
+- --commit committet lokal ohne Push, tag-\* ohne Push (T-20) (`5f338e3`)
 - tag-\* committen auch CHANGELOG.md, alles lokal (T-21) (`ed9c4c8`)
 
 ### Fixes
@@ -48,6 +49,7 @@ chore: bump version to 0.3.1
 - infer repository and provide CLI defaults (`8780252`)
 - use dedicated container README by default (`a1908f7`)
 - Docker-Hub-Link nach erfolgreichem Upload anzeigen (`251c40f`)
+- Release-Historie aus Git erzeugen (`e88ba2b`)
 - einheitliche Themes und gemeinsamen Python-Starter ergänzen (`7717a3d`)
 - gemeinsame Module paketierbar machen (`f8cd8ec`)
 - dev-ports.sh zeigt und gibt Ports des Dev-Stacks frei (`94cb302`)
