@@ -108,7 +108,7 @@ CODE_VARIABLES=(
 
 # Vom Code gelesen, aber bewusst nicht dokumentiert, je mit "|<grund>".
 INTERNAL_VARIABLES=(
-    "PROJECTTOOLS_APPNAME|py-run reicht damit den Aufrufnamen an das Werkzeug weiter"
+    "PROJECTTOOLS_APPNAME|py-run und projecttools.cli reichen damit den Aufrufnamen an das Werkzeug weiter"
     "PROJECTTOOLS_RUNNER_NAME|py-run.sh reicht damit seinen Namen an py-run.py weiter"
 )
 

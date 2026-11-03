@@ -10,7 +10,9 @@ diese Prozesse samt Kindprozessen.
 
 Voraussetzung: `lsof`. BashLib ist optional; ohne sie läuft das Skript mit
 einfachen Farben. So funktioniert `make dev-down` auch in einem frischen Klon
-eines öffentlichen Projekts.
+eines öffentlichen Projekts. Als pipx-Paket installiert heißt der Befehl
+`dev-ports` (siehe [README](../../README.de.md#schnellstart)); Hilfe und Tipps
+nennen dann diesen Namen.
 
 ## Übersicht
 
@@ -61,8 +63,10 @@ zu tun, meldet es die Ports als frei und endet mit Exit-Code 0.
 ```make
 dev-down: ## Dev-Stack stoppen und Ports freigeben
 	-@overmind quit 2>/dev/null || true
-	@"$(PROJECT_TOOLS)/bash/dev-ports.sh" --kill
+	@dev-ports --kill
 ```
+
+Ohne pipx-Paket steht dort `"$(PROJECT_TOOLS)/bash/dev-ports.sh" --kill`.
 
 Ein `pkill -f overmind` gehört nicht dazu: Es beendet overmind in allen
 Projekten.

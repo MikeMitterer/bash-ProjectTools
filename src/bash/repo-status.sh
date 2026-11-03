@@ -31,7 +31,9 @@ BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)}"
 if [[ "${__COLORS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/colors.lib.sh";  fi
 if [[ "${__TOOLS_LIB__:=""}"   == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";   fi
 
-APPNAME="$(basename "$0")"
+# Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
+APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
+unset PROJECTTOOLS_APPNAME
 readonly APPNAME
 APPNAME_WITHOUT_EXTENSION="${APPNAME%%.*}"
 readonly APPNAME_WITHOUT_EXTENSION

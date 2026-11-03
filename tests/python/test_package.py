@@ -8,6 +8,7 @@ Python ab 3.11 und Zugriff auf setuptools über den Paketindex oder den pip-Cach
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import sys
 import zipfile
@@ -19,7 +20,14 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 VERSION = PYPROJECT["project"]["version"]
-COMMANDS = ["projecttools", "docs-check", "repo-status", "changelog"]
+COMMANDS = [
+    "projecttools",
+    "docs-check",
+    "repo-status",
+    "changelog",
+    "dev-ports",
+    "dockerhub-readme",
+]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
 
 
@@ -108,6 +116,12 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/cli.py",
         "projecttools/tools/bash/docs-check.sh",
         "projecttools/tools/bash/repo-status.sh",
+        "projecttools/tools/bash/dev-ports.sh",
+        "projecttools/tools/python/py-run.py",
+        "projecttools/tools/python/dockerhub-readme.py",
+        "projecttools/tools/python/dockerhub-readme.requirements.txt",
+        "projecttools/tools/python/locales/de/LC_MESSAGES/dockerhub_readme.mo",
+        "projecttools/tools/python/locales/de/LC_MESSAGES/py_run.mo",
         "projecttools/tools/deno/docs-check.ts",
         "projecttools/tools/python/changelog.py",
         "projecttools/tools/python/locales/de/LC_MESSAGES/changelog.mo",
@@ -196,6 +210,64 @@ def test_changelog_matches_script(installed: Path, tmp_path: Path) -> None:
     assert command.returncode == script.returncode == 0, command.stderr + script.stderr
     assert command.stdout == script.stdout
     assert "Knopf" in command.stdout and "Board" not in command.stdout
+
+
+def script_by_path(name: str, *arguments: str, cwd: Path):
+    """Skript per Pfad aus src/bash, wie StockInfo es heute über PROJECT_TOOLS aufruft."""
+    environment = {k: v for k, v in os.environ.items() if k != "PROJECT_TOOLS"}
+    environment["BASH_LIBS"] = BASH_LIBS
+    return subprocess.run(
+        [str(ROOT / "src/bash" / f"{name}.sh"), *arguments],
+        cwd=cwd,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+@pytest.fixture(params=["installed", "editable"])
+def package(request: pytest.FixtureRequest) -> Path:
+    """Beide Installationsarten: vom Wheel (wie vom Tag) und pipx install -e."""
+    return request.getfixturevalue(request.param)
+
+
+@pytest.mark.parametrize(
+    ("command", "arguments"),
+    [("dev-ports", ("--kill",)), ("dev-ports", ("--help",)), ("dockerhub-readme", ("--help",))],
+)
+def test_command_matches_script(
+    package: Path, command: str, arguments: tuple[str, ...], tmp_path: Path
+) -> None:
+    """Gleiche Ausgabe und gleicher Exit-Code wie per Pfad; der Name ist der des Aufrufs."""
+    (tmp_path / ".dev-ports.conf.sh").write_text(f"PORTS=({free_port()})\n", encoding="utf-8")
+    script = script_by_path(command, *arguments, cwd=tmp_path)
+    result = run(package, command, *arguments, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+    assert result.returncode == script.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip()
+    assert result.stdout == script.stdout.replace(f"{command}.sh", command)
+    assert result.stderr == script.stderr.replace(f"{command}.sh", command)
+
+
+def test_dev_ports_hint_names_the_command(package: Path, tmp_path: Path) -> None:
+    """Der Tipp nennt den Befehl, den man aufrufen kann, nicht dev-ports.sh."""
+    result = run(package, "dev-ports", "--kill", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+    assert result.returncode != 0
+    assert "dev-ports --example" in result.stderr
+    assert "dev-ports.sh" not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("command", ["dev-ports", "dockerhub-readme"])
+def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
+    script = script_by_path(command, "--no-such-option", cwd=tmp_path)
+    result = run(package, command, "--no-such-option", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert result.returncode == script.returncode
 
 
 def test_dependencies_resolve_for_minimum_python(tmp_path: Path) -> None:

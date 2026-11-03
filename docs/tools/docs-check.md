@@ -11,7 +11,8 @@ eine interne Kennung soll nicht mehr in der Nutzerdoku stehen. Eine Regel in
 Voraussetzung: Deno 2; als pipx-Paket installiert (Befehl `docs-check`, siehe
 [README](../../README.de.md#schnellstart)) bringt ProjectTools Deno mit. Fehlt
 Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. BashLib ist
-optional; ohne sie läuft das Skript mit einfachen Farben.
+optional; ohne sie läuft das Skript mit einfachen Farben. Über den pipx-Befehl
+nennen Hilfe und Tipps `docs-check` statt `docs-check.sh`.
 
 ## Übersicht
 

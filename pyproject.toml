@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mmit-projecttools"
 version = "0.3.2"
-description = "ProjectTools: docs-check, repo-status und changelog für eigene Projekte"
+description = "ProjectTools: docs-check, repo-status, changelog, dev-ports und dockerhub-readme für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
 # 3.10: das deno-Paket gibt es erst ab Python 3.10
@@ -27,6 +27,8 @@ projecttools = "projecttools.cli:main"
 docs-check = "projecttools.cli:docs_check"
 repo-status = "projecttools.cli:repo_status"
 changelog = "projecttools.cli:changelog"
+dev-ports = "projecttools.cli:dev_ports"
+dockerhub-readme = "projecttools.cli:dockerhub_readme"
 
 # Die Skripte aus src/ kommen im Paket unter projecttools/tools/; eine
 # editierbare Installation liest sie direkt aus src/ (projecttools.cli).
@@ -48,6 +50,11 @@ include-package-data = false
 "projecttools.tools.python" = "src/python"
 
 [tool.setuptools.package-data]
-"projecttools.tools.bash" = ["docs-check.sh", "repo-status.sh"]
+"projecttools.tools.bash" = ["docs-check.sh", "repo-status.sh", "dev-ports.sh"]
 "projecttools.tools.deno" = ["docs-check.ts"]
-"projecttools.tools.python" = ["locales/*/LC_MESSAGES/changelog.mo"]
+"projecttools.tools.python" = [
+    "py-run.py",
+    "dockerhub-readme.py",
+    "dockerhub-readme.requirements.txt",
+    "locales/*/LC_MESSAGES/*.mo",
+]

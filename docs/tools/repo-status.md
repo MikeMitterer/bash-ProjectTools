@@ -7,7 +7,8 @@ Ist ein GitHub-Repo angegeben, folgen die offenen Issues mit Blocker- oder
 hoher Priorität. Ein Projekt ruft es meist über sein Make-Target `status` auf.
 
 Voraussetzungen: BashLib (im pipx-Paket enthalten, Befehl `repo-status`); für
-die Issue-Sektion die angemeldete `gh` CLI.
+die Issue-Sektion die angemeldete `gh` CLI. Über den pipx-Befehl nennt die
+Hilfe `repo-status` statt `repo-status.sh`.
 
 ## Übersicht
 

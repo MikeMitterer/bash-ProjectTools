@@ -9,7 +9,8 @@ Quell-README bleibt unverändert.
 
 Voraussetzungen: Python 3.11+ und Pandoc. Die Pakete richtet
 [py-run.sh](py-run.md) beim ersten Aufruf in einer eigenen Werkzeug-venv ein;
-dafür kann Netz nötig sein.
+dafür kann Netz nötig sein. Als pipx-Paket installiert heißt der Befehl
+`dockerhub-readme` (siehe [README](../../README.de.md#schnellstart)).
 
 ## Übersicht
 
@@ -23,8 +24,9 @@ dafür kann Netz nötig sein.
 Im Verbraucherprojekt:
 
 ```bash
-./.libs/ProjectTools/src/bash/dockerhub-readme.sh --preview
-./.libs/ProjectTools/src/bash/dockerhub-readme.sh --publish
+dockerhub-readme --preview      # mit dem pipx-Paket
+dockerhub-readme --publish
+./.libs/ProjectTools/src/bash/dockerhub-readme.sh --preview   # aus der Arbeitskopie
 ```
 
 Ohne Argumente erscheint die Hilfe, ohne die Umgebung zu verändern. Den Link

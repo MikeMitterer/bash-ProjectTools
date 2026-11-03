@@ -15,7 +15,8 @@ repository status, documentation checks, freeing the ports of the dev stack,
 switching and publishing npm packages, changelog and Docker Hub description.
 
 Projects install ProjectTools with pipx as a versioned package; the commands
-`docs-check`, `repo-status` and `changelog` are then on the PATH. Calling the
+`docs-check`, `repo-status`, `changelog`, `dev-ports` and `dockerhub-readme`
+are then on the PATH. Calling the
 scripts directly from a working copy via `PROJECT_TOOLS` remains possible.
 
 | Repo | Purpose | Consumption |
@@ -76,8 +77,8 @@ pipx install 'git+https://github.com/MikeMitterer/bash-ProjectTools.git@<release
 projecttools --version
 ```
 
-Afterwards `docs-check`, `repo-status`, `changelog` and `projecttools` are on
-the PATH. The package brings BashLib and Deno as dependencies; it needs
+Afterwards `docs-check`, `repo-status`, `changelog`, `dev-ports`,
+`dockerhub-readme` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
 neither `.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib.
 
