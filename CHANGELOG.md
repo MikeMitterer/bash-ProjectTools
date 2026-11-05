@@ -6,20 +6,9 @@ Generated from release tags and Conventional Commits.
 
 Python 3.14 als Mindestversion; Befehle npm-publish, pkg-link und repo-info im pipx-Paket; projecttools --help mit Befehlsübersicht; Makefile nach makefile-conventions
 
-### Fixes
+### Breaking changes
 
-- feat- und fix-Commits mit Scope changelog nicht mehr verwerfen (T-24) (`12f65a9`)
-- projecttools-Hilfe im Terminal nur in Theme-Farben (T-28) (`bba6206`)
-- Neueres Python im PATH finden, Makefile ohne feste Version (T-29) (`447c8fb`)
-- Ersatz ungequotet harmlos, nur http(s)-Adressen (T-31) (`ff3387d`)
-
-### Documentation
-
-- Regel für Scope changelog wie im Code beschreiben (T-25) (`8ad267c`)
-
-### Other changes
-
-- Makefile nach makefile-conventions, Hilfe zeigt die Wirkung (T-27) (`40ce8b9`)
+- Python 3.14 als Mindestversion für Paket und Runner (T-15) (`ae9a6c8`)
 
 ### Features
 
@@ -27,9 +16,20 @@ Python 3.14 als Mindestversion; Befehle npm-publish, pkg-link und repo-info im p
 - Befehle npm-publish und pkg-link im pipx-Paket (T-17) (`c8a0bb0`)
 - Repo-Adresse und letzten Release-Tag als Befehl (T-31) (`21cf0cf`)
 
-### Breaking changes
+### Fixes
 
-- Python 3.14 als Mindestversion für Paket und Runner (T-15) (`ae9a6c8`)
+- feat- und fix-Commits mit Scope changelog nicht mehr verwerfen (T-24) (`12f65a9`)
+- projecttools-Hilfe im Terminal nur in Theme-Farben (T-28) (`bba6206`)
+- Neueres Python im PATH finden, Makefile ohne feste Version (T-29) (`447c8fb`)
+- Ersatz ungequotet harmlos, nur http(s)-Adressen (T-31) (`ff3387d`)
+
+### Other changes
+
+- Makefile nach makefile-conventions, Hilfe zeigt die Wirkung (T-27) (`40ce8b9`)
+
+### Documentation
+
+- Regel für Scope changelog wie im Code beschreiben (T-25) (`8ad267c`)
 
 ## v0.4.0+261103.1343.9d0a8 — 2026-11-03
 
@@ -54,14 +54,14 @@ Befehle dev-ports und dockerhub-readme im pipx-Paket, changelog --commit ohne Pu
 
 repo-status erkennt Git-Worktrees (T-12)
 
+### Fixes
+
+- Repo in einem Git-Worktree gilt nicht mehr als nicht ausgecheckt (T-12) (`b8f5aab`)
+
 ### Documentation
 
 - README auf Englisch, deutsche Fassung als README.de.md (`b820ed3`)
 - Platzhalter im README sprachneutral in beiden Fassungen (`3a9246c`)
-
-### Fixes
-
-- Repo in einem Git-Worktree gilt nicht mehr als nicht ausgecheckt (T-12) (`b8f5aab`)
 
 ## v0.3.1+261028.2243.e774b — 2026-10-28
 
@@ -100,31 +100,6 @@ chore: bump version to 0.3.1
 - Screenshots ohne Altersprüfung über SCREENSHOTS\_EXCLUDE (`13d80c0`)
 - ProjectTools per pipx mit Befehlen und Version installierbar machen (T-4) (`e5d8947`)
 
-### Other changes
-
-- Script nach src/bash/, shellcheck-clean (`9c75532`)
-- Config-Datei mit .sh-Endung (.repo-status.conf.sh) (`b1eb899`)
-- Config als sourcebares Bash-Snippet (BashTools-Muster) (`2ee620c`)
-
-### Documentation
-
-- Config-Grammatik von .repo-status.conf dokumentieren (`916ece9`)
-- Vermerk auf makefile-conventions fuers status-Wiring (`2642de7`)
-- precheck-Erwaehnung im status-Vermerk entfernen (`a11bc91`)
-- --example-Header zeigt die Anlege-/Umleitungs-Zeile (`665dd6b`)
-- npm-publish.sh — die vier Grenzen des Vertrags benennen (`d55067d`)
-- fünfte Grenze — ein Registry-Ziel für alle Schritte (`42c88bf`)
-- Positivliste dokumentieren, TTY-Probe über beide Deskriptoren (`599243f`)
-- 'ein Wert darf keine Option sein' als Vertragsgrenze (`c8f4e0d`)
-- FORBIDDEN-Beispiele je Zusammenhang statt in einer Zeile (`cd0e108`)
-- Beispiel-Config thematisch gliedern (`a555e4b`)
-- Kurzbeschreibung an Screenshots und DEPENDS anpassen (`171bfcd`)
-- Skill docs-conventions statt readme-conventions nennen (`bb9b847`)
-- README nach Hausvorlage, Werkzeug-Doku unter docs/ (`cd2a319`)
-- Projektvorlage für das README anlegen (`67f96d7`)
-- README gegen die neue Projektvorlage quittieren (`2e58938`)
-- pipx-Installation mit vollem Release-Tag statt festem v0.2.0 (T-9) (`7af807d`)
-
 ### Fixes
 
 - npm-publish.sh — TTY, exakter E409, drei Zustände, Hook-Riegel (`155492d`)
@@ -151,3 +126,28 @@ chore: bump version to 0.3.1
 - hints liest Repo-Adresse und Release-Tag aus git (T-8) (`1529eab`)
 - hints führt keine Befehle aus Tag-Namen oder Remote-URL aus (T-8) (`bba6a66`)
 - setup legt ohne BashLib-Klon keine .libs-Links an (T-6) (`f931c1a`)
+
+### Other changes
+
+- Script nach src/bash/, shellcheck-clean (`9c75532`)
+- Config-Datei mit .sh-Endung (.repo-status.conf.sh) (`b1eb899`)
+- Config als sourcebares Bash-Snippet (BashTools-Muster) (`2ee620c`)
+
+### Documentation
+
+- Config-Grammatik von .repo-status.conf dokumentieren (`916ece9`)
+- Vermerk auf makefile-conventions fuers status-Wiring (`2642de7`)
+- precheck-Erwaehnung im status-Vermerk entfernen (`a11bc91`)
+- --example-Header zeigt die Anlege-/Umleitungs-Zeile (`665dd6b`)
+- npm-publish.sh — die vier Grenzen des Vertrags benennen (`d55067d`)
+- fünfte Grenze — ein Registry-Ziel für alle Schritte (`42c88bf`)
+- Positivliste dokumentieren, TTY-Probe über beide Deskriptoren (`599243f`)
+- 'ein Wert darf keine Option sein' als Vertragsgrenze (`c8f4e0d`)
+- FORBIDDEN-Beispiele je Zusammenhang statt in einer Zeile (`cd0e108`)
+- Beispiel-Config thematisch gliedern (`a555e4b`)
+- Kurzbeschreibung an Screenshots und DEPENDS anpassen (`171bfcd`)
+- Skill docs-conventions statt readme-conventions nennen (`bb9b847`)
+- README nach Hausvorlage, Werkzeug-Doku unter docs/ (`cd2a319`)
+- Projektvorlage für das README anlegen (`67f96d7`)
+- README gegen die neue Projektvorlage quittieren (`2e58938`)
+- pipx-Installation mit vollem Release-Tag statt festem v0.2.0 (T-9) (`7af807d`)

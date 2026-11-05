@@ -146,6 +146,19 @@ def markdown_text(text: str) -> str:
     return re.sub(r"([\\`*_[\]<>])", r"\\\1", text)
 
 
+def sections() -> dict[str, str]:
+    """Abschnitt je Commit-Typ; die Reihenfolge ist die im Changelog."""
+    return {
+        "breaking": _("Breaking changes"),
+        "feat": _("Features"),
+        "fix": _("Fixes"),
+        "perf": _("Performance"),
+        "refactor": _("Other changes"),
+        "build": _("Other changes"),
+        "docs": _("Documentation"),
+    }
+
+
 def categorize(subject: str, body: str) -> tuple[str, str] | None:
     """Filtert interne Pflege und ordnet nutzerrelevante Conventional Commits zu."""
     match = SUBJECT.fullmatch(subject)
@@ -157,22 +170,16 @@ def categorize(subject: str, body: str) -> tuple[str, str] | None:
     # gelten wie jeder andere Commit.
     if scope in {"tickets", "activity", "lessons"} or (scope, kind) == ("changelog", "docs"):
         return None
+    groups = sections()
     if breaking or re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE):
-        return _("Breaking changes"), title
-    groups = {
-        "feat": _("Features"),
-        "fix": _("Fixes"),
-        "perf": _("Performance"),
-        "refactor": _("Other changes"),
-        "build": _("Other changes"),
-        "docs": _("Documentation"),
-    }
-    return (groups[kind], title) if kind in groups else None
+        return groups["breaking"], title
+    return (groups[kind], title) if kind in groups and kind != "breaking" else None
 
 
 def render(repository: GitRepository) -> str:
     """Erzeugt stabile Abschnitte aus veröffentlichten Tags und ihren Commit-Bereichen."""
-    sections = []
+    rendered = []
+    order = list(dict.fromkeys(sections().values()))
     previous = None
     for release in repository.releases():
         groups: dict[str, list[str]] = {}
@@ -185,17 +192,18 @@ def render(repository: GitRepository) -> str:
         lines = [heading, ""]
         if release.message:
             lines.extend([markdown_text(release.message), ""])
-        for group, entries in groups.items():
-            lines.extend([f"### {group}", "", *entries, ""])
+        # Feste Reihenfolge der Abschnitte, nicht die der Commits.
+        for group in (name for name in order if name in groups):
+            lines.extend([f"### {group}", "", *groups[group], ""])
         if not groups:
             lines.extend([_("No user-facing changes recorded."), ""])
-        sections.append("\n".join(lines))
+        rendered.append("\n".join(lines))
         previous = release.commit
     return (
         "# Changelog\n\n"
         + _("Generated from release tags and Conventional Commits.")
         + "\n\n"
-        + "\n".join(reversed(sections))
+        + "\n".join(reversed(rendered))
     )
 
 

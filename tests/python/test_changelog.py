@@ -76,6 +76,33 @@ class ChangelogTests(unittest.TestCase):
         self.assertEqual(self.run_tool("-g").returncode, 0)
         self.assertEqual(content, (self.repo / "CHANGELOG.md").read_text())
 
+    def test_sections_keep_fixed_order(self) -> None:
+        """Abschnitte stehen in fester Reihenfolge, nicht in der der Commits."""
+        for message in [
+            "docs: Doku ergänzt",
+            "refactor: Umbau",
+            "perf: Schneller",
+            "fix: Fehler behoben",
+            "feat: Neue Funktion",
+            "build!: Python 3.14 verlangt",
+        ]:
+            self.commit(message)
+        self.git("tag", "v0.1.0")
+        result = self.run_tool("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        headings = [line for line in result.stdout.splitlines() if line.startswith("### ")]
+        self.assertEqual(
+            headings,
+            [
+                "### Breaking changes",
+                "### Features",
+                "### Fixes",
+                "### Performance",
+                "### Other changes",
+                "### Documentation",
+            ],
+        )
+
     def test_changelog_scope_hides_only_own_maintenance(self) -> None:
         self.commit("feat(changelog): Commit without push")
         self.commit("fix(changelog): Keep merged fixes")
