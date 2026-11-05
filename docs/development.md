@@ -24,7 +24,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | `make setup` installiert sie in die `.venv` (Tag aus `pyproject.toml`). Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
+| BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
 | MakeLib | Optional, nur über `DEV_MAKE` aus der Umgebung. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -45,8 +45,9 @@ Das legt `.venv` mit den Paketen aus `requirements-dev.txt` an und aktiviert
 den pre-commit-Hook aus `.githooks/`; Links auf Bibliotheks-Repos legt es
 nicht an. `requirements-dev.txt` installiert
 ProjectTools selbst editierbar (`-e .`). Damit kommen BashLib und Deno aus den
-Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz und
-Zugriff auf GitHub. Die Make-Targets finden BashLib dann über `bashlib-path`
+Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz für Deno
+und den Tag im lokalen BashLib-Repo (noch nicht von GitHub, solange nur auf
+diesem Rechner entwickelt wird). Die Make-Targets finden BashLib dann über `bashlib-path`
 und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
 aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
 Doku mit `make docs-check`.
@@ -80,7 +81,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
-| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
+| `make tag-patch MSG="…"` | Release über [`release`](tools/release.md), nur auf master: Version erhöhen, taggen, `CHANGELOG.md` committen, develop vorspulen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -100,6 +101,10 @@ wieder die neuere Bash.
 
 Was die Suiten besonders prüfen:
 
+- **`tests/bash/release.test.sh`** spielt den Board-Ablauf in Wegwerf-Repos
+  nach (Merge-Commit nach develop, Fast-Forward nach master): Release auf
+  master, Abbrüche auf dem Ticket-Branch, bei weiterer Stufe und mit pushender
+  BashLib, Projekt ohne develop, develop im Worktree; nichts landet im Remote.
 - **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
   Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
   bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.
@@ -167,22 +172,24 @@ Mindestversion aus `requires-python` auflösen lassen.
 
 Ein Release ist ein Tag `vX.Y.Z+JJMMTT.HHMM.hash` auf `master`, dessen
 Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
-Tag setzen, dann den Tag in `dependencies` anheben.
+Tag im lokalen BashLib-Repo setzen, dann den Tag in `dependencies` anheben;
+`test_pinned_bashlib_tags_only_locally` prüft, dass er nur lokal taggt.
 
-`make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal: Bump
-und Version-Commit, Tag, danach der Changelog-Commit mit
-[`changelog --commit`](tools/changelog.md#einbindung-beim-release).
-Gepusht wird nichts; veröffentlicht wird danach von Hand:
+`make tag-patch` (ebenso `tag-minor`, `tag-major`) ruft
+[`release.sh`](tools/release.md) auf und erledigt alles lokal, nur auf
+`master`: Bump und Version-Commit, Tag, Changelog-Commit mit
+[`changelog --commit`](tools/changelog.md#einbindung-beim-release), danach
+`develop` auf `master` vorgespult. Gepusht wird nichts; veröffentlicht wird
+danach von Hand:
 
 ```bash
-git push --follow-tags
+git push --follow-tags origin master develop
 ```
 
-Eine BashLib vor v0.3.0 pusht beim Taggen selbst; mit ihr bricht `tag-*` vor
-dem Bump ab und nennt den Befehl mit einem anderen `BASH_LIBS`.
-
-Scheitert nur der Changelog-Schritt, bleibt das Release:
-`src/bash/changelog.sh --commit` wiederholen, nicht erneut bumpen.
+Auf einem anderen Branch, wenn `develop` weiter ist oder die BashLib vor
+v0.3.0 selbst pusht, bricht es vor dem Bump ab und nennt den nächsten
+Schritt. Scheitert nur der Changelog-Schritt, bleibt das Release:
+`changelog --commit` wiederholen, nicht erneut bumpen.
 
 [↑ Übersicht](#übersicht)
 

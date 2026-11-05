@@ -30,6 +30,7 @@ COMMANDS = [
     "dockerhub-readme",
     "npm-publish",
     "pkg-link",
+    "release",
     "repo-info",
 ]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
@@ -110,8 +111,28 @@ def test_dependencies_are_declared_in_pyproject() -> None:
     dependencies = PYPROJECT["project"]["dependencies"]
     assert any(d.startswith("deno") for d in dependencies)
     bashlib = [d for d in dependencies if d.startswith("mmit-bashlib")]
-    assert bashlib and "github.com/MikeMitterer/bash-lib.git@v" in bashlib[0]
+    assert bashlib and re.search(r" @ git\+\S+@v\d", bashlib[0]), bashlib
     assert sorted(PYPROJECT["project"]["scripts"]) == sorted(COMMANDS)
+
+
+def test_pinned_bashlib_tags_only_locally() -> None:
+    """Der BashLib-Pin zeigt auf einen Stand, dessen semVerBump nicht pusht (ab v0.3.0).
+
+    Gelesen aus dem Repo des Pins (git+file) bzw. dem Repo hinter BASH_LIBS.
+    """
+    pin = next(d for d in PYPROJECT["project"]["dependencies"] if d.startswith("mmit-bashlib"))
+    url, tag = re.fullmatch(r"mmit-bashlib @ git\+(\S+)@(v\S+)", pin).groups()
+    local = url.startswith("file://")
+    repo = Path(url.removeprefix("file://")) if local else Path(BASH_LIBS).parent
+    if not (repo / ".git").exists():
+        pytest.skip(f"BashLib-Repo {repo} fehlt")
+    source = subprocess.run(
+        ["git", "-C", str(repo), "show", f"{tag}:src/version.lib.sh"],
+        capture_output=True,
+        text=True,
+    )
+    assert source.returncode == 0, source.stderr
+    assert "_gitLocalTagHint()" in source.stdout, f"{tag} pusht beim Taggen noch"
 
 
 def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
@@ -123,6 +144,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/dev-ports.sh",
         "projecttools/tools/bash/npm-publish.sh",
         "projecttools/tools/bash/pkg-link.sh",
+        "projecttools/tools/bash/release.sh",
         "projecttools/tools/bash/repo-info.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
@@ -340,6 +362,7 @@ def pkg_link_config(project: Path) -> None:
         ("npm-publish", ("--help",)),
         ("pkg-link", ("--help",)),
         ("pkg-link", ("--status",)),
+        ("release", ("--help",)),
         ("repo-info", ("--help",)),
     ],
 )
@@ -371,13 +394,49 @@ def test_hint_without_config_names_the_command(
 
 
 @pytest.mark.parametrize(
-    "command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "repo-info"]
+    "command",
+    ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "release", "repo-info"],
 )
 def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
     script = script_by_path(command, "--no-such-option", cwd=tmp_path)
     result = run(package, command, "--no-such-option", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode != 0, result.stdout + result.stderr
     assert result.returncode == script.returncode
+
+
+def test_release_runs_changelog_from_package(package: Path, tmp_path: Path) -> None:
+    """release hebt, taggt und committet CHANGELOG.md mit dem changelog des Pakets."""
+    project = tmp_path / "project"
+    for arguments in [
+        ["init", "-q", "-b", "master", str(project)],
+        ["-C", str(project), "config", "user.name", "Test"],
+        ["-C", str(project), "config", "user.email", "test@example.invalid"],
+        ["-C", str(project), "config", "core.hooksPath", str(tmp_path / "no-hooks")],
+    ]:
+        subprocess.run(["git", *arguments], check=True)
+    (project / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    for arguments in [
+        ["add", "pyproject.toml"],
+        ["commit", "-q", "-m", "feat: Erste Funktion"],
+        ["branch", "develop"],
+    ]:
+        subprocess.run(["git", "-C", str(project), *arguments], check=True)
+    result = run(package, "release", "patch", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "CHANGELOG.md committet" in result.stdout
+    assert "release.sh" not in result.stdout + result.stderr
+    log = subprocess.run(
+        ["git", "-C", str(project), "log", "--format=%s", "-2"], capture_output=True, text=True
+    ).stdout.splitlines()
+    assert log[0].startswith("docs(changelog)"), log
+    develop = subprocess.run(
+        ["git", "-C", str(project), "rev-parse", "develop", "master"],
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert develop[0] == develop[1]
 
 
 @pytest.mark.parametrize("option", ["--url", "--release-tag"])

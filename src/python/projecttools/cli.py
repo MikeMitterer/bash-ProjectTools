@@ -1,5 +1,5 @@
 """Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish, pkg-link und repo-info.
+dev-ports, dockerhub-readme, npm-publish, pkg-link, release und repo-info.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -26,6 +26,7 @@ COMMANDS = {
     "dockerhub-readme": "Container-README nach Docker Hub übertragen",
     "npm-publish": "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
     "pkg-link": "npm-Paket zwischen lokalem Repo und Registry umschalten",
+    "release": "Release auf master: Version, Tag, Changelog, develop vorspulen",
     "repo-info": "Repo-Adresse (https) und letzten Release-Tag ausgeben",
 }
 
@@ -57,9 +58,20 @@ def tool_environment() -> dict[str, str]:
     return environment
 
 
-def _run_bash(name: str) -> int:
-    script = tool_root() / "bash" / f"{name}.sh"
+def python_environment() -> dict[str, str]:
+    """tool_environment, dazu PYTHONPATH auf das Paket: Python-Werkzeuge unter
+    einem anderen Interpreter (py-run.py, Werkzeug-venv) finden projecttools."""
     environment = tool_environment()
+    package_parent = str(Path(__file__).resolve().parents[1])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [package_parent, environment.get("PYTHONPATH")])
+    )
+    return environment
+
+
+def _run_bash(name: str, environment: dict[str, str] | None = None) -> int:
+    script = tool_root() / "bash" / f"{name}.sh"
+    environment = environment or tool_environment()
     # Hilfe und Tipps nennen den Befehl, nicht das Skript im Paket.
     environment["PROJECTTOOLS_APPNAME"] = name
     os.execve(script, [str(script), *sys.argv[1:]], environment)
@@ -73,12 +85,8 @@ def _run_python(name: str) -> int:
     Die Werkzeug-venv findet projecttools über PYTHONPATH.
     """
     runner = tool_root() / "python" / "py-run.py"
-    environment = tool_environment()
+    environment = python_environment()
     environment["PROJECTTOOLS_APPNAME"] = name
-    package_parent = str(Path(__file__).resolve().parents[1])
-    environment["PYTHONPATH"] = os.pathsep.join(
-        filter(None, [package_parent, environment.get("PYTHONPATH")])
-    )
     arguments = [sys.executable, str(runner), "--run", name, *sys.argv[1:]]
     os.execve(sys.executable, arguments, environment)
     return 1  # pragma: no cover - execve kehrt nicht zurück
@@ -102,6 +110,13 @@ def npm_publish() -> int:
 
 def pkg_link() -> int:
     return _run_bash("pkg-link")
+
+
+def release() -> int:
+    """release.sh ruft changelog über py-run.py mit dem Interpreter dieses Pakets auf."""
+    environment = python_environment()
+    environment["PROJECTTOOLS_PYTHON"] = sys.executable
+    return _run_bash("release", environment)
 
 
 def repo_info() -> int:

@@ -225,9 +225,11 @@ testBashTestsOhneBashLib() {
     runMake test-bash
     assertFailed "test-bash: ohne BashLib Abbruch"
     assertOutputContains "BashLib fehlt" "test-bash: nennt BashLib"
-    assertOutputContains "bash-lib.git" "test-bash: nennt den Weg"
+    local url
+    url="$(sed -n 's|.*mmit-bashlib @ git+\([^@"]*\)@.*|\1|p' "${fixture}/project/pyproject.toml")"
+    assertOutputContains "git clone ${url} " "test-bash: nennt den Weg (Adresse des Pins)"
     # Die Adresse kommt aus pyproject.toml, nicht fest aus dem Skript.
-    sed -i.bak 's|github.com/MikeMitterer/bash-lib.git|github.com/MangoLila/bash-lib.git|' \
+    sed -i.bak "s|git+${url}@|git+https://github.com/MangoLila/bash-lib.git@|" \
         "${fixture}/project/pyproject.toml"
     runMake test-bash
     assertOutputContains "github.com/MangoLila/bash-lib.git" "test-bash: Adresse aus pyproject.toml"
@@ -374,7 +376,10 @@ testHilfeZeigtWirkung() {
 testTagBrichtAbWennBashLibPusht() {
     local lib="${fixture}/pushlib"
     mkdir -p "${lib}"
+    # Eine ganze BashLib, nur version.lib.sh wie vor v0.3.0 (pusht, ohne _gitLocalTagHint).
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
     printf 'semVerBump() { touch "%s/PUSHED"; }\n' "${fixture}" > "${lib}/version.lib.sh"
+    git -C "${fixture}/project" init -q -b master
     MAKE_ENV=(BASH_LIBS="${lib}")
     runMake tag-patch
     MAKE_ENV=()
@@ -387,7 +392,7 @@ testTagBrichtAbWennBashLibPusht() {
     fi
     assertEquals "no" "$([[ -e "${fixture}/PUSHED" ]] && echo yes || echo no)" \
         "tag-patch: semVerBump nicht aufgerufen"
-    command rm -rf -- "${lib}" "${fixture}/PUSHED"
+    command rm -rf -- "${lib}" "${fixture}/PUSHED" "${fixture}/project/.git"
 }
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im

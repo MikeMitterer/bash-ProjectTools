@@ -54,16 +54,6 @@ define require_bash_libs
 		exit 1; }
 endef
 
-# Prüft vor tag-*, ob semVerBump nur lokal taggt. BashLib vor v0.3.0 pusht
-# dabei selbst; erkennbar ist die neue Fassung an _gitLocalTagHint.
-define require_local_tagging
-	@{ source "$${BASH_LIBS}/version.lib.sh" && declare -F _gitLocalTagHint; } >/dev/null 2>&1 || { \
-		echo -e "  $(RED)✗$(RESET) Die BashLib in $(YELLOW)BASH_LIBS$(RESET) pusht beim Taggen (vor v0.3.0); $@ bricht ab, nichts veröffentlicht." >&2; \
-		echo -e "    BashLib ab v0.3.0 auschecken und BASH_LIBS auf deren src setzen:" >&2; \
-		echo -e "    $(YELLOW)BASH_LIBS=/pfad/zu/BashLib/src make $@$(RESET)" >&2; \
-		exit 1; }
-endef
-
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
 # außen, darum nur über die Umgebung in Rezepten (siehe Kopf).
@@ -183,7 +173,7 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { echo -e "  $(RED)✗$(RESET) $${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
 	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
 	@$(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
-		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml von GitHub" >&2; \
+		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml aus dem lokalen BashLib-Repo" >&2; \
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
@@ -295,11 +285,8 @@ tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
 tag-minor: ## Release {minor}, neue Funktion  [MSG="..."] — Maintainer
 tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
 
-# Ein Rezept für alle Stufen: bumpen, taggen und CHANGELOG.md committen, alles
-# nur lokal; veröffentlicht wird mit git push --follow-tags. Scheitert nur der
-# Changelog, bleibt das Release: changelog.sh --commit wiederholen, nicht
-# erneut bumpen.
+# Ein Rezept für alle Stufen über release (docs/tools/release.md): nur auf
+# master, bumpen, taggen, CHANGELOG.md committen und develop vorspulen, alles
+# nur lokal; veröffentlicht wird mit git push --follow-tags.
 tag-major tag-minor tag-patch: precheck
-	$(require_local_tagging)
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump "$(patsubst tag-%,%,$@)" auto "" "$${MSG:-}"
-	@"$${PROJECT_TOOLS}/bash/changelog.sh" --commit
+	@"$${PROJECT_TOOLS}/bash/release.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
