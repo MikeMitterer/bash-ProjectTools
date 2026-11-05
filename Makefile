@@ -64,10 +64,11 @@ define require_local_tagging
 		exit 1; }
 endef
 
-# Interpreter für die Entwicklungs-venv; Mindestversion wie requires-python in
-# pyproject.toml. Kommt auch von außen, darum nur über die Umgebung in Rezepten
-# (siehe Kopf).
-PYTHON_BOOTSTRAP ?= python3.14
+# Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
+# aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
+# außen, darum nur über die Umgebung in Rezepten (siehe Kopf).
+PYTHON_MINIMUM   := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+)".*/\1/p' pyproject.toml 2>/dev/null)
+PYTHON_BOOTSTRAP ?= python$(PYTHON_MINIMUM)
 export PYTHON_BOOTSTRAP
 VENV := .venv
 # Abhängigkeitsdateien der Entwicklungs-venv; requirements-dev.txt bindet die

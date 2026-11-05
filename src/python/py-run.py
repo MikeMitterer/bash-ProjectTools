@@ -139,16 +139,35 @@ def version_error(minimum: tuple[int, int]) -> RuntimeError:
     )
 
 
+def versioned_pythons(minimum: tuple[int, int]) -> list[str]:
+    """Namen python<X.Y> im PATH ab der Mindestversion, die kleinste zuerst.
+
+    Leere PATH-Einträge (aktueller Ordner) zählen nicht.
+    """
+    found: dict[tuple[int, int], str] = {}
+    for folder in filter(None, os.environ.get("PATH", "").split(os.pathsep)):
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            match = re.fullmatch(r"python(\d+)\.(\d+)", name)
+            if match and (version := (int(match[1]), int(match[2]))) >= minimum:
+                found.setdefault(version, name)
+    return [found[version] for version in sorted(found)]
+
+
 def bootstrap_python() -> Path:
     """Wählt ein vorhandenes Python ab der Mindestversion; installiert Python nicht.
 
     PYTHON_BOOTSTRAP ist ein expliziter Override. Ohne Override werden der
-    laufende Interpreter und danach bekannte Python-Namen im PATH geprüft.
+    laufende Interpreter, dann python<X.Y> ab der Mindestversion und zuletzt
+    python3 aus dem PATH geprüft.
     """
     minimum = minimum_python()
     override = os.environ.get("PYTHON_BOOTSTRAP")
     candidates = [override] if override else [
-        sys.executable, "python{}.{}".format(*minimum), "python3"
+        sys.executable, *versioned_pythons(minimum), "python3"
     ]
     for candidate in dict.fromkeys(candidates):
         interpreter = shutil.which(candidate)
