@@ -47,7 +47,8 @@ keine Releases des Hauptbranches. Commits eingemergter Branches erscheinen im
 nächsten Release genau einmal; noch nicht getaggte Änderungen fehlen bewusst.
 
 Gruppiert wird nach inkompatiblen Änderungen, Funktionen, Fehlerkorrekturen,
-Geschwindigkeit, weiteren Änderungen und Dokumentation. Es entfallen:
+Geschwindigkeit, weiteren Änderungen und Dokumentation, immer in dieser
+Reihenfolge, gleich in welcher Reihenfolge die Commits kamen. Es entfallen:
 
 - die internen Scopes `tickets`, `activity` und `lessons`,
 - alle `docs(changelog)`-Commits, gleich welche Dateien sie ändern, darunter
