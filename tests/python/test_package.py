@@ -30,6 +30,7 @@ COMMANDS = [
     "dockerhub-readme",
     "npm-publish",
     "pkg-link",
+    "release",
 ]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
 
@@ -122,6 +123,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/dev-ports.sh",
         "projecttools/tools/bash/npm-publish.sh",
         "projecttools/tools/bash/pkg-link.sh",
+        "projecttools/tools/bash/release.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
         "projecttools/tools/python/dockerhub-readme.requirements.txt",
@@ -338,6 +340,7 @@ def pkg_link_config(project: Path) -> None:
         ("npm-publish", ("--help",)),
         ("pkg-link", ("--help",)),
         ("pkg-link", ("--status",)),
+        ("release", ("--help",)),
     ],
 )
 def test_command_matches_script(
@@ -367,12 +370,49 @@ def test_hint_without_config_names_the_command(
     assert f"{command}.sh" not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link"])
+@pytest.mark.parametrize(
+    "command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "release"]
+)
 def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
     script = script_by_path(command, "--no-such-option", cwd=tmp_path)
     result = run(package, command, "--no-such-option", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode != 0, result.stdout + result.stderr
     assert result.returncode == script.returncode
+
+
+def test_release_runs_changelog_from_package(package: Path, tmp_path: Path) -> None:
+    """release hebt, taggt und committet CHANGELOG.md mit dem changelog des Pakets."""
+    project = tmp_path / "project"
+    for arguments in [
+        ["init", "-q", "-b", "master", str(project)],
+        ["-C", str(project), "config", "user.name", "Test"],
+        ["-C", str(project), "config", "user.email", "test@example.invalid"],
+        ["-C", str(project), "config", "core.hooksPath", str(tmp_path / "no-hooks")],
+    ]:
+        subprocess.run(["git", *arguments], check=True)
+    (project / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    for arguments in [
+        ["add", "pyproject.toml"],
+        ["commit", "-q", "-m", "feat: Erste Funktion"],
+        ["branch", "develop"],
+    ]:
+        subprocess.run(["git", "-C", str(project), *arguments], check=True)
+    result = run(package, "release", "patch", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "CHANGELOG.md committet" in result.stdout
+    assert "release.sh" not in result.stdout + result.stderr
+    log = subprocess.run(
+        ["git", "-C", str(project), "log", "--format=%s", "-2"], capture_output=True, text=True
+    ).stdout.splitlines()
+    assert log[0].startswith("docs(changelog)"), log
+    develop = subprocess.run(
+        ["git", "-C", str(project), "rev-parse", "develop", "master"],
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert develop[0] == develop[1]
 
 
 def own_config(command: str, project: Path) -> tuple[str, ...]:

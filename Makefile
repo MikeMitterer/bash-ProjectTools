@@ -54,16 +54,6 @@ define require_bash_libs
 		exit 1; }
 endef
 
-# Prüft vor tag-*, ob semVerBump nur lokal taggt. BashLib vor v0.3.0 pusht
-# dabei selbst; erkennbar ist die neue Fassung an _gitLocalTagHint.
-define require_local_tagging
-	@{ source "$${BASH_LIBS}/version.lib.sh" && declare -F _gitLocalTagHint; } >/dev/null 2>&1 || { \
-		echo -e "  $(RED)✗$(RESET) Die BashLib in $(YELLOW)BASH_LIBS$(RESET) pusht beim Taggen (vor v0.3.0); $@ bricht ab, nichts veröffentlicht." >&2; \
-		echo -e "    BashLib ab v0.3.0 auschecken und BASH_LIBS auf deren src setzen:" >&2; \
-		echo -e "    $(YELLOW)BASH_LIBS=/pfad/zu/BashLib/src make $@$(RESET)" >&2; \
-		exit 1; }
-endef
-
 # Interpreter für die Entwicklungs-venv; Mindestversion wie requires-python in
 # pyproject.toml. Kommt auch von außen, darum nur über die Umgebung in Rezepten
 # (siehe Kopf).
@@ -296,11 +286,8 @@ tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
 tag-minor: ## Release {minor}, neue Funktion  [MSG="..."] — Maintainer
 tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
 
-# Ein Rezept für alle Stufen: bumpen, taggen und CHANGELOG.md committen, alles
-# nur lokal; veröffentlicht wird mit git push --follow-tags. Scheitert nur der
-# Changelog, bleibt das Release: changelog.sh --commit wiederholen, nicht
-# erneut bumpen.
+# Ein Rezept für alle Stufen über release (docs/tools/release.md): nur auf
+# master, bumpen, taggen, CHANGELOG.md committen und develop vorspulen, alles
+# nur lokal; veröffentlicht wird mit git push --follow-tags.
 tag-major tag-minor tag-patch: precheck
-	$(require_local_tagging)
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump "$(patsubst tag-%,%,$@)" auto "" "$${MSG:-}"
-	@"$${PROJECT_TOOLS}/bash/changelog.sh" --commit
+	@"$${PROJECT_TOOLS}/bash/release.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"

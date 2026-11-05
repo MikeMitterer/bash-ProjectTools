@@ -78,7 +78,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
-| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
+| `make tag-patch MSG="…"` | Release über [`release`](tools/release.md), nur auf master: Version erhöhen, taggen, `CHANGELOG.md` committen, develop vorspulen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -98,6 +98,10 @@ wieder die neuere Bash.
 
 Was die Suiten besonders prüfen:
 
+- **`tests/bash/release.test.sh`** spielt den Board-Ablauf in Wegwerf-Repos
+  nach (Merge-Commit nach develop, Fast-Forward nach master): Release auf
+  master, Abbrüche auf dem Ticket-Branch, bei weiterer Stufe und mit pushender
+  BashLib, Projekt ohne develop, develop im Worktree; nichts landet im Remote.
 - **`tests/bash/pkg-link.test.sh`** stellt den Unfall nach, bei dem ein `mv`
   die Sicherung im fremden Repo ablegte; mit dem naiven `mv` fällt der Test.
 - **`tests/bash/npm-publish.test.sh`** startet das Skript über seinen
@@ -164,20 +168,21 @@ Ein Release ist ein Tag `vX.Y.Z+JJMMTT.HHMM.hash` auf `master`, dessen
 Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
 Tag setzen, dann den Tag in `dependencies` anheben.
 
-`make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal: Bump
-und Version-Commit, Tag, danach der Changelog-Commit mit
-[`changelog --commit`](tools/changelog.md#einbindung-beim-release).
-Gepusht wird nichts; veröffentlicht wird danach von Hand:
+`make tag-patch` (ebenso `tag-minor`, `tag-major`) ruft
+[`release.sh`](tools/release.md) auf und erledigt alles lokal, nur auf
+`master`: Bump und Version-Commit, Tag, Changelog-Commit mit
+[`changelog --commit`](tools/changelog.md#einbindung-beim-release), danach
+`develop` auf `master` vorgespult. Gepusht wird nichts; veröffentlicht wird
+danach von Hand:
 
 ```bash
-git push --follow-tags
+git push --follow-tags origin master develop
 ```
 
-Eine BashLib vor v0.3.0 pusht beim Taggen selbst; mit ihr bricht `tag-*` vor
-dem Bump ab und nennt den Befehl mit einem anderen `BASH_LIBS`.
-
-Scheitert nur der Changelog-Schritt, bleibt das Release:
-`src/bash/changelog.sh --commit` wiederholen, nicht erneut bumpen.
+Auf einem anderen Branch, wenn `develop` weiter ist oder die BashLib vor
+v0.3.0 selbst pusht, bricht es vor dem Bump ab und nennt den nächsten
+Schritt. Scheitert nur der Changelog-Schritt, bleibt das Release:
+`changelog --commit` wiederholen, nicht erneut bumpen.
 
 [↑ Übersicht](#übersicht)
 

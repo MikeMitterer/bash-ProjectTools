@@ -374,7 +374,10 @@ testHilfeZeigtWirkung() {
 testTagBrichtAbWennBashLibPusht() {
     local lib="${fixture}/pushlib"
     mkdir -p "${lib}"
+    # Eine ganze BashLib, nur version.lib.sh wie vor v0.3.0 (pusht, ohne _gitLocalTagHint).
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
     printf 'semVerBump() { touch "%s/PUSHED"; }\n' "${fixture}" > "${lib}/version.lib.sh"
+    git -C "${fixture}/project" init -q -b master
     MAKE_ENV=(BASH_LIBS="${lib}")
     runMake tag-patch
     MAKE_ENV=()
@@ -387,7 +390,7 @@ testTagBrichtAbWennBashLibPusht() {
     fi
     assertEquals "no" "$([[ -e "${fixture}/PUSHED" ]] && echo yes || echo no)" \
         "tag-patch: semVerBump nicht aufgerufen"
-    command rm -rf -- "${lib}" "${fixture}/PUSHED"
+    command rm -rf -- "${lib}" "${fixture}/PUSHED" "${fixture}/project/.git"
 }
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im

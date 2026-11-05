@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mmit-projecttools"
 version = "0.4.0"
-description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish und pkg-link für eigene Projekte"
+description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link und release für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
 # Hausvorgabe Python 3.14 (code-conventions); einzige Quelle der Mindestversion,
@@ -32,6 +32,7 @@ dev-ports = "projecttools.cli:dev_ports"
 dockerhub-readme = "projecttools.cli:dockerhub_readme"
 npm-publish = "projecttools.cli:npm_publish"
 pkg-link = "projecttools.cli:pkg_link"
+release = "projecttools.cli:release"
 
 # Die Skripte aus src/ kommen im Paket unter projecttools/tools/; eine
 # editierbare Installation liest sie direkt aus src/ (projecttools.cli).
@@ -59,6 +60,7 @@ include-package-data = false
     "dev-ports.sh",
     "npm-publish.sh",
     "pkg-link.sh",
+    "release.sh",
 ]
 "projecttools.tools.deno" = ["docs-check.ts"]
 "projecttools.tools.python" = [

@@ -16,7 +16,7 @@ und veröffentlichen, Changelog und Docker-Hub-Beschreibung.
 
 Projekte installieren ProjectTools mit pipx als versioniertes Paket; die
 Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish` und `pkg-link` stehen dann im PATH.
+`dockerhub-readme`, `npm-publish`, `pkg-link` und `release` stehen dann im PATH.
 Daneben bleibt der direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 
 | Repo | Zweck | Konsum |
@@ -46,6 +46,7 @@ diesen Skripten.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
+| [`release.sh`](docs/tools/release.md) | Release auf master: Version heben, taggen, `CHANGELOG.md` committen, develop vorspulen; nichts wird gepusht | Optionen |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
 | [`changelog.py`](docs/tools/changelog.md) | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |
 | [`py-run.sh`](docs/tools/py-run.md) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
@@ -78,7 +79,7 @@ projecttools --version
 ```
 
 Danach stehen `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
+`dockerhub-readme`, `npm-publish`, `pkg-link`, `release` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
 `PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib. `projecttools` ohne Argument listet alle
 Befehle auf, je Befehl eine Zeile.
