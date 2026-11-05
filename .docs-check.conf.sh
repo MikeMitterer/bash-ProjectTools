@@ -178,6 +178,7 @@ DEPENDS_HINT=(
     "src/bash/docs-check.sh,src/deno/docs-check.ts|docs/tools/docs-check.md|30|Werkzeug-Dokument"
     "src/bash/dev-ports.sh|docs/tools/dev-ports.md|30|Werkzeug-Dokument"
     "src/bash/pkg-link.sh|docs/tools/pkg-link.md|30|Werkzeug-Dokument"
+    "src/bash/repo-info.sh|docs/tools/repo-info.md|30|Werkzeug-Dokument"
     "src/bash/npm-publish.sh|docs/tools/npm-publish.md|30|Werkzeug-Dokument"
     "src/bash/release.sh|docs/tools/release.md|30|Werkzeug-Dokument"
     "src/python/dockerhub-readme.py|docs/tools/dockerhub-readme.md|30|Werkzeug-Dokument"

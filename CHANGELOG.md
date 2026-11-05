@@ -2,6 +2,35 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.5.0+261105.2229.00c8b — 2026-11-05
+
+Python 3.14 als Mindestversion; Befehle npm-publish, pkg-link und repo-info im pipx-Paket; projecttools --help mit Befehlsübersicht; Makefile nach makefile-conventions
+
+### Fixes
+
+- feat- und fix-Commits mit Scope changelog nicht mehr verwerfen (T-24) (`12f65a9`)
+- projecttools-Hilfe im Terminal nur in Theme-Farben (T-28) (`bba6206`)
+- Neueres Python im PATH finden, Makefile ohne feste Version (T-29) (`447c8fb`)
+- Ersatz ungequotet harmlos, nur http(s)-Adressen (T-31) (`ff3387d`)
+
+### Documentation
+
+- Regel für Scope changelog wie im Code beschreiben (T-25) (`8ad267c`)
+
+### Other changes
+
+- Makefile nach makefile-conventions, Hilfe zeigt die Wirkung (T-27) (`40ce8b9`)
+
+### Features
+
+- projecttools zeigt alle Befehle, eine Zeile je Befehl (T-28) (`4451e42`)
+- Befehle npm-publish und pkg-link im pipx-Paket (T-17) (`c8a0bb0`)
+- Repo-Adresse und letzten Release-Tag als Befehl (T-31) (`21cf0cf`)
+
+### Breaking changes
+
+- Python 3.14 als Mindestversion für Paket und Runner (T-15) (`ae9a6c8`)
+
 ## v0.4.0+261103.1343.9d0a8 — 2026-11-03
 
 Befehle dev-ports und dockerhub-readme im pipx-Paket, changelog --commit ohne Push, tag-\* nur lokal, docs-check erkennt os.environ.pop

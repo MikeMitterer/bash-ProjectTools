@@ -79,6 +79,37 @@ def test_too_old_interpreter_is_rejected(
     assert not (tmp_path / "cache").exists()
 
 
+def load_runner():
+    """py-run.py als Modul, um bootstrap_python() im Prozess aufzurufen."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("py_run", ROOT / "src/python/py-run.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_bootstrap_finds_newer_python_in_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fehlt python{min} und ist python3 zu alt, nimmt der Runner ein neueres python3.X."""
+    major, minor = MINIMUM
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    # Zu alt: besteht die Versionsprüfung nie.
+    for name in ["python3", f"python{major}.{minor - 1}"]:
+        (folder / name).write_text("#!/bin/sh\nexit 1\n")
+        (folder / name).chmod(0o755)
+    newer = folder / f"python{major}.{minor + 1}"
+    newer.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    newer.chmod(0o755)
+    runner = load_runner()
+    monkeypatch.setenv("PATH", str(folder))
+    monkeypatch.delenv("PYTHON_BOOTSTRAP", raising=False)
+    monkeypatch.setattr(runner.sys, "executable", str(folder / "python3"))
+    assert runner.bootstrap_python() == newer
+
+
 @pytest.fixture
 def old_python() -> str:
     """Ein echter Interpreter unter der Mindestversion, sonst übersprungen."""

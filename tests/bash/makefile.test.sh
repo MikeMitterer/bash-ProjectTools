@@ -395,6 +395,26 @@ testTagBrichtAbWennBashLibPusht() {
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
 # Rezept: Ein Wert mit Quote und Befehl wird angezeigt, nicht ausgefuehrt.
+# Ohne PYTHON_BOOTSTRAP nimmt das Makefile python<Mindestversion> aus
+# requires-python in pyproject.toml; ein gesetzter Wert geht vor.
+testPythonBootstrapAusRequiresPython() {
+    local pyproject="${fixture}/project/pyproject.toml"
+    command cp -- "${pyproject}" "${pyproject}.orig"
+    sed 's/^requires-python = ".*"/requires-python = ">=3.99"/' "${pyproject}.orig" > "${pyproject}"
+    runMake info
+    assertOutputContains "PYTHON_BOOTSTRAP = python3.99" "info: PYTHON_BOOTSTRAP aus requires-python"
+    MAKE_ENV=(PYTHON_BOOTSTRAP=python-aus-der-umgebung)
+    runMake info
+    MAKE_ENV=()
+    assertOutputContains "PYTHON_BOOTSTRAP = python-aus-der-umgebung" "info: gesetztes PYTHON_BOOTSTRAP geht vor"
+    command mv -- "${pyproject}.orig" "${pyproject}"
+    if grep -qE 'python3\.[0-9]+' "${fixture}/project/Makefile"; then
+        report 1 "Makefile: keine feste Python-Version"
+    else
+        report 0 "Makefile: keine feste Python-Version"
+    fi
+}
+
 testPythonBootstrapNurAusUmgebung() {
     local value="x'; touch PWNED2; echo '"
     MAKE_ENV=(PYTHON_BOOTSTRAP="${value}")
@@ -567,6 +587,7 @@ runAll() {
     testTagPatchPushtNicht
     testTagBrichtAbWennBashLibPusht
     testPythonBootstrapNurAusUmgebung
+    testPythonBootstrapAusRequiresPython
     testPfadMitSonderzeichen
     testCleanEntferntBuildReste
 

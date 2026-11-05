@@ -29,7 +29,9 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
-([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)).
+([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)), und
+`make setup` legt die venv ohne `PYTHON_BOOTSTRAP` mit `python<Mindestversion>`
+an, derzeit `python3.14`.
 
 [↑ Übersicht](#übersicht)
 
@@ -102,6 +104,9 @@ Was die Suiten besonders prüfen:
   nach (Merge-Commit nach develop, Fast-Forward nach master): Release auf
   master, Abbrüche auf dem Ticket-Branch, bei weiterer Stufe und mit pushender
   BashLib, Projekt ohne develop, develop im Worktree; nichts landet im Remote.
+- **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
+  Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
+  bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.
 - **`tests/bash/pkg-link.test.sh`** stellt den Unfall nach, bei dem ein `mv`
   die Sicherung im fremden Repo ablegte; mit dem naiven `mv` fällt der Test.
 - **`tests/bash/npm-publish.test.sh`** startet das Skript über seinen
