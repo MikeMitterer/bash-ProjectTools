@@ -98,8 +98,19 @@ assertFailed() {
 # ${output}, Exit-Code in ${rc}. Ohne MakeLib setzt das Makefile Ersatzfarben.
 # MAKE_PATH ersetzt den PATH, MAKE_ENV (Array) setzt weitere Variablen.
 runMake() {
+    runMakeIn "${fixture}/project" "$@"
+}
+
+# Wie runMake, aber in einem anderen Ordner.
+#
+# Params:
+#   $1 - Ordner, in dem make startet
+#   $@ - Targets und Variablen fuer make
+runMakeIn() {
+    local -r dir="$1"
+    shift
     rc=0
-    output="$(cd "${fixture}/project" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" \
+    output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" \
         "${MAKE_ENV[@]+"${MAKE_ENV[@]}"}" make --no-print-directory "$@" 2>&1)" || rc=$?
     output="$(printf '%s' "${output}" | sed $'s/\x1b\\[[0-9;]*m//g')"
 }
@@ -265,24 +276,33 @@ testEinrichtungHaengtAnPyproject() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# BASH_LIBS: .libs/ und der Nachbar wie bisher, sonst bashlib-path aus der venv.
+# BASH_LIBS: ein gesetztes BASH_LIBS, sonst bashlib-path aus der venv. Weder
+# .libs/ noch ein BashLib-Nachbar zaehlen (makefile-conventions).
 testBashLibsAusVenv() {
     local lib="${fixture}/venvlib"
-    mkdir -p "${lib}" "${fixture}/project/.venv/bin"
+    mkdir -p "${lib}" "${fixture}/project/.venv/bin" \
+        "${fixture}/project/.libs/BashLib/src" "${fixture}/BashLib/src"
     : > "${lib}/tools.lib.sh"
+    : > "${fixture}/project/.libs/BashLib/src/tools.lib.sh"
+    : > "${fixture}/BashLib/src/tools.lib.sh"
     printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${fixture}/project/.venv/bin/bashlib-path"
     chmod +x "${fixture}/project/.venv/bin/bashlib-path"
     runMake info
-    assertOutputContains "BASH_LIBS        = ${lib}" "BASH_LIBS: aus bashlib-path der venv"
-    mkdir -p "${fixture}/project/.libs/BashLib/src"
+    assertOutputContains "BASH_LIBS        = ${lib}" \
+        "BASH_LIBS: aus bashlib-path der venv, nicht aus .libs/ oder dem Nachbarn"
+    MAKE_ENV=(BASH_LIBS=/aus/der/umgebung)
     runMake info
-    assertOutputContains "BASH_LIBS        = ${fixture}/project/.libs/BashLib/src" \
-        "BASH_LIBS: .libs/ hat Vorrang vor der venv"
-    command rm -rf -- "${fixture}/project/.venv" "${fixture}/project/.libs" "${lib}"
+    MAKE_ENV=()
+    assertOutputContains "BASH_LIBS        = /aus/der/umgebung" "BASH_LIBS: Umgebung geht vor"
+    command rm -rf -- "${fixture}/project/.venv"
+    runMake info
+    assertOutputContains "BASH_LIBS        = nicht gefunden (make setup)" \
+        "BASH_LIBS: ohne venv kein Fallback"
+    command rm -rf -- "${fixture}/project/.libs" "${fixture}/BashLib" "${lib}"
 }
 
-# Kommt BashLib nur aus der venv (kein Repo-Klon), legt setup keine
-# .libs-Links an und scheitert nicht an fehlender MakeLib.
+# setup nennt die BashLib aus der venv, legt keine .libs-Links an und
+# scheitert nicht an fehlender MakeLib.
 testSetupMitBashLibAusVenv() {
     local project="${fixture}/project" lib="${fixture}/venvlib"
     git -C "${project}" init -q
@@ -293,8 +313,141 @@ testSetupMitBashLibAusVenv() {
     touch "${project}/.venv/.installed"
     runMake setup
     assertEquals "0" "${rc}" "setup: Exit 0 mit BashLib aus der venv"
-    assertOutputContains "BashLib aus der venv" "setup: nennt die Quelle, keine .libs-Links"
+    assertOutputContains "BashLib: ${lib}" "setup: nennt die BashLib"
+    assertEquals "no" "$([[ -e "${project}/.libs" ]] && echo yes || echo no)" \
+        "setup: legt kein .libs/ an"
+    runMake help
+    if grep -E '^[[:space:]]+setup[[:space:]]' <<< "${output}" | grep -q "libs"; then
+        report 1 "help: setup verspricht keine .libs-Links"
+    else
+        report 0 "help: setup verspricht keine .libs-Links"
+    fi
     command rm -rf -- "${project}/.venv" "${project}/.git" "${lib}"
+}
+
+# Meldet, ob keine Zeile der letzten Ausgabe ueber 100 sichtbare Zeichen hat.
+#
+# Params:
+#   $1 - Beschreibung des Laufs
+assertHelpWidth() {
+    local line chars longest=0
+    while IFS= read -r line; do
+        chars="$(charCount "${line}")"
+        (( chars > longest )) && longest=${chars}
+    done <<< "${output}"
+    if (( longest <= 100 )); then
+        report 0 "help $1: keine Zeile ueber 100 Zeichen (laengste ${longest})"
+    else
+        report 1 "help $1: keine Zeile ueber 100 Zeichen ${YELLOW}(laengste ${longest})${NC}"
+    fi
+}
+
+# Die Hilfe nennt die Wirkung: tag-* mit der echten Version aus
+# pyproject.toml, ohne BashLib ein lesbarer Ersatz. Keine Zeile ueber 100
+# sichtbare Zeichen, weder ohne BashLib noch mit zweistelligen Versionsteilen.
+testHilfeZeigtWirkung() {
+    local pyproject="${fixture}/project/pyproject.toml" ver next
+    ver="$(sed -n 's/^version = "\(.*\)"/\1/p' "${pyproject}")"
+    next="${ver%%.*}.$(( $(cut -d. -f2 <<< "${ver}") + 1 )).0"
+    runMake help
+    assertEquals "0" "${rc}" "help: Exit 0 ohne BashLib"
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -c 'Release der nächsten Version')" \
+        "help: tag-minor ohne BashLib mit lesbarem Ersatz"
+    assertHelpWidth "ohne BashLib"
+    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+    runMake help
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF "Release ${ver} → ${next}")" \
+        "help: tag-minor zeigt ${ver} → ${next}"
+    assertHelpWidth "mit BashLib"
+    command cp -- "${pyproject}" "${pyproject}.orig"
+    sed "s/^version = \".*\"/version = \"99.99.99\"/" "${pyproject}.orig" > "${pyproject}"
+    runMake help
+    MAKE_ENV=()
+    command mv -- "${pyproject}.orig" "${pyproject}"
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF "Release 99.99.99 → 99.100.0")" \
+        "help: tag-minor zeigt 99.99.99 → 99.100.0"
+    assertHelpWidth "mit Version 99.99.99"
+}
+
+# tag-* bricht ab, wenn die BashLib beim Taggen noch pusht (vor v0.3.0,
+# erkennbar am fehlenden _gitLocalTagHint), und ruft semVerBump nicht auf.
+testTagBrichtAbWennBashLibPusht() {
+    local lib="${fixture}/pushlib"
+    mkdir -p "${lib}"
+    printf 'semVerBump() { touch "%s/PUSHED"; }\n' "${fixture}" > "${lib}/version.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake tag-patch
+    MAKE_ENV=()
+    assertFailed "tag-patch: bricht mit pushender BashLib ab"
+    assertOutputContains "pusht beim Taggen" "tag-patch: nennt den Grund"
+    if grep -qxE '[[:space:]]+BASH_LIBS=.*' <<< "${output}"; then
+        report 0 "tag-patch: Abhilfe als eigene Befehlszeile"
+    else
+        report 1 "tag-patch: Abhilfe als eigene Befehlszeile ${YELLOW}(keine Zeile BASH_LIBS=…)${NC}"
+    fi
+    assertEquals "no" "$([[ -e "${fixture}/PUSHED" ]] && echo yes || echo no)" \
+        "tag-patch: semVerBump nicht aufgerufen"
+    command rm -rf -- "${lib}" "${fixture}/PUSHED"
+}
+
+# PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
+# Rezept: Ein Wert mit Quote und Befehl wird angezeigt, nicht ausgefuehrt.
+testPythonBootstrapNurAusUmgebung() {
+    local value="x'; touch PWNED2; echo '"
+    MAKE_ENV=(PYTHON_BOOTSTRAP="${value}")
+    runMake info
+    assertEquals "0" "${rc}" "info: Exit 0 mit PYTHON_BOOTSTRAP voller Sonderzeichen"
+    assertOutputContains "PYTHON_BOOTSTRAP = ${value}" "info: zeigt PYTHON_BOOTSTRAP unveraendert"
+    runMake setup
+    MAKE_ENV=()
+    assertFailed "setup: unbekannter Interpreter bricht ab"
+    assertOutputContains "${value} fehlt" "setup: nennt den Interpreter unveraendert"
+    assertEquals "no" "$([[ -e "${fixture}/project/PWNED2" ]] && echo yes || echo no)" \
+        "PYTHON_BOOTSTRAP: touch PWNED2 nicht ausgefuehrt"
+    command rm -rf -- "${fixture}/project/PWNED2" "${fixture}/project/.venv"
+}
+
+# hints gibt Tipps und Links, keinen nummerierten Ablauf; der Befehl fuer die
+# Arbeitskopie nennt deren absoluten, gequoteten Pfad.
+testHintsOhneAblauf() {
+    runMake hints
+    if grep -qE '^[[:space:]]+[0-9]+\.' <<< "${output}"; then
+        report 1 "hints: kein nummerierter Ablauf"
+    else
+        report 0 "hints: kein nummerierter Ablauf"
+    fi
+    assertOutputContains "Vor dem Commit" "hints: Tipp vor dem Commit"
+    assertOutputContains "pipx install -e '${fixture}/project'" "hints: pipx install -e mit absolutem Pfad"
+}
+
+# Ein Pfad mit Apostroph, Leerzeichen und $(…) aendert nur den Pfad in der
+# Ausgabe; die Shell fuehrt nichts davon aus.
+testPfadMitSonderzeichen() {
+    local name="it's \$(touch PWNED)" plain="${fixture}/plainws" odd target dir normal strange odd_sq
+    odd="${fixture}/${name}"
+    # Wie WORKSPACE_SQ im Makefile; sed statt ${//}, das Bash 3.2 hier anders quotet.
+    odd_sq="'$(printf '%s' "${odd}" | sed "s/'/'\\\\''/g")'"
+    for dir in "${plain}" "${odd}"; do
+        command cp -R "${fixture}/project" "${dir}"
+        git -C "${dir}" init -q
+        mkdir -p "${dir}/.venv"
+        touch "${dir}/.venv/.installed"
+    done
+    for target in help info hints setup; do
+        runMakeIn "${plain}" "${target}"
+        normal="${output//"'${plain}'"/<WSQ>}"
+        normal="${normal//"${plain}"/<WS>}"
+        normal="${normal//plainws/<NAME>}"
+        runMakeIn "${odd}" "${target}"
+        assertEquals "0" "${rc}" "${target}: Exit 0 unter ${name}"
+        strange="${output//"${odd_sq}"/<WSQ>}"
+        strange="${strange//"${odd}"/<WS>}"
+        strange="${strange//"${name}"/<NAME>}"
+        assertEquals "${normal}" "${strange}" "${target}: gleiche Ausgabe wie im normalen Ordner"
+    done
+    assertEquals "no" "$([[ -e "${odd}/PWNED" || -e "${fixture}/PWNED" ]] && echo yes || echo no)" \
+        "Pfad: \$(touch PWNED) nicht ausgefuehrt"
+    command rm -rf -- "${odd}" "${plain}" "${fixture}/PWNED"
 }
 
 # deno aus der venv (.venv/tools), auch wenn der PATH keins kennt.
@@ -362,6 +515,16 @@ testTagPatchPushtNicht() {
         "tag-patch: Arbeitsbaum danach sauber"
     after="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
     assertEquals "${before}" "${after}" "tag-patch: nichts im Remote (weder Commit noch Tag)"
+
+    # make changelog schreibt die Datei neu, ohne zu committen.
+    local head
+    head="$(git -C "${project}" rev-parse HEAD)"
+    command rm -f -- "${project}/CHANGELOG.md"
+    runMake changelog
+    assertEquals "0" "${rc}" "changelog: Exit 0"
+    assertEquals "yes" "$([[ -s "${project}/CHANGELOG.md" ]] && echo yes || echo no)" \
+        "changelog: CHANGELOG.md geschrieben"
+    assertEquals "${head}" "$(git -C "${project}" rev-parse HEAD)" "changelog: kein Commit"
     git -C "${project}" reset -q --hard "${start}"
     command rm -rf -- "${project}/.git" "${remote}"
 }
@@ -385,7 +548,9 @@ runAll() {
     echo
 
     testHilfeOhneBibliotheken
+    testHilfeZeigtWirkung
     testHintsBuendig
+    testHintsOhneAblauf
     testHintsLesenRepoAusRemote
     testHintsFuehrenKeineBefehleAusGit
     testMaintainerTargetsBrechenAb
@@ -397,6 +562,9 @@ runAll() {
     testDenoAusVenv
     testSetupOhneIndexKlar
     testTagPatchPushtNicht
+    testTagBrichtAbWennBashLibPusht
+    testPythonBootstrapNurAusUmgebung
+    testPfadMitSonderzeichen
     testCleanEntferntBuildReste
 
     echo

@@ -24,8 +24,8 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | `make setup` installiert sie in die `.venv` (Tag aus `pyproject.toml`). Ein Klon neben ProjectTools, `.libs/BashLib` oder ein gesetztes `BASH_LIBS` haben Vorrang |
-| MakeLib | Optional; mit einem BashLib-Klon verlinkt `make setup` beide unter `.libs/`. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
+| BashLib | `make setup` installiert sie in die `.venv` (Tag aus `pyproject.toml`). Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
+| MakeLib | Optional, nur über `DEV_MAKE` aus der Umgebung. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
 
 Die Werkzeuge selbst laufen schon ab Python 3.9. Mit einer venv aus Python
 3.9 scheitern aber einige Bootstrap-Tests von `dockerhub-readme`; deshalb die
@@ -39,9 +39,9 @@ neuere Vorgabe für die Entwicklung.
 make setup
 ```
 
-Das legt `.venv` mit den Paketen aus `requirements-dev.txt` an, aktiviert
-den pre-commit-Hook aus `.githooks/` und verlinkt BashLib und MakeLib unter
-`.libs/`, wenn ein BashLib-Klon da ist. `requirements-dev.txt` installiert
+Das legt `.venv` mit den Paketen aus `requirements-dev.txt` an und aktiviert
+den pre-commit-Hook aus `.githooks/`; Links auf Bibliotheks-Repos legt es
+nicht an. `requirements-dev.txt` installiert
 ProjectTools selbst editierbar (`-e .`). Damit kommen BashLib und Deno aus den
 Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz und
 Zugriff auf GitHub. Die Make-Targets finden BashLib dann über `bashlib-path`
@@ -65,7 +65,9 @@ aus `PROJECT_TOOLS` der Umgebung.
 
 | Befehl | Zweck |
 |---|---|
-| `make help` | Alle Targets anzeigen |
+| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher |
+| `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
+| `make hints` | Repo-Link, Installationsbefehle mit dem Pfad dieser Arbeitskopie und Tipps |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make test-bash32` | Bash-Tests unter `/bin/bash` 3.2 (macOS) |
@@ -75,7 +77,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
-| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0) |
+| `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
+| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -109,10 +112,12 @@ Was die Suiten besonders prüfen:
 - **`tests/bash/repo-status.test.sh`** legt echte Repos an: Hauptcheckout,
   Git-Worktree (`.git` als Datei), Ordner in einem fremden Repo und fehlender
   Pfad.
-- **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie ohne
-  `.libs/` und mit leerer Umgebung: Hilfe, Hints, Abbruch der
-  Maintainer-Targets, `require-setup` samt veralteter Stempeldatei und
-  `clean`.
+- **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
+  Umgebung: Hilfe mit und ohne BashLib (Version, Zeilenbreite), Hints,
+  Herkunft von `BASH_LIBS`, Abbruch der Maintainer-Targets, `require-setup`
+  samt veralteter Stempeldatei, `tag-patch` und `changelog` mit Bare-Remote,
+  Abbruch von `tag-patch` mit einer pushenden BashLib, ein Pfad mit
+  `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote und `clean`.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
   Exit-Codes.
@@ -169,6 +174,9 @@ Gepusht wird nichts; veröffentlicht wird danach von Hand:
 git push --follow-tags
 ```
 
+Eine BashLib vor v0.3.0 pusht beim Taggen selbst; mit ihr bricht `tag-*` vor
+dem Bump ab und nennt den Befehl mit einem anderen `BASH_LIBS`.
+
 Scheitert nur der Changelog-Schritt, bleibt das Release:
 `src/bash/changelog.sh --commit` wiederholen, nicht erneut bumpen.
 
@@ -182,7 +190,7 @@ Scheitert nur der Changelog-Schritt, bleibt das Release:
 | `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` samt Befehlen (`projecttools/cli.py`) |
 | `src/deno/` | Die Prüfung von `docs-check` |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |
-| `scripts/` | `setup-libs.sh` und `test-bash.sh` für das Makefile |
+| `scripts/` | `test-bash.sh` für das Makefile |
 | `docs/` | Diese Seite, die Werkzeug-Dokumente unter `docs/tools/` und weitere Anleitungen |
 
 [↑ Übersicht](#übersicht)
