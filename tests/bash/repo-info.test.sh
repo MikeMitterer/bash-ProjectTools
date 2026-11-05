@@ -28,7 +28,9 @@ readonly APPNAME
 SCRIPT_UNDER_TEST="$(cd "$(dirname "$0")/../../src/bash" && pwd)/repo-info.sh"
 readonly SCRIPT_UNDER_TEST
 
-readonly NO_REMOTE="kein Remote origin (git remote add origin …)"
+readonly NO_REMOTE="kein Remote origin mit http-Adresse: git remote add origin URL"
+# Zeichen, die auch ungequotet in einem Rezept harmlos sind.
+readonly SAFE_TEXT='^[A-Za-z0-9._:/+~ -]+$'
 readonly NO_TAG="vX.Y.Z"
 
 tests_run=0
@@ -148,6 +150,43 @@ testUrlBoesartig() {
     teardownRepo
 }
 
+# Nur http(s)-Adressen gelten; lokale und file://-Remotes ergeben den Ersatz.
+testUrlNurHttp() {
+    setupRepo
+    local remote
+    for remote in "/srv/git/r.git" "file:///srv/r.git" "../nachbar.git"; do
+        setRemote "${remote}"
+        runInfo --url
+        assertEquals "1|${NO_REMOTE}" "${rc}|${output}" "--url ${remote}: Ersatz, Exit 1"
+    done
+    setRemote "http://git.example.org/team/tool.git"
+    runInfo --url
+    assertEquals "0|http://git.example.org/team/tool" "${rc}|${output}" "--url http://: bleibt http"
+    teardownRepo
+}
+
+# Der Ersatz steht auch ungequotet harmlos in einem Rezept (Folgetickets binden
+# die Werte so ein) und besteht nur aus Zeichen der Positivliste.
+testErsatzUngequotetImRezept() {
+    setupRepo
+    local text
+    for text in "${NO_REMOTE}" "${NO_TAG}"; do
+        if [[ "${text}" =~ ${SAFE_TEXT} ]]; then
+            report 0 "Ersatz '${text}': nur harmlose Zeichen"
+        else
+            report 1 "Ersatz '${text}': nur harmlose Zeichen"
+        fi
+    done
+    local -r makefile="${fixture}/Makefile"
+    # shellcheck disable=SC2016  # $(…) ist hier Make-Syntax, nicht Shell
+    printf 'URL := $(shell "%s" --url)\nTAG := $(shell "%s" --release-tag)\nall:\n\t@echo Repo: $(URL) Tag: $(TAG)\n' \
+        "${SCRIPT_UNDER_TEST}" "${SCRIPT_UNDER_TEST}" > "${makefile}"
+    rc=0
+    output="$(cd "${repo}" && make -s -f "${makefile}" 2>&1)" || rc=$?
+    assertEquals "0|Repo: ${NO_REMOTE} Tag: ${NO_TAG}" "${rc}|${output}" "Ersatz ungequotet im Rezept: make Exit 0"
+    teardownRepo
+}
+
 testReleaseTag() {
     setupRepo
     git -C "${repo}" tag -a v0.1.0 -m "Erstes Release"
@@ -199,6 +238,8 @@ runAll() {
     testUrl
     testUrlOhneRemote
     testUrlBoesartig
+    testUrlNurHttp
+    testErsatzUngequotetImRezept
     testReleaseTag
     testReleaseTagOhneTag
     testReleaseTagBoesartig

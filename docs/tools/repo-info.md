@@ -38,9 +38,10 @@ repo-info.sh --release-tag   # v0.4.0+261103.1343.9d0a8
 
 **`--url`:** SSH-Adressen (`git@host:owner/repo`, `ssh://git@host:2222/…`)
 werden zu `https://host/owner/repo`. Zugangsdaten (`user:token@`) und die
-Endung `.git` entfallen. Ohne Remote, außerhalb eines Repos oder bei Zeichen
+Endung `.git` entfallen. Es gelten nur http(s)-Adressen: Ohne Remote, mit
+einem lokalen Pfad oder `file://`, außerhalb eines Repos oder bei Zeichen
 außerhalb von `A–Z a–z 0–9 . _ : / + ~ -` steht
-`kein Remote origin (git remote add origin …)` da.
+`kein Remote origin mit http-Adresse: git remote add origin URL` da.
 
 **`--release-tag`:** der nächste erreichbare Tag, der mit `v` und einer Ziffer
 beginnt. Andere Tags wie `deploy-2026-11` zählen nicht, auch wenn sie näher
@@ -48,7 +49,9 @@ liegen. Ohne solchen Tag oder bei Zeichen außerhalb von `A–Z a–z 0–9 . _ 
 steht `vX.Y.Z` da.
 
 Fehlt ein Wert, endet `repo-info.sh` mit Exit-Code 1; eine falsche Angabe mit
-Exit-Code 2.
+Exit-Code 2. Auch der Ersatz besteht nur aus Buchstaben, Ziffern, Leerzeichen
+und `. _ : / + ~ -`; er steht damit auch ohne Anführungszeichen harmlos in
+einem Rezept.
 
 [↑ Übersicht](#übersicht)
 

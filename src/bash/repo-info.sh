@@ -7,7 +7,8 @@
 # Deshalb enthaelt jede Ausgabe nur erlaubte Zeichen, auch der Ersatz.
 #
 # --url:         origin als https-Adresse; SSH (git@host:pfad, ssh://) wird
-#                umgeschrieben, Zugangsdaten und .git entfallen.
+#                umgeschrieben, Zugangsdaten und .git entfallen. Lokale und
+#                file://-Remotes gelten nicht, nur http(s).
 # --release-tag: letzter Release-Tag v[0-9]*; andere Tags (etwa deploy-*)
 #                zaehlen nicht.
 # Fehlt der Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
@@ -45,10 +46,11 @@ unset PROJECTTOOLS_APPNAME
 readonly APPNAME
 
 # Erlaubte Zeichen, damit Makefiles die Werte gefahrlos in Rezepte setzen.
-readonly URL_CHARACTERS='^[A-Za-z0-9._:/+~-]+$'
+readonly URL_CHARACTERS='^https?://[A-Za-z0-9._:/+~-]+$'
 readonly TAG_CHARACTERS='^[A-Za-z0-9._+-]+$'
-# Ersatz ohne Shell-Sonderzeichen ($, `, ", ', \).
-readonly NO_REMOTE="kein Remote origin (git remote add origin …)"
+# Der Ersatz steht auch ungequotet harmlos in einem Rezept: nur Buchstaben,
+# Ziffern, Leerzeichen und . _ : / + ~ - (keine Klammern, Quotes, $ oder Backslash).
+readonly NO_REMOTE="kein Remote origin mit http-Adresse: git remote add origin URL"
 readonly NO_TAG="vX.Y.Z"
 
 readonly EXIT_MISSING=1 EXIT_USAGE=2
@@ -57,7 +59,7 @@ usage() {
     echo
     echo "Usage: ${APPNAME} --url | --release-tag"
     echo
-    usageLine "-u | --url" "https-Adresse des Remotes origin"
+    usageLine "-u | --url" "https-Adresse des Remotes origin (nur http(s), keine lokalen Pfade)"
     usageLine "-t | --release-tag" "Letzter Release-Tag (v[0-9]*), andere Tags zaehlen nicht"
     usageLine "-h | --help" "Diese Hilfe anzeigen"
     echo
