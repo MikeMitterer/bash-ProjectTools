@@ -78,7 +78,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
 | `make tags` | Die letzten zehn Tags mit Nachricht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
-| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0) |
+| `make tag-patch MSG="…"` | Release lokal: Version erhöhen, committen, taggen und `CHANGELOG.md` committen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -116,7 +116,8 @@ Was die Suiten besonders prüfen:
   Umgebung: Hilfe mit und ohne BashLib (Version, Zeilenbreite), Hints,
   Herkunft von `BASH_LIBS`, Abbruch der Maintainer-Targets, `require-setup`
   samt veralteter Stempeldatei, `tag-patch` und `changelog` mit Bare-Remote,
-  ein Pfad mit `it's $(touch PWNED)` und `clean`.
+  Abbruch von `tag-patch` mit einer pushenden BashLib, ein Pfad mit
+  `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote und `clean`.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
   Exit-Codes.
@@ -172,6 +173,9 @@ Gepusht wird nichts; veröffentlicht wird danach von Hand:
 ```bash
 git push --follow-tags
 ```
+
+Eine BashLib vor v0.3.0 pusht beim Taggen selbst; mit ihr bricht `tag-*` vor
+dem Bump ab und nennt den Befehl mit einem anderen `BASH_LIBS`.
 
 Scheitert nur der Changelog-Schritt, bleibt das Release:
 `src/bash/changelog.sh --commit` wiederholen, nicht erneut bumpen.

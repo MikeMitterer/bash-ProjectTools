@@ -325,30 +325,86 @@ testSetupMitBashLibAusVenv() {
     command rm -rf -- "${project}/.venv" "${project}/.git" "${lib}"
 }
 
+# Meldet, ob keine Zeile der letzten Ausgabe ueber 100 sichtbare Zeichen hat.
+#
+# Params:
+#   $1 - Beschreibung des Laufs
+assertHelpWidth() {
+    local line chars longest=0
+    while IFS= read -r line; do
+        chars="$(charCount "${line}")"
+        (( chars > longest )) && longest=${chars}
+    done <<< "${output}"
+    if (( longest <= 100 )); then
+        report 0 "help $1: keine Zeile ueber 100 Zeichen (laengste ${longest})"
+    else
+        report 1 "help $1: keine Zeile ueber 100 Zeichen ${YELLOW}(laengste ${longest})${NC}"
+    fi
+}
+
 # Die Hilfe nennt die Wirkung: tag-* mit der echten Version aus
 # pyproject.toml, ohne BashLib ein lesbarer Ersatz. Keine Zeile ueber 100
-# sichtbare Zeichen.
+# sichtbare Zeichen, weder ohne BashLib noch mit zweistelligen Versionsteilen.
 testHilfeZeigtWirkung() {
-    local ver next line longest=0
-    ver="$(sed -n 's/^version = "\(.*\)"/\1/p' "${fixture}/project/pyproject.toml")"
+    local pyproject="${fixture}/project/pyproject.toml" ver next
+    ver="$(sed -n 's/^version = "\(.*\)"/\1/p' "${pyproject}")"
     next="${ver%%.*}.$(( $(cut -d. -f2 <<< "${ver}") + 1 )).0"
     runMake help
     assertEquals "0" "${rc}" "help: Exit 0 ohne BashLib"
-    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -c 'Version unbekannt: make version')" \
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -c 'Release der nächsten Version')" \
         "help: tag-minor ohne BashLib mit lesbarem Ersatz"
+    assertHelpWidth "ohne BashLib"
     MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
     runMake help
-    MAKE_ENV=()
-    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF "Minor-Release ${ver} → ${next}")" \
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF "Release ${ver} → ${next}")" \
         "help: tag-minor zeigt ${ver} → ${next}"
-    while IFS= read -r line; do
-        (( ${#line} > longest )) && longest=${#line}
-    done <<< "${output}"
-    if (( longest <= 100 )); then
-        report 0 "help: keine Zeile ueber 100 Zeichen (laengste ${longest})"
+    assertHelpWidth "mit BashLib"
+    command cp -- "${pyproject}" "${pyproject}.orig"
+    sed "s/^version = \".*\"/version = \"99.99.99\"/" "${pyproject}.orig" > "${pyproject}"
+    runMake help
+    MAKE_ENV=()
+    command mv -- "${pyproject}.orig" "${pyproject}"
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF "Release 99.99.99 → 99.100.0")" \
+        "help: tag-minor zeigt 99.99.99 → 99.100.0"
+    assertHelpWidth "mit Version 99.99.99"
+}
+
+# tag-* bricht ab, wenn die BashLib beim Taggen noch pusht (vor v0.3.0,
+# erkennbar am fehlenden _gitLocalTagHint), und ruft semVerBump nicht auf.
+testTagBrichtAbWennBashLibPusht() {
+    local lib="${fixture}/pushlib"
+    mkdir -p "${lib}"
+    printf 'semVerBump() { touch "%s/PUSHED"; }\n' "${fixture}" > "${lib}/version.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake tag-patch
+    MAKE_ENV=()
+    assertFailed "tag-patch: bricht mit pushender BashLib ab"
+    assertOutputContains "pusht beim Taggen" "tag-patch: nennt den Grund"
+    if grep -qxE '[[:space:]]+BASH_LIBS=.*' <<< "${output}"; then
+        report 0 "tag-patch: Abhilfe als eigene Befehlszeile"
     else
-        report 1 "help: keine Zeile ueber 100 Zeichen ${YELLOW}(laengste ${longest})${NC}"
+        report 1 "tag-patch: Abhilfe als eigene Befehlszeile ${YELLOW}(keine Zeile BASH_LIBS=…)${NC}"
     fi
+    assertEquals "no" "$([[ -e "${fixture}/PUSHED" ]] && echo yes || echo no)" \
+        "tag-patch: semVerBump nicht aufgerufen"
+    command rm -rf -- "${lib}" "${fixture}/PUSHED"
+}
+
+# PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
+# Rezept: Ein Wert mit Quote und Befehl wird angezeigt, nicht ausgefuehrt.
+testPythonBootstrapNurAusUmgebung() {
+    local value="x'; touch PWNED2; echo '"
+    MAKE_ENV=(PYTHON_BOOTSTRAP="${value}")
+    runMake info
+    assertEquals "0" "${rc}" "info: Exit 0 mit PYTHON_BOOTSTRAP voller Sonderzeichen"
+    assertOutputContains "PYTHON_BOOTSTRAP = ${value}" "info: zeigt PYTHON_BOOTSTRAP unveraendert"
+    runMake setup
+    MAKE_ENV=()
+    assertFailed "setup: unbekannter Interpreter bricht ab"
+    assertOutputContains "${value} fehlt" "setup: nennt den Interpreter unveraendert"
+    assertEquals "no" "$([[ -e "${fixture}/project/PWNED2" ]] && echo yes || echo no)" \
+        "PYTHON_BOOTSTRAP: touch PWNED2 nicht ausgefuehrt"
+    command rm -rf -- "${fixture}/project/PWNED2" "${fixture}/project/.venv"
 }
 
 # hints gibt Tipps und Links, keinen nummerierten Ablauf; der Befehl fuer die
@@ -506,6 +562,8 @@ runAll() {
     testDenoAusVenv
     testSetupOhneIndexKlar
     testTagPatchPushtNicht
+    testTagBrichtAbWennBashLibPusht
+    testPythonBootstrapNurAusUmgebung
     testPfadMitSonderzeichen
     testCleanEntferntBuildReste
 

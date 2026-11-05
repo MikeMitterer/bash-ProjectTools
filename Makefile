@@ -54,9 +54,21 @@ define require_bash_libs
 		exit 1; }
 endef
 
+# Prüft vor tag-*, ob semVerBump nur lokal taggt. BashLib vor v0.3.0 pusht
+# dabei selbst; erkennbar ist die neue Fassung an _gitLocalTagHint.
+define require_local_tagging
+	@{ source "$${BASH_LIBS}/version.lib.sh" && declare -F _gitLocalTagHint; } >/dev/null 2>&1 || { \
+		echo -e "  $(RED)✗$(RESET) Die BashLib in $(YELLOW)BASH_LIBS$(RESET) pusht beim Taggen (vor v0.3.0); $@ bricht ab, nichts veröffentlicht." >&2; \
+		echo -e "    BashLib ab v0.3.0 auschecken und BASH_LIBS auf deren src setzen:" >&2; \
+		echo -e "    $(YELLOW)BASH_LIBS=/pfad/zu/BashLib/src make $@$(RESET)" >&2; \
+		exit 1; }
+endef
+
 # Interpreter für die Entwicklungs-venv. Die Werkzeuge selbst laufen ab
-# Python 3.9; die Tests brauchen eine aktuelle Fassung.
+# Python 3.9; die Tests brauchen eine aktuelle Fassung. Kommt auch von außen,
+# darum nur über die Umgebung in Rezepten (siehe Kopf).
 PYTHON_BOOTSTRAP ?= python3.14
+export PYTHON_BOOTSTRAP
 VENV := .venv
 # Abhängigkeitsdateien der Entwicklungs-venv; requirements-dev.txt bindet die
 # des Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
@@ -102,7 +114,7 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 		'PROJECT_TOOLS' "$${PROJECT_TOOLS}" \
 		'BASH_LIBS' "$${BASH_LIBS:-nicht gefunden (make setup)}" \
 		'DEV_MAKE' "$${DEV_MAKE:-nicht gesetzt (Ersatzfarben)}" \
-		'PYTHON_BOOTSTRAP' '$(PYTHON_BOOTSTRAP)'
+		'PYTHON_BOOTSTRAP' "$${PYTHON_BOOTSTRAP}"
 	@echo
 
 # Repo-Adresse aus git remote origin (SSH oder HTTPS) als https-URL, und der
@@ -169,8 +181,8 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: $(VENV_REQUIREMENTS)
-	@command -v $(PYTHON_BOOTSTRAP) >/dev/null || { echo -e "  $(RED)✗$(RESET) $(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
-	@test -x $(VENV)/bin/python || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
+	@command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { echo -e "  $(RED)✗$(RESET) $${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
+	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
 	@$(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
 		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml von GitHub" >&2; \
 		exit 1; }
@@ -272,21 +284,23 @@ changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
 
 # Platzhalter {major}, {minor} und {patch} der Hilfe: „<jetzt> → <danach>“ aus der
 # Version, die help mit readProjectVersion liest; gerechnet wie semVerBump.
+# Kurz gehalten, damit tag-minor auch bei 99.99.99 → 99.100.0 in 100 Zeichen passt.
 HELP_VALUES += if (ver ~ /^[0-9]+\.[0-9]+\.[0-9]+$$/ && split(ver, v, ".") == 3) { \
 	  value["major"] = ver " → " (v[1] + 1) ".0.0"; \
 	  value["minor"] = ver " → " v[1] "." (v[2] + 1) ".0"; \
 	  value["patch"] = ver " → " v[1] "." v[2] "." (v[3] + 1) } \
-	else { value["major"] = value["minor"] = value["patch"] = "(Version unbekannt: make version)" };
+	else { value["major"] = value["minor"] = value["patch"] = "der nächsten Version" };
 
 .PHONY: tag-major tag-minor tag-patch
-tag-major: ## Major-Release {major}, inkompatibel  [MSG="..."] — Maintainer
-tag-minor: ## Minor-Release {minor}, neue Funktion  [MSG="..."] — Maintainer
-tag-patch: ## Patch-Release {patch}, Korrektur  [MSG="..."] — Maintainer
+tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
+tag-minor: ## Release {minor}, neue Funktion  [MSG="..."] — Maintainer
+tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
 
 # Ein Rezept für alle Stufen: bumpen, taggen und CHANGELOG.md committen, alles
 # nur lokal; veröffentlicht wird mit git push --follow-tags. Scheitert nur der
 # Changelog, bleibt das Release: changelog.sh --commit wiederholen, nicht
 # erneut bumpen.
 tag-major tag-minor tag-patch: precheck
+	$(require_local_tagging)
 	source "$${BASH_LIBS}/version.lib.sh" && semVerBump "$(patsubst tag-%,%,$@)" auto "" "$${MSG:-}"
 	@"$${PROJECT_TOOLS}/bash/changelog.sh" --commit
