@@ -1,4 +1,7 @@
-"""Gemeinsame CLI-Farben und Layout; Standardbibliothek, Python 3.9+.
+"""Gemeinsame CLI-Farben und Layout; Standardbibliothek.
+
+Bleibt unter älterem Python importierbar: py-run.py meldet damit einen zu alten
+Interpreter (tests/python/test_runner_minimum_python.py).
 
 Palette und Themes entsprechen MakeLib/colours.mk und BashLib/colors.lib.sh.
 MAKE_THEME auswählbar wie in Make; THEME_* überschreiben einzelne Einstellungen.

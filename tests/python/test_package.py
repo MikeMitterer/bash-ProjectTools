@@ -2,7 +2,7 @@
 
 Installiert in temporäre venvs ohne Abhängigkeiten (--no-deps); BashLib kommt
 dabei aus BASH_LIBS bzw. dem DevBash-Baum, deno aus dem PATH. Braucht
-Python ab 3.11 und Zugriff auf setuptools über den Paketindex oder den pip-Cache.
+Python 3.14 oder neuer und Zugriff auf setuptools über den Paketindex oder den pip-Cache.
 """
 
 from __future__ import annotations
@@ -11,11 +11,11 @@ import os
 import socket
 import subprocess
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))

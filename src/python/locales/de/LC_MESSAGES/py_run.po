@@ -24,8 +24,8 @@ msgstr "Verfügbare Skripte anzeigen."
 msgid "Own virtual environment"
 msgstr "Eigene virtuelle Umgebung"
 
-msgid "Package setup requires an installed Python 3.11 or newer. Install a suitable Python or set PYTHON_BOOTSTRAP to its executable."
-msgstr "Die Paketeinrichtung benötigt ein installiertes Python ab 3.11. Installiere ein passendes Python oder setze PYTHON_BOOTSTRAP auf dessen ausführbare Datei."
+msgid "ProjectTools requires Python {version} or newer. Install a suitable Python or set PYTHON_BOOTSTRAP to its executable."
+msgstr "ProjectTools braucht Python {version} oder neuer. Installiere ein passendes Python oder setze PYTHON_BOOTSTRAP auf dessen ausführbare Datei."
 
 msgid "Run a script; remaining arguments belong to that script."
 msgstr "Skript starten; weitere Argumente an das Skript weiterreichen."
@@ -42,11 +42,14 @@ msgstr "Standardbibliothek; keine Installation"
 msgid "The image was already pushed. Retry the README upload separately."
 msgstr "Das Image wurde bereits veröffentlicht. Wiederhole den README-Upload separat."
 
-msgid "The tool .venv must be a working virtual environment with Python 3.11 or newer."
-msgstr "Die Werkzeug-.venv muss eine funktionierende virtuelle Umgebung mit Python ab 3.11 sein."
+msgid "The tool .venv must be a working virtual environment with Python {version} or newer."
+msgstr "Die Werkzeug-.venv muss eine funktionierende virtuelle Umgebung mit Python {version} oder neuer sein."
 
 msgid "The tool environment must not be a symlink. Check the ProjectTools cache directory."
 msgstr "Die Werkzeugumgebung darf kein Symlink sein. Prüfe das ProjectTools-Cacheverzeichnis."
+
+msgid "requires-python must have the form >=X.Y, found: {spec}"
+msgstr "requires-python muss die Form >=X.Y haben, gefunden: {spec}"
 
 msgid "Unknown script: {name}. Use --list."
 msgstr "Unbekanntes Skript: {name}. Verwende --list."
