@@ -60,7 +60,9 @@ Paketdaten. Werkzeuge mit reiner Standardbibliothek brauchen keine venv.
 
 Startet ein älteres Python den Runner, etwa das System-`python3` von macOS
 bei `python3 src/python/py-run.py -r changelog`, startet er sich unter einem
-passenden Interpreter aus dem PATH neu. Dieselbe Wahl gilt für die
+passenden Interpreter aus dem PATH neu. Geprüft werden nacheinander
+`python3.X` ab der Mindestversion, die kleinste zuerst (etwa `python3.14`,
+dann `python3.15`), und zuletzt `python3`. Dieselbe Wahl gilt für die
 Werkzeug-venv. `PYTHON_BOOTSTRAP` legt den Interpreter fest; ist er zu alt
 oder findet sich keiner, bricht der Runner mit der Mindestversion ab.
 

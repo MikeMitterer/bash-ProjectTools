@@ -29,7 +29,9 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
-([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)).
+([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)), und
+`make setup` legt die venv ohne `PYTHON_BOOTSTRAP` mit `python<Mindestversion>`
+an, derzeit `python3.14`.
 
 [↑ Übersicht](#übersicht)
 
