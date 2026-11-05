@@ -6,7 +6,9 @@
 veröffentlicht wird: anmelden, prüfen, hochladen, nachsehen. Es braucht keine
 Config.
 
-Voraussetzungen: BashLib und `npm`.
+Voraussetzungen: BashLib und `npm`. Als pipx-Paket installiert heißt der Befehl
+`npm-publish` (siehe [README](../../README.de.md#schnellstart)); Hilfe und Tipps
+nennen dann diesen Namen.
 
 ## Übersicht
 
@@ -30,8 +32,10 @@ Einbindung in ein Makefile:
 publish: ##R Paket veröffentlichen  [CONFIRM=yes]
 	@test "$(CONFIRM)" = "yes" || \
 	  (echo "${ORANGE}Sicherheitscheck: make $@ CONFIRM=yes${NC}" && exit 1)
-	@bash $(PROJECT_TOOLS)/bash/npm-publish.sh --publish $(NPM_ARGS)
+	@npm-publish --publish $(NPM_ARGS)
 ```
+
+Ohne pipx-Paket steht dort `bash $(PROJECT_TOOLS)/bash/npm-publish.sh --publish $(NPM_ARGS)`.
 
 Was die [Positivliste](#grenzen) erlaubt, geht unverändert an `npm publish`
 weiter, deshalb das `$(NPM_ARGS)`:

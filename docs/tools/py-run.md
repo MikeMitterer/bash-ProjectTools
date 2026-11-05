@@ -6,6 +6,11 @@
 Werkzeug Pakete, richtet der Runner dafür einmalig eine eigene venv ein; die
 Umgebung des Projekts bleibt unberührt.
 
+Im pipx-Paket gibt es keinen Befehl `py-run`: Jedes Python-Werkzeug hat dort
+einen eigenen Befehl (`changelog`, `dockerhub-readme`), und `projecttools`
+listet alle auf. `py-run.py` steckt trotzdem im Paket und richtet für
+`dockerhub-readme` die Werkzeug-venv ein.
+
 ## Übersicht
 
 - [Aufruf](#aufruf)

@@ -17,8 +17,8 @@ installieren:
 
 Das zieht BashLib und Deno als Abhängigkeiten mit; wer nur die Python-Module
 braucht, ergänzt `--no-deps`. Beides verlangt Python 3.14 oder neuer. Die
-Befehle `docs-check`,
-`repo-status`, `changelog`, `dev-ports` und `dockerhub-readme` installiert
+Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
+`dockerhub-readme`, `npm-publish` und `pkg-link` installiert
 man dagegen mit pipx (siehe
 [README](../README.de.md#schnellstart)).
 
