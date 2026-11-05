@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import gettext
 import hashlib
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -95,28 +97,78 @@ def run_command(arguments: list[str]) -> bool:
     )
 
 
+@functools.cache
+def minimum_python() -> tuple[int, int]:
+    """Mindestversion aus requires-python, der einzigen Quelle.
+
+    In der Arbeitskopie und über .libs-Links liegt pyproject.toml zwei Ebenen
+    über diesem Skript, im installierten Paket steht der Wert in den Paketdaten.
+    """
+    pyproject = ROOT.parents[1] / "pyproject.toml"
+    if pyproject.is_file():
+        found = re.search(
+            r'^requires-python\s*=\s*"([^"]*)"',
+            pyproject.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        spec = found[1] if found else ""
+    else:
+        from importlib import metadata
+
+        from projecttools.cli import DISTRIBUTION
+
+        try:
+            spec = metadata.metadata(DISTRIBUTION).get("Requires-Python") or ""
+        except metadata.PackageNotFoundError:
+            spec = ""
+    version = re.fullmatch(r"\s*>=\s*(\d+)\.(\d+)\s*", spec)
+    if not version:
+        raise RuntimeError(
+            _("requires-python must have the form >=X.Y, found: {spec}").format(spec=spec or "-")
+        )
+    return int(version[1]), int(version[2])
+
+
+def version_error(minimum: tuple[int, int]) -> RuntimeError:
+    """Eine Meldung für Runner und Paketeinrichtung: Mindestversion und Abhilfe."""
+    return RuntimeError(
+        _(
+            "ProjectTools requires Python {version} or newer. "
+            "Install a suitable Python or set PYTHON_BOOTSTRAP to its executable."
+        ).format(version="{}.{}".format(*minimum))
+    )
+
+
 def bootstrap_python() -> Path:
-    """Wählt für Paketumgebungen ein vorhandenes Python; installiert Python nicht.
+    """Wählt ein vorhandenes Python ab der Mindestversion; installiert Python nicht.
 
     PYTHON_BOOTSTRAP ist ein expliziter Override. Ohne Override werden der
     laufende Interpreter und danach bekannte Python-Namen im PATH geprüft.
     """
+    minimum = minimum_python()
     override = os.environ.get("PYTHON_BOOTSTRAP")
     candidates = [override] if override else [
-        sys.executable, "python3.14", "python3.13", "python3.12", "python3.11", "python3"
+        sys.executable, "python{}.{}".format(*minimum), "python3"
     ]
     for candidate in dict.fromkeys(candidates):
         interpreter = shutil.which(candidate)
         if interpreter and run_command([
-            interpreter, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"
+            interpreter, "-c", f"import sys; sys.exit(sys.version_info < {minimum})"
         ]):
             return Path(interpreter)
-    raise RuntimeError(
-        _(
-            "Package setup requires an installed Python 3.11 or newer. "
-            "Install a suitable Python or set PYTHON_BOOTSTRAP to its executable."
-        )
-    )
+    raise version_error(minimum)
+
+
+def require_python(argv: list[str]) -> None:
+    """Startet den Runner unter einem passenden Python neu, wenn dieses zu alt ist.
+
+    Bis hierher laden py-run.py und projecttools.ui.colors auch unter älterem
+    Python, damit die Meldung ankommt (tests/python/test_runner_minimum_python.py).
+    """
+    if sys.version_info >= minimum_python():
+        return
+    interpreter = bootstrap_python()
+    os.execv(str(interpreter), [str(interpreter), argv[0], *argv[1:]])
 
 
 def tool_python(engine: Path, arguments: list[str]) -> Path:
@@ -157,7 +209,7 @@ def tool_python(engine: Path, arguments: list[str]) -> Path:
         [
             str(interpreter),
             "-c",
-            "import pathlib,sys; assert sys.version_info >= (3,11); assert "
+            f"import pathlib,sys; assert sys.version_info >= {minimum_python()}; assert "
             "sys.prefix != sys.base_prefix; assert "
             "pathlib.Path(sys.prefix).resolve() == "
             "pathlib.Path(sys.argv[1]).resolve()",
@@ -165,7 +217,10 @@ def tool_python(engine: Path, arguments: list[str]) -> Path:
         ]
     ):
         raise RuntimeError(
-            _("The tool .venv must be a working virtual environment with Python 3.11 or newer.")
+            _(
+                "The tool .venv must be a working virtual environment with Python {version} "
+                "or newer."
+            ).format(version="{}.{}".format(*minimum_python()))
         )
     stamp = runtime / "requirements.sha256"
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
@@ -255,4 +310,9 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    try:
+        require_python(sys.argv)
+    except (OSError, RuntimeError) as error:
+        report_error(str(error))
+        sys.exit(1)
     sys.exit(main(sys.argv[1:]))

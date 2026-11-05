@@ -54,12 +54,15 @@ nicht mit `bash`: Sein Ziel ist ein Python-Skript.
 
 ## Python-Version und Werkzeug-venv
 
-Runner und Werkzeuge mit reiner Standardbibliothek laufen ab Python 3.9, auch
-direkt als `python3 src/python/py-run.py -r changelog`. Sie brauchen keine
-venv.
+Runner und Werkzeuge verlangen Python 3.14 oder neuer. Die Grenze steht nur
+in `requires-python` in `pyproject.toml`, im installierten Paket in dessen
+Paketdaten. Werkzeuge mit reiner Standardbibliothek brauchen keine venv.
 
-Erst die Einrichtung von Paketen verlangt Python 3.11+. Der Runner sucht dafür
-selbst einen passenden Interpreter im PATH; `PYTHON_BOOTSTRAP` legt ihn fest.
+Startet ein älteres Python den Runner, etwa das System-`python3` von macOS
+bei `python3 src/python/py-run.py -r changelog`, startet er sich unter einem
+passenden Interpreter aus dem PATH neu. Dieselbe Wahl gilt für die
+Werkzeug-venv. `PYTHON_BOOTSTRAP` legt den Interpreter fest; ist er zu alt
+oder findet sich keiner, bricht der Runner mit der Mindestversion ab.
 
 Die Pakete stehen in der benachbarten `<name>.requirements.txt`. Der Runner
 verwaltet dafür ausschließlich

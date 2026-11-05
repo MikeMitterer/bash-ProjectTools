@@ -7,7 +7,7 @@
 Relative Bild- und Dokumentlinks werden dabei zu absoluten GitHub-URLs; das
 Quell-README bleibt unverändert.
 
-Voraussetzungen: Python 3.11+ und Pandoc. Die Pakete richtet
+Voraussetzungen: Python 3.14 oder neuer und Pandoc. Die Pakete richtet
 [py-run.sh](py-run.md) beim ersten Aufruf in einer eigenen Werkzeug-venv ein;
 dafür kann Netz nötig sein. Als pipx-Paket installiert heißt der Befehl
 `dockerhub-readme` (siehe [README](../../README.de.md#schnellstart)).

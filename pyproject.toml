@@ -9,8 +9,9 @@ version = "0.4.0"
 description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish und pkg-link für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
-# 3.10: das deno-Paket gibt es erst ab Python 3.10
-requires-python = ">=3.10"
+# Hausvorgabe Python 3.14 (code-conventions); einzige Quelle der Mindestversion,
+# auch für py-run.py und Ruff.
+requires-python = ">=3.14"
 # Welche Bibliotheken mitkommen, steht nur hier.
 dependencies = [
     # BashLib für die Bash-Skripte; ein von außen gesetztes BASH_LIBS hat Vorrang

@@ -15,10 +15,10 @@ installieren:
 .venv/bin/python -m pip install -e ./.libs/ProjectTools
 ```
 
-Das zieht BashLib und Deno als Abhängigkeiten mit und braucht deshalb
-Python ab 3.10; wer nur die Python-Module braucht, ergänzt `--no-deps`, dann
-reicht Python 3.9. Die Befehle `docs-check`,
-`repo-status`, `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish` und `pkg-link` installiert
+Das zieht BashLib und Deno als Abhängigkeiten mit; wer nur die Python-Module
+braucht, ergänzt `--no-deps`. Beides verlangt Python 3.14 oder neuer. Die
+Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
+`dockerhub-readme`, `npm-publish` und `pkg-link` installiert
 man dagegen mit pipx (siehe
 [README](../README.de.md#schnellstart)).
 

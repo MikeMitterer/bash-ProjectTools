@@ -21,15 +21,15 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 |---|---|
 | Bash, Git, `jq`, `lsof`, Node.js | Skripte und Bash-Tests (`npm-publish` braucht `node`) |
 | Deno 2 | `docs-check` und dessen Tests; `make setup` bringt es in die `.venv` mit, ein systemweites Deno ist nicht nötig |
-| Python 3.14 | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
+| Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | `make setup` installiert sie in die `.venv` (Tag aus `pyproject.toml`). Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
 | MakeLib | Optional, nur über `DEV_MAKE` aus der Umgebung. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
 
-Die Werkzeuge selbst laufen schon ab Python 3.9. Mit einer venv aus Python
-3.9 scheitern aber einige Bootstrap-Tests von `dockerhub-readme`; deshalb die
-neuere Vorgabe für die Entwicklung.
+Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
+`requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
+([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)).
 
 [↑ Übersicht](#übersicht)
 
@@ -156,8 +156,7 @@ ins Paket kommen, steht unter `[tool.setuptools.package-data]`. Im Paket
 liegen sie unter `projecttools/tools/`; `projecttools.cli` startet sie von dort
 oder bei `pipx install -e` direkt aus `src/`.
 
-Das Paket verlangt Python ab 3.10, weil es das `deno`-Paket erst ab dieser
-Version gibt; direkt aufgerufen laufen die Werkzeuge weiter ab 3.9.
+Das Paket verlangt Python 3.14 oder neuer (`requires-python`).
 `test_package.py` prüft, dass sich alle Abhängigkeiten vom Paketindex für die
 Mindestversion aus `requires-python` auflösen lassen.
 
