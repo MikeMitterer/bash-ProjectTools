@@ -253,6 +253,43 @@ testPushendeBashLib() {
     teardownRepo
 }
 
+# BashLib wie die echte, nur semVerBump ersetzt (Rumpf in $1); die Pruefung
+# auf _gitLocalTagHint besteht damit.
+failingBashLib() {
+    local -r lib="${fixture}/faillib"
+    mkdir -p "${lib}"
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
+    printf '\nsemVerBump() { %s; }\n' "$1" >> "${lib}/version.lib.sh"
+    printf '%s' "${lib}"
+}
+
+# Scheitert semVerBump mit einem Code, den release selbst vergibt (3 = falscher
+# Branch), endet release mit seinem eigenen Code 6 und nennt den Status.
+testSemVerBumpScheitertVorher() {
+    setupRepo
+    local -r head="$(git_in rev-parse HEAD)"
+    RELEASE_LIBS="$(failingBashLib 'echo "semVerBump: Working tree ist dirty" >&2; return 3')" runRelease patch
+    assertEquals "6" "${rc}" "semVerBump scheitert vorher: Exit 6, nicht 3"
+    assertContains "semVerBump: Working tree ist dirty" "${errors}" "semVerBump scheitert vorher: dessen Meldung bleibt"
+    assertContains "semVerBump scheiterte (Status 3)" "${errors}" "semVerBump scheitert vorher: nennt den Status"
+    assertUnchanged "${head}" "semVerBump scheitert vorher"
+    teardownRepo
+}
+
+# Scheitert semVerBump erst nach dem Version-Commit, steht kein Tag und kein
+# Changelog; der naechste Schritt nimmt den Commit zurueck.
+testSemVerBumpScheitertNachCommit() {
+    setupRepo
+    local -r head="$(git_in rev-parse HEAD)"
+    RELEASE_LIBS="$(failingBashLib 'sed -i.bak "s/0.1.0/0.1.1/" pyproject.toml && rm -f pyproject.toml.bak && git commit -qam "chore: bump version to 0.1.1" && return 7')" runRelease patch
+    assertEquals "6" "${rc}" "semVerBump scheitert nach Commit: Exit 6"
+    assertEquals "${head}" "$(git_in rev-parse HEAD~1)" "semVerBump scheitert nach Commit: nur der Version-Commit, kein Changelog"
+    assertEquals "v0.1.0" "$(git_in tag --list 'v*' | tr '\n' ' ' | sed 's/ $//')" "semVerBump scheitert nach Commit: kein neuer Tag"
+    assertContains "nach dem Version-Commit (Status 7)" "${errors}" "semVerBump scheitert nach Commit: nennt die Lage"
+    assertContains "git reset --keep HEAD~1" "${errors}" "semVerBump scheitert nach Commit: naechster Schritt"
+    teardownRepo
+}
+
 testAufruf() {
     setupRepo
     runRelease
@@ -282,6 +319,8 @@ runAll() {
     testStufeImWorktree
     testStufeAngegeben
     testPushendeBashLib
+    testSemVerBumpScheitertVorher
+    testSemVerBumpScheitertNachCommit
     testAufruf
 
     echo

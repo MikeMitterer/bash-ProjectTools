@@ -92,6 +92,10 @@ prüft `release.sh` vor allen anderen Angaben; nur die Hilfe geht auch mit einer
 | 3 | HEAD nicht auf dem Release-Branch | `git switch master && release.sh patch` |
 | 4 | Stufe ist weiter als der Release-Branch | `git log --oneline master..develop`, erst abnehmen |
 | 5 | BashLib vor v0.3.0, deren `semVerBump` selbst pusht | `BASH_LIBS=/pfad/zu/BashLib/src release.sh patch` |
+| 6 | `semVerBump` gescheitert, etwa Arbeitsbaum nicht sauber; dessen Meldung und Status stehen darüber | Ursache beheben; stand schon der Version-Commit: `git reset --keep HEAD~1` |
+
+Die Codes von `semVerBump` reicht `release.sh` nie durch: Sie überschneiden sich
+mit 3 bis 5, die hier eine eigene Bedeutung haben.
 
 [↑ Übersicht](#übersicht)
 

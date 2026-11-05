@@ -26,9 +26,10 @@
 # Umgebung:
 #   CHANGELOG_LANGUAGE     Sprache von CHANGELOG.md (Default: en), unabhaengig von LANG
 #
-# Exit-Codes:
-#   0 Release erstellt     2 Aufruf falsch          4 Stufe ist weiter
-#   1 Fehler               3 nicht auf dem Release-Branch   5 BashLib pusht beim Taggen
+# Exit-Codes (eigene; Codes von semVerBump werden nie durchgereicht):
+#   0 Release erstellt     3 nicht auf dem Release-Branch   6 semVerBump gescheitert
+#   1 Fehler               4 Stufe ist weiter
+#   2 Aufruf falsch        5 BashLib pusht beim Taggen
 #------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -54,7 +55,7 @@ readonly CHANGELOG_PYTHON="${PROJECTTOOLS_PYTHON:-python3}"
 unset PROJECTTOOLS_PYTHON
 readonly CHANGELOG_LANGUAGE="${CHANGELOG_LANGUAGE:-en}"
 
-readonly EXIT_ERROR=1 EXIT_USAGE=2 EXIT_BRANCH=3 EXIT_STAGE=4 EXIT_PUSHING_BASHLIB=5
+readonly EXIT_ERROR=1 EXIT_USAGE=2 EXIT_BRANCH=3 EXIT_STAGE=4 EXIT_PUSHING_BASHLIB=5 EXIT_BUMP=6
 
 usage() {
     echo
@@ -186,10 +187,16 @@ errors="$(mktemp)"
 trap 'command rm -f -- "${errors}"' EXIT
 
 old="$(readProjectVersion)"
+before="$(git rev-parse HEAD)"
 tag="$(semVerBump "${part}" auto "" "${message}" 2>"${errors}")" || {
+    # Eigener Code: semVerBump nutzt 3–5 selbst, mit anderer Bedeutung als release.
     status=$?
     cat "${errors}" >&2
-    fail "${status}" "Version nicht gehoben; nichts getaggt"
+    if [[ "$(git rev-parse HEAD)" == "${before}" ]]; then
+        fail "${EXIT_BUMP}" "semVerBump scheiterte (Status ${status}); nichts geaendert"
+    fi
+    fail "${EXIT_BUMP}" "semVerBump scheiterte nach dem Version-Commit (Status ${status}); kein Tag, kein Changelog. Commit zuruecknehmen:" \
+        "git reset --keep HEAD~1"
 }
 # Den Hinweis „liegt nur lokal“ ersetzt die Zeile Tag.
 grep -v '^Hinweis: ' "${errors}" >&2 || true
