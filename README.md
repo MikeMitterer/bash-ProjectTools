@@ -80,7 +80,8 @@ projecttools --version
 Afterwards `docs-check`, `repo-status`, `changelog`, `dev-ports`,
 `dockerhub-readme` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
 neither `.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
-precedence over the bundled BashLib.
+precedence over the bundled BashLib. `projecttools` without arguments lists
+all commands, one line each.
 
 **Update:** run `pipx install --force` with the new full tag. `pipx upgrade`
 stays on the installed tag and brings no new version. If you work on

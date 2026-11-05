@@ -80,7 +80,8 @@ projecttools --version
 Danach stehen `docs-check`, `repo-status`, `changelog`, `dev-ports`,
 `dockerhub-readme` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
 `PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
-vor der mitgelieferten BashLib.
+vor der mitgelieferten BashLib. `projecttools` ohne Argument listet alle
+Befehle auf, je Befehl eine Zeile.
 
 **Aktualisieren:** `pipx install --force` mit dem neuen vollen Tag aufrufen.
 `pipx upgrade` bleibt beim installierten Tag und bringt keine neue Version. Wer an ProjectTools arbeitet, installiert die
