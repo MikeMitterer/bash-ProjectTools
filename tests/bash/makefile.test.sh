@@ -225,9 +225,11 @@ testBashTestsOhneBashLib() {
     runMake test-bash
     assertFailed "test-bash: ohne BashLib Abbruch"
     assertOutputContains "BashLib fehlt" "test-bash: nennt BashLib"
-    assertOutputContains "bash-lib.git" "test-bash: nennt den Weg"
+    local url
+    url="$(sed -n 's|.*mmit-bashlib @ git+\([^@"]*\)@.*|\1|p' "${fixture}/project/pyproject.toml")"
+    assertOutputContains "git clone ${url} " "test-bash: nennt den Weg (Adresse des Pins)"
     # Die Adresse kommt aus pyproject.toml, nicht fest aus dem Skript.
-    sed -i.bak 's|github.com/MikeMitterer/bash-lib.git|github.com/MangoLila/bash-lib.git|' \
+    sed -i.bak "s|git+${url}@|git+https://github.com/MangoLila/bash-lib.git@|" \
         "${fixture}/project/pyproject.toml"
     runMake test-bash
     assertOutputContains "github.com/MangoLila/bash-lib.git" "test-bash: Adresse aus pyproject.toml"

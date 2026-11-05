@@ -14,8 +14,10 @@ license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
 requires-python = ">=3.14"
 # Welche Bibliotheken mitkommen, steht nur hier.
 dependencies = [
-    # BashLib für die Bash-Skripte; ein von außen gesetztes BASH_LIBS hat Vorrang
-    "mmit-bashlib @ git+https://github.com/MikeMitterer/bash-lib.git@v0.1.0",
+    # BashLib für die Bash-Skripte; ein von außen gesetztes BASH_LIBS hat Vorrang.
+    # Aus dem lokalen Repo mit festem Tag (Mike, 2026-11-05: noch kein zweiter
+    # Rechner); ab v0.3.0 taggt semVerBump nur lokal (release.sh setzt das voraus).
+    "mmit-bashlib @ git+file:///Volumes/DevLocal/DevBash/Production/BashLib@v0.5.0+261105.2226.e848e",
     # deno für docs-check (src/deno/docs-check.ts)
     "deno>=2",
 ]

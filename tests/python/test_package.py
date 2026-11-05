@@ -111,8 +111,28 @@ def test_dependencies_are_declared_in_pyproject() -> None:
     dependencies = PYPROJECT["project"]["dependencies"]
     assert any(d.startswith("deno") for d in dependencies)
     bashlib = [d for d in dependencies if d.startswith("mmit-bashlib")]
-    assert bashlib and "github.com/MikeMitterer/bash-lib.git@v" in bashlib[0]
+    assert bashlib and re.search(r" @ git\+\S+@v\d", bashlib[0]), bashlib
     assert sorted(PYPROJECT["project"]["scripts"]) == sorted(COMMANDS)
+
+
+def test_pinned_bashlib_tags_only_locally() -> None:
+    """Der BashLib-Pin zeigt auf einen Stand, dessen semVerBump nicht pusht (ab v0.3.0).
+
+    Gelesen aus dem Repo des Pins (git+file) bzw. dem Repo hinter BASH_LIBS.
+    """
+    pin = next(d for d in PYPROJECT["project"]["dependencies"] if d.startswith("mmit-bashlib"))
+    url, tag = re.fullmatch(r"mmit-bashlib @ git\+(\S+)@(v\S+)", pin).groups()
+    local = url.startswith("file://")
+    repo = Path(url.removeprefix("file://")) if local else Path(BASH_LIBS).parent
+    if not (repo / ".git").exists():
+        pytest.skip(f"BashLib-Repo {repo} fehlt")
+    source = subprocess.run(
+        ["git", "-C", str(repo), "show", f"{tag}:src/version.lib.sh"],
+        capture_output=True,
+        text=True,
+    )
+    assert source.returncode == 0, source.stderr
+    assert "_gitLocalTagHint()" in source.stdout, f"{tag} pusht beim Taggen noch"
 
 
 def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:

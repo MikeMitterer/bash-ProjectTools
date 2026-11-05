@@ -173,7 +173,7 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { echo -e "  $(RED)✗$(RESET) $${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
 	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
 	@$(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
-		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml von GitHub" >&2; \
+		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml aus dem lokalen BashLib-Repo" >&2; \
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"

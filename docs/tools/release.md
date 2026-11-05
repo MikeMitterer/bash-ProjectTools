@@ -80,7 +80,9 @@ Scheitert nur der Changelog-Schritt, bleibt das Release; dann
 ## Abbrüche und Exit-Codes
 
 Jeder Abbruch nennt die Lage auf stderr und darunter den nächsten Schritt als
-eigene Zeile. Abbrüche vor dem Bump ändern weder Version noch Tag.
+eigene Zeile. Abbrüche vor dem Bump ändern weder Version noch Tag. Die BashLib
+prüft `release.sh` vor allen anderen Angaben; nur die Hilfe geht auch mit einer
+älteren BashLib.
 
 | Exit | Lage | Nächster Schritt |
 |---|---|---|

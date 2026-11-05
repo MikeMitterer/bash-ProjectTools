@@ -24,7 +24,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | `make setup` installiert sie in die `.venv` (Tag aus `pyproject.toml`). Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
+| BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
 | MakeLib | Optional, nur über `DEV_MAKE` aus der Umgebung. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -45,8 +45,9 @@ Das legt `.venv` mit den Paketen aus `requirements-dev.txt` an und aktiviert
 den pre-commit-Hook aus `.githooks/`; Links auf Bibliotheks-Repos legt es
 nicht an. `requirements-dev.txt` installiert
 ProjectTools selbst editierbar (`-e .`). Damit kommen BashLib und Deno aus den
-Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz und
-Zugriff auf GitHub. Die Make-Targets finden BashLib dann über `bashlib-path`
+Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz für Deno
+und den Tag im lokalen BashLib-Repo (noch nicht von GitHub, solange nur auf
+diesem Rechner entwickelt wird). Die Make-Targets finden BashLib dann über `bashlib-path`
 und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
 aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
 Doku mit `make docs-check`.
@@ -171,7 +172,8 @@ Mindestversion aus `requires-python` auflösen lassen.
 
 Ein Release ist ein Tag `vX.Y.Z+JJMMTT.HHMM.hash` auf `master`, dessen
 Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
-Tag setzen, dann den Tag in `dependencies` anheben.
+Tag im lokalen BashLib-Repo setzen, dann den Tag in `dependencies` anheben;
+`test_pinned_bashlib_tags_only_locally` prüft, dass er nur lokal taggt.
 
 `make tag-patch` (ebenso `tag-minor`, `tag-major`) ruft
 [`release.sh`](tools/release.md) auf und erledigt alles lokal, nur auf

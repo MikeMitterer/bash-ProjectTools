@@ -87,7 +87,7 @@ fail() {
     {
         printThemeStatus "✗" "$2" ERR
         if [[ -n "${3:-}" ]]; then
-            printThemeRow "$3" ""
+            printThemeHint "$3"
         fi
     } >&2
     exit "$1"
@@ -108,9 +108,26 @@ branch="master"
 stage=""
 stage_given=0
 
+# Die Hilfe geht immer, auch mit einer alten BashLib.
 if [[ $# -eq 0 ]]; then
     usage
     exit 0
+fi
+for argument in "$@"; do
+    case "${argument}" in
+        -h|--help) usage; exit 0 ;;
+    esac
+done
+
+# Ab hier braucht release BashLib ab v0.3.0: semVerBump taggt nur lokal, und
+# die Ausgabe nutzt deren Theme-Helfer. Diese Meldung kommt deshalb nur mit
+# Helfern aus, die es schon in v0.1.0 gibt.
+if ! { source "${BASH_LIBS}/version.lib.sh" && declare -F _gitLocalTagHint; } >/dev/null 2>&1; then
+    {
+        printThemeStatus "✗" "Die BashLib in BASH_LIBS pusht beim Taggen (vor v0.3.0); nichts geaendert. BashLib ab v0.3.0:" ERR
+        printThemeRow "BASH_LIBS=/pfad/zu/BashLib/src ${APPNAME} $*" ""
+    } >&2
+    exit "${EXIT_PUSHING_BASHLIB}"
 fi
 
 while [[ $# -gt 0 ]]; do
@@ -127,10 +144,6 @@ while [[ $# -gt 0 ]]; do
                 *)            stage="$2"; stage_given=1 ;;
             esac
             shift
-            ;;
-        -h|--help)
-            usage
-            exit 0
             ;;
         *)
             fail "${EXIT_USAGE}" "Unbekannte Angabe: $1" "${APPNAME} --help"
@@ -160,11 +173,6 @@ fi
 if [[ -n "${stage}" ]] && ! git merge-base --is-ancestor "refs/heads/${stage}" HEAD; then
     fail "${EXIT_STAGE}" "${stage} ist weiter als ${branch}; erst die Tickets abnehmen, offen sind:" \
         "git log --oneline ${branch}..${stage}"
-fi
-
-if ! { source "${BASH_LIBS}/version.lib.sh" && declare -F _gitLocalTagHint; } >/dev/null 2>&1; then
-    fail "${EXIT_PUSHING_BASHLIB}" "Die BashLib in BASH_LIBS pusht beim Taggen (vor v0.3.0); nichts geaendert. BashLib ab v0.3.0:" \
-        "BASH_LIBS=/pfad/zu/BashLib/src ${APPNAME} ${part}"
 fi
 
 changelog=("${CHANGELOG_PYTHON}" "${SCRIPT_DIR}/../python/py-run.py" --run changelog)
@@ -215,7 +223,5 @@ if [[ -n "${stage}" ]]; then
     step "${stage}" "auf ${branch} vorgespult"
 fi
 
-echo
-printThemeHint "Veroeffentlichen:"
-printThemeRow "git push --follow-tags origin ${branch}${stage:+ ${stage}}" ""
+step "Veroeffentlichen" "git push --follow-tags origin ${branch}${stage:+ ${stage}}"
 echo
