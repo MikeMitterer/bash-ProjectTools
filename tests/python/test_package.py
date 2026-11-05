@@ -28,6 +28,8 @@ COMMANDS = [
     "changelog",
     "dev-ports",
     "dockerhub-readme",
+    "npm-publish",
+    "pkg-link",
 ]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
 
@@ -118,6 +120,8 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/docs-check.sh",
         "projecttools/tools/bash/repo-status.sh",
         "projecttools/tools/bash/dev-ports.sh",
+        "projecttools/tools/bash/npm-publish.sh",
+        "projecttools/tools/bash/pkg-link.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
         "projecttools/tools/python/dockerhub-readme.requirements.txt",
@@ -316,15 +320,32 @@ def package(request: pytest.FixtureRequest) -> Path:
     return request.getfixturevalue(request.param)
 
 
+def pkg_link_config(project: Path) -> None:
+    """Ein Paket mit lokalem Repo; node_modules wie nach npm install."""
+    (project / "node_modules").mkdir()
+    (project / "local-repo").mkdir()
+    (project / ".pkg-link.conf.sh").write_text(
+        f'PACKAGE_ROOT="."\nPACKAGES=("@demo/ui={project / "local-repo"}")\n', encoding="utf-8"
+    )
+
+
 @pytest.mark.parametrize(
     ("command", "arguments"),
-    [("dev-ports", ("--kill",)), ("dev-ports", ("--help",)), ("dockerhub-readme", ("--help",))],
+    [
+        ("dev-ports", ("--kill",)),
+        ("dev-ports", ("--help",)),
+        ("dockerhub-readme", ("--help",)),
+        ("npm-publish", ("--help",)),
+        ("pkg-link", ("--help",)),
+        ("pkg-link", ("--status",)),
+    ],
 )
 def test_command_matches_script(
     package: Path, command: str, arguments: tuple[str, ...], tmp_path: Path
 ) -> None:
     """Gleiche Ausgabe und gleicher Exit-Code wie per Pfad; der Name ist der des Aufrufs."""
     (tmp_path / ".dev-ports.conf.sh").write_text(f"PORTS=({free_port()})\n", encoding="utf-8")
+    pkg_link_config(tmp_path)
     script = script_by_path(command, *arguments, cwd=tmp_path)
     result = run(package, command, *arguments, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode == script.returncode == 0, result.stdout + result.stderr
@@ -333,15 +354,20 @@ def test_command_matches_script(
     assert result.stderr == script.stderr.replace(f"{command}.sh", command)
 
 
-def test_dev_ports_hint_names_the_command(package: Path, tmp_path: Path) -> None:
-    """Der Tipp nennt den Befehl, den man aufrufen kann, nicht dev-ports.sh."""
-    result = run(package, "dev-ports", "--kill", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+@pytest.mark.parametrize(
+    ("command", "arguments"), [("dev-ports", "--kill"), ("pkg-link", "--status")]
+)
+def test_hint_without_config_names_the_command(
+    package: Path, command: str, arguments: str, tmp_path: Path
+) -> None:
+    """Der Tipp nennt den Befehl, den man aufrufen kann, nicht das Skript mit .sh."""
+    result = run(package, command, arguments, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode != 0
-    assert "dev-ports --example" in result.stderr
-    assert "dev-ports.sh" not in result.stdout + result.stderr
+    assert f"{command} --example" in result.stderr
+    assert f"{command}.sh" not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("command", ["dev-ports", "dockerhub-readme"])
+@pytest.mark.parametrize("command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link"])
 def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
     script = script_by_path(command, "--no-such-option", cwd=tmp_path)
     result = run(package, command, "--no-such-option", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
@@ -359,11 +385,14 @@ def own_config(command: str, project: Path) -> tuple[str, ...]:
         (project / "README.md").write_text("# Demo\n\nText.\n", encoding="utf-8")
         (project / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
         return ("--run",)
+    if command == "pkg-link":
+        pkg_link_config(project)
+        return ("--status",)
     (project / ".repo-status.conf.sh").write_text('REPOS=(".:Demo")\n', encoding="utf-8")
     return ("--show",)
 
 
-@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status"])
+@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status", "pkg-link"])
 def test_appname_does_not_choose_config(command: str, tmp_path: Path) -> None:
     """PROJECTTOOLS_APPNAME ändert nur den Namen in Hilfe und Tipps, nie die Config-Datei."""
     arguments = own_config(command, tmp_path)
@@ -380,7 +409,7 @@ def test_appname_does_not_choose_config(command: str, tmp_path: Path) -> None:
     assert ".fremd.conf" not in foreign.stdout + foreign.stderr
 
 
-@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status"])
+@pytest.mark.parametrize("command", ["dev-ports", "docs-check", "repo-status", "pkg-link"])
 def test_command_reads_same_config_as_script(package: Path, command: str, tmp_path: Path) -> None:
     """Als pipx-Befehl liest jedes Skript dieselbe Config wie per Pfad."""
     arguments = own_config(command, tmp_path)

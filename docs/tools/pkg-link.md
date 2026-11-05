@@ -7,7 +7,10 @@ App das lokale Repo sehen, sonst lässt sich vor dem Veröffentlichen nichts
 prüfen. Danach muss sie zurück auf die Registry-Fassung. `pkg-link.sh`
 schaltet zwischen beidem um, für beliebige Apps und Pakete.
 
-Voraussetzungen: BashLib; `jq`, damit `--example` lokale Repos vorschlägt.
+Voraussetzungen: BashLib; `jq`, damit `--example` lokale Repos vorschlägt. Als
+pipx-Paket installiert heißt der Befehl `pkg-link` (siehe
+[README](../../README.de.md#schnellstart)); Hilfe und Tipps nennen dann diesen
+Namen, die Config bleibt `.pkg-link.conf.sh`.
 
 ## Übersicht
 

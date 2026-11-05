@@ -15,8 +15,8 @@ der Repos, Doku-Prüfung, Ports des Dev-Stacks freigeben, npm-Pakete umschalten
 und veröffentlichen, Changelog und Docker-Hub-Beschreibung.
 
 Projekte installieren ProjectTools mit pipx als versioniertes Paket; die
-Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports` und
-`dockerhub-readme` stehen dann im PATH.
+Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
+`dockerhub-readme`, `npm-publish` und `pkg-link` stehen dann im PATH.
 Daneben bleibt der direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 
 | Repo | Zweck | Konsum |
@@ -78,7 +78,7 @@ projecttools --version
 ```
 
 Danach stehen `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
+`dockerhub-readme`, `npm-publish`, `pkg-link` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
 `PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib. `projecttools` ohne Argument listet alle
 Befehle auf, je Befehl eine Zeile.
