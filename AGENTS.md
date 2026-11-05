@@ -10,7 +10,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - Projektbezogene Dev-Scripts, die über mehrere Projekte geteilt werden
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
 - **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
-  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
+  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
   stehen nur in `pyproject.toml`, die Befehle in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
 - **Ohne Installation** — Konsum direkt via `PROJECT_TOOLS`-Env-Variable
@@ -31,6 +31,9 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - `src/bash/repo-status.sh` — Git-Status aller Workspace-Repos (Config: `.repo-status.conf.sh`,
   optional `ISSUES_REPO` für die GitHub-Issue-Sektion). Ob ein Repo ausgecheckt ist, fragt
   `isCheckout()` Git selbst — im Worktree ist `.git` eine Datei. Tests: `tests/bash/repo-status.test.sh --run`
+- `src/bash/repo-info.sh` — https-Adresse des origin (`--url`) und letzten Release-Tag
+  v[0-9]* (`--release-tag`) ausgeben, für `make hints`; läuft ohne BashLib, Ausgaben nur
+  aus erlaubten Zeichen. Tests: `tests/bash/repo-info.test.sh --run`
 - `src/bash/pkg-link.sh` — npm-Paket zwischen lokalem Repo und Registry umschalten
   (Config: `.pkg-link.conf.sh` mit `PACKAGE_ROOT` und `PACKAGES`). Alle
   Datei-Operationen laufen über `removeSymlink()`/`movePathSafely()`: Ein `mv` auf

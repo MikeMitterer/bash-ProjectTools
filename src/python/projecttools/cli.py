@@ -1,5 +1,5 @@
 """Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish und pkg-link.
+dev-ports, dockerhub-readme, npm-publish, pkg-link und repo-info.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -26,6 +26,7 @@ COMMANDS = {
     "dockerhub-readme": "Container-README nach Docker Hub übertragen",
     "npm-publish": "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
     "pkg-link": "npm-Paket zwischen lokalem Repo und Registry umschalten",
+    "repo-info": "Repo-Adresse (https) und letzten Release-Tag ausgeben",
 }
 
 
@@ -101,6 +102,10 @@ def npm_publish() -> int:
 
 def pkg_link() -> int:
     return _run_bash("pkg-link")
+
+
+def repo_info() -> int:
+    return _run_bash("repo-info")
 
 
 def dockerhub_readme() -> int:

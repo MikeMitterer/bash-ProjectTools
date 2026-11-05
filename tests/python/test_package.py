@@ -30,6 +30,7 @@ COMMANDS = [
     "dockerhub-readme",
     "npm-publish",
     "pkg-link",
+    "repo-info",
 ]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
 
@@ -122,6 +123,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/dev-ports.sh",
         "projecttools/tools/bash/npm-publish.sh",
         "projecttools/tools/bash/pkg-link.sh",
+        "projecttools/tools/bash/repo-info.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
         "projecttools/tools/python/dockerhub-readme.requirements.txt",
@@ -338,6 +340,7 @@ def pkg_link_config(project: Path) -> None:
         ("npm-publish", ("--help",)),
         ("pkg-link", ("--help",)),
         ("pkg-link", ("--status",)),
+        ("repo-info", ("--help",)),
     ],
 )
 def test_command_matches_script(
@@ -367,12 +370,34 @@ def test_hint_without_config_names_the_command(
     assert f"{command}.sh" not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link"])
+@pytest.mark.parametrize(
+    "command", ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "repo-info"]
+)
 def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
     script = script_by_path(command, "--no-such-option", cwd=tmp_path)
     result = run(package, command, "--no-such-option", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode != 0, result.stdout + result.stderr
     assert result.returncode == script.returncode
+
+
+@pytest.mark.parametrize("option", ["--url", "--release-tag"])
+def test_repo_info_matches_script(package: Path, option: str, tmp_path: Path) -> None:
+    """repo-info gibt als Befehl dieselben Werte aus wie per Pfad, auch ohne BashLib."""
+    for arguments in [
+        ["init", "-q", "-b", "master", str(tmp_path)],
+        ["-C", str(tmp_path), "config", "user.name", "Test"],
+        ["-C", str(tmp_path), "config", "user.email", "test@example.invalid"],
+        ["-C", str(tmp_path), "commit", "-q", "--allow-empty", "-m", "chore: Start"],
+        ["-C", str(tmp_path), "tag", "v1.2.3"],
+        ["-C", str(tmp_path), "tag", "deploy-2026-11"],
+        ["-C", str(tmp_path), "remote", "add", "origin", "git@github.com:owner/repo.git"],
+    ]:
+        subprocess.run(["git", *arguments], check=True)
+    script = script_by_path("repo-info", option, cwd=tmp_path)
+    result = run(package, "repo-info", option, cwd=tmp_path, BASH_LIBS="/kein/bashlib")
+    assert result.returncode == script.returncode == 0, result.stdout + result.stderr
+    expected = {"--url": "https://github.com/owner/repo\n", "--release-tag": "v1.2.3\n"}
+    assert result.stdout == script.stdout == expected[option]
 
 
 def own_config(command: str, project: Path) -> tuple[str, ...]:
