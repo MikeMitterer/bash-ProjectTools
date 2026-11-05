@@ -118,14 +118,12 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 		'PYTHON_BOOTSTRAP' "$${PYTHON_BOOTSTRAP}"
 	@echo
 
-# Repo-Adresse aus git remote origin (SSH oder HTTPS) als https-URL, und der
-# letzte Release-Tag. Nichts davon steht fest im Makefile: Zieht das Repo um,
-# stimmen die Hinweise weiter. Leer ohne Remote bzw. ohne Tag.
-# Beide Werte kommen von außen (Ref-Namen dürfen $, ( und ) enthalten) und
-# landen im Rezept; deshalb gelten sie nur aus erlaubten Zeichen, sonst leer.
-REPO_URL    := $(shell git remote get-url origin 2>/dev/null | sed -E 's|^git@([^:]+):|https://\1/|; s|\.git$$||' | grep -xE '[A-Za-z0-9._:/@+~-]+')
-RELEASE_TAG := $(or $(shell git describe --tags --abbrev=0 2>/dev/null | grep -xE '[A-Za-z0-9._+-]+'),vX.Y.Z)
-NO_REMOTE   := kein Remote origin (git remote add origin …)
+# Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) aus repo-info
+# (docs/tools/repo-info.md): Nichts davon steht fest im Makefile, und die
+# Ausgaben enthalten nur erlaubte Zeichen, auch der Ersatz ohne Remote bzw. Tag.
+# Relativer Pfad: make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
+REPO_URL    := $(shell src/bash/repo-info.sh --url)
+RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag)
 
 # Eine Zeile für hints: Beschriftung, auf THEME_WIDTH_TARGET Zeichen aufgefüllt,
 # dann der Wert. printf füllt nach Bytes auf; die Breite zählt deshalb Zeichen
@@ -140,11 +138,11 @@ hint_row = label="$(1)"; \
 hints: ## Links, Installation und Tipps für die tägliche Arbeit
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Links$(RESET)"
-	@$(call hint_row,Repository,$(or $(REPO_URL),$(NO_REMOTE)))
+	@$(call hint_row,Repository,$(REPO_URL))
 	@$(call hint_row,Letzter Release,$(RELEASE_TAG))
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
-	@$(call hint_row,Release per pipx,$(if $(REPO_URL),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(NO_REMOTE)))
+	@$(call hint_row,Release per pipx,$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL)))
 	@$(call hint_row,Diese Arbeitskopie,pipx install -e $${WORKSPACE_SQ})
 	@$(call hint_row,Ohne Installation,PROJECT_TOOLS=$${WORKSPACE_SQ}/src)
 	@echo

@@ -16,7 +16,7 @@ und veröffentlichen, Changelog und Docker-Hub-Beschreibung.
 
 Projekte installieren ProjectTools mit pipx als versioniertes Paket; die
 Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish` und `pkg-link` stehen dann im PATH.
+`dockerhub-readme`, `npm-publish`, `pkg-link` und `repo-info` stehen dann im PATH.
 Daneben bleibt der direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 
 | Repo | Zweck | Konsum |
@@ -43,6 +43,7 @@ diesen Skripten.
 |---|---|---|
 | [`repo-status.sh`](docs/tools/repo-status.md) | Git-Status aller Workspace-Repos als Tabelle, dazu offene Blocker-Issues | `.repo-status.conf.sh` |
 | [`docs-check.sh`](docs/tools/docs-check.md) | Nutzerdoku gegen das Projekt prüfen: Links, Anker, Befehle, Variablen, verbotene Begriffe, Screenshots, abhängige Dateien | `.docs-check.conf.sh` |
+| [`repo-info.sh`](docs/tools/repo-info.md) | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints` | Optionen |
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
@@ -78,7 +79,7 @@ projecttools --version
 ```
 
 Danach stehen `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
+`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
 `PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib. `projecttools` ohne Argument listet alle
 Befehle auf, je Befehl eine Zeile.

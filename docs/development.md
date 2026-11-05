@@ -100,6 +100,9 @@ wieder die neuere Bash.
 
 Was die Suiten besonders prüfen:
 
+- **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
+  Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
+  bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.
 - **`tests/bash/pkg-link.test.sh`** stellt den Unfall nach, bei dem ein `mv`
   die Sicherung im fremden Repo ablegte; mit dem naiven `mv` fällt der Test.
 - **`tests/bash/npm-publish.test.sh`** startet das Skript über seinen

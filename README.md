@@ -16,7 +16,7 @@ switching and publishing npm packages, changelog and Docker Hub description.
 
 Projects install ProjectTools with pipx as a versioned package; the commands
 `docs-check`, `repo-status`, `changelog`, `dev-ports`, `dockerhub-readme`,
-`npm-publish` and `pkg-link` are then on the PATH. Calling the
+`npm-publish`, `pkg-link` and `repo-info` are then on the PATH. Calling the
 scripts directly from a working copy via `PROJECT_TOOLS` remains possible.
 
 | Repo | Purpose | Consumption |
@@ -43,6 +43,7 @@ scripts.
 |---|---|---|
 | [`repo-status.sh`](docs/tools/repo-status.md) | Git status of all workspace repos as a table, plus open blocker issues | `.repo-status.conf.sh` |
 | [`docs-check.sh`](docs/tools/docs-check.md) | Check user documentation against the project: links, anchors, commands, variables, forbidden terms, screenshots, dependent files | `.docs-check.conf.sh` |
+| [`repo-info.sh`](docs/tools/repo-info.md) | Print the https address of origin and the latest release tag, for `make hints` | Options |
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | Publish an npm package: log in, check, upload, verify | — |
@@ -78,7 +79,7 @@ projecttools --version
 ```
 
 Afterwards `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
+`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
 neither `.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib. `projecttools` without arguments lists
 all commands, one line each.
