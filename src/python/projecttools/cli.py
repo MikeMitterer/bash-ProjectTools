@@ -114,16 +114,18 @@ class OverviewParser(argparse.ArgumentParser):
         formatter = self._get_formatter()
         formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
         formatter.add_text(self.description)
-        head = formatter.format_help()
-        commands = theme.indent_group + theme.style("Befehle:", "GROUP") + "\n"
-        commands += "".join(theme.line(name, text) for name, text in COMMANDS.items())
-        formatter = self._get_formatter()
+        # Eigener Abschnitt über denselben Weg wie die Optionen: gleiche Überschrift.
+        formatter.start_section("Befehle")
+        formatter._add_item(
+            lambda: "".join(theme.line(name, text) for name, text in COMMANDS.items()), []
+        )
+        formatter.end_section()
         for group in self._action_groups:
             formatter.start_section(group.title)
             formatter.add_arguments(group._group_actions)
             formatter.end_section()
         # Jede Ausgabe endet mit einer Leerzeile (code-conventions).
-        return "\n" + head + "\n" + commands + "\n" + formatter.format_help() + "\n"
+        return "\n" + formatter.format_help() + "\n"
 
 
 def main() -> int:
@@ -133,6 +135,7 @@ def main() -> int:
         formatter_class=HelpFormatter,
         add_help=False,
     )
+    parser.color = False  # Farbe kommt nur aus dem Theme, wie bei changelog.
     options = parser.add_argument_group("Optionen")
     options.add_argument("--version", action="store_true", help="Zeigt die installierte Version.")
     options.add_argument("-h", "--help", action="help", help="Zeigt diese Hilfe.")

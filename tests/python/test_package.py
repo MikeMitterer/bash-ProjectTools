@@ -153,6 +153,68 @@ def test_overview_lists_each_command_on_one_line(
     assert "\x1b[" not in result.stdout
 
 
+def color_environment(**env: str) -> dict[str, str]:
+    """Umgebung wie bei run, aber ohne Farbschalter und Theme-Werte der Shell."""
+    environment = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("PROJECT_TOOLS", "BASH_LIBS", "NO_COLOR", "FORCE_COLOR", "PYTHON_COLORS")
+        and not k.startswith("THEME_")
+    }
+    environment.update(TERM="xterm-256color", COLUMNS="80", **env)
+    return environment
+
+
+def run_in_terminal(venv: Path, command: str, *arguments: str, cwd: Path) -> str:
+    """Befehl in einem Pseudo-Terminal, ohne NO_COLOR; Ausgabe mit Farbcodes."""
+    import pty
+
+    environment = color_environment()
+    leader, follower = pty.openpty()
+    process = subprocess.Popen(
+        [str(venv / "bin" / command), *arguments],
+        cwd=cwd,
+        env=environment,
+        stdout=follower,
+        stderr=follower,
+    )
+    os.close(follower)
+    chunks = []
+    while True:
+        try:
+            chunk = os.read(leader, 4096)
+        except OSError:  # EIO, sobald der Prozess das Terminal schließt
+            break
+        if not chunk:
+            break
+        chunks.append(chunk)
+    os.close(leader)
+    assert process.wait() == 0
+    return b"".join(chunks).decode().replace("\r\n", "\n")
+
+
+def test_overview_colors_only_from_theme(installed: Path, tmp_path: Path) -> None:
+    """Im Terminal färbt nur das Theme: usage ohne argparse-Farbe, beide Überschriften gleich."""
+    output = run_in_terminal(installed, "projecttools", cwd=tmp_path)
+    usage = next(line for line in output.splitlines() if "usage:" in line)
+    assert "\x1b[" not in usage, repr(usage)
+    heading = {
+        word: next(line for line in output.splitlines() if word in line and line.endswith(":"))
+        .replace(word, "X")
+        for word in ("Befehle", "Optionen")
+    }
+    assert "\x1b[" in heading["Befehle"], repr(heading)
+    assert heading["Optionen"] == heading["Befehle"], repr(heading)
+    forced = subprocess.run(
+        [str(installed / "bin/projecttools")],
+        cwd=tmp_path,
+        env=color_environment(FORCE_COLOR="1"),
+        capture_output=True,
+        text=True,
+    )
+    assert "\x1b[" not in forced.stdout, repr(forced.stdout[:200])
+
+
 @pytest.mark.parametrize("command", COMMANDS)
 def test_commands_show_help_without_libs(installed: Path, command: str, tmp_path: Path) -> None:
     """Ohne .libs und PROJECT_TOOLS; BashLib nur über BASH_LIBS von außen."""
