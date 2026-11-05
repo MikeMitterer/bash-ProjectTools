@@ -64,9 +64,9 @@ define require_local_tagging
 		exit 1; }
 endef
 
-# Interpreter für die Entwicklungs-venv. Die Werkzeuge selbst laufen ab
-# Python 3.9; die Tests brauchen eine aktuelle Fassung. Kommt auch von außen,
-# darum nur über die Umgebung in Rezepten (siehe Kopf).
+# Interpreter für die Entwicklungs-venv; Mindestversion wie requires-python in
+# pyproject.toml. Kommt auch von außen, darum nur über die Umgebung in Rezepten
+# (siehe Kopf).
 PYTHON_BOOTSTRAP ?= python3.14
 export PYTHON_BOOTSTRAP
 VENV := .venv

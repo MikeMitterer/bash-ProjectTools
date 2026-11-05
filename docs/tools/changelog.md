@@ -3,7 +3,7 @@
 [← README](../../README.md)
 
 `changelog.py` schreibt `CHANGELOG.md` aus den Release-Tags und Conventional
-Commits des aufrufenden Repositorys. Es braucht nur Git und Python 3.9+, nutzt
+Commits des aufrufenden Repositorys. Es braucht nur Git und Python 3.14 oder neuer, nutzt
 ausschließlich die Standardbibliothek und startet direkt, ohne venv und ohne
 Paketinstallation.
 

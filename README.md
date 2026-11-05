@@ -58,7 +58,7 @@ scripts need it.
 
 ## Quick start
 
-Requirements: Bash, Git, Python 3.10 or later and
+Requirements: Bash, Git, Python 3.14 or later and
 [pipx](https://pipx.pypa.io/); plus whatever each tool's document lists.
 
 **Install** with a fixed release tag. Tags follow the scheme
