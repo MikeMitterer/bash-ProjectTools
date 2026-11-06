@@ -88,7 +88,7 @@ all commands, one line each.
 **Update:** run `pipx install --force` with the new full tag. `pipx upgrade`
 stays on the installed tag and brings no new version. If you work on
 ProjectTools itself, install the working copy with
-`pipx install -e <checkout>`; changes to the scripts then take effect without
+`make install` in the checkout (`pipx install -e`); changes to the scripts then take effect without
 reinstalling.
 
 **Without installation**, `PROJECT_TOOLS` points to `src/` of this repo. A

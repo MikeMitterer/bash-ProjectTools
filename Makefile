@@ -136,7 +136,7 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
 	@$(call hint_row,Release per pipx,$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL)))
-	@$(call hint_row,Diese Arbeitskopie,pipx install -e $${WORKSPACE_SQ})
+	@$(call hint_row,Diese Arbeitskopie,make install)
 	@$(call hint_row,Ohne Installation,PROJECT_TOOLS=$${WORKSPACE_SQ}/src)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Im Alltag$(RESET)"
@@ -168,6 +168,24 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 		echo -e "  $(GREEN)✓$(RESET) BashLib: $$lib"; \
 	else \
 		echo -e "  $(YELLOW)⚠$(RESET) BashLib nicht gefunden — nur Maintainer-Targets und Bash-Tests brauchen sie"; \
+	fi
+
+# Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die
+# Meldung von install; nur Namen aus erlaubten Zeichen.
+export PACKAGE_CMDS := $(shell awk -F' *= *' '/^\[/ { s = $$0; next } s == "[project.scripts]" && NF > 1 { print $$1 }' pyproject.toml 2>/dev/null | grep -xE '[A-Za-z0-9._-]+')
+
+# Installiert diese Arbeitskopie editierbar mit pipx: Die Befehle zeigen danach
+# auf src/ dieses Checkouts und ersetzen eine Installation per Release-Tag.
+# Neue Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
+.PHONY: install
+install: ## Befehle aus dieser Arbeitskopie auf dem Rechner (pipx, editierbar)
+	@command -v pipx >/dev/null || { \
+		echo -e "  $(RED)✗$(RESET) pipx fehlt: $(YELLOW)https://pipx.pypa.io$(RESET)" >&2; exit 1; }
+	@if output=$$(pipx install -e --force "$${WORKSPACE}" 2>&1); then \
+		echo -e "  $(GREEN)✓$(RESET) $${PACKAGE_CMDS// /, } aus $${WORKSPACE}"; \
+	else \
+		printf '%s\n' "$$output" >&2; \
+		echo -e "  $(RED)✗$(RESET) pipx install fehlgeschlagen" >&2; exit 1; \
 	fi
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;

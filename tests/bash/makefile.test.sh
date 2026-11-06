@@ -432,8 +432,8 @@ testPythonBootstrapNurAusUmgebung() {
     command rm -rf -- "${fixture}/project/PWNED2" "${fixture}/project/.venv"
 }
 
-# hints gibt Tipps und Links, keinen nummerierten Ablauf; der Befehl fuer die
-# Arbeitskopie nennt deren absoluten, gequoteten Pfad.
+# hints gibt Tipps und Links, keinen nummerierten Ablauf; fuer die Arbeitskopie
+# nennt es make install.
 testHintsOhneAblauf() {
     runMake hints
     if grep -qE '^[[:space:]]+[0-9]+\.' <<< "${output}"; then
@@ -442,7 +442,6 @@ testHintsOhneAblauf() {
         report 0 "hints: kein nummerierter Ablauf"
     fi
     assertOutputContains "Vor dem Commit" "hints: Tipp vor dem Commit"
-    assertOutputContains "pipx install -e '${fixture}/project'" "hints: pipx install -e mit absolutem Pfad"
 }
 
 # Ein Pfad mit Apostroph, Leerzeichen und $(…) aendert nur den Pfad in der
@@ -602,6 +601,55 @@ testVersionUndTagsUeberBashLib() {
     command rm -rf -- "${project}/.git" "${lib}"
 }
 
+# install installiert diese Arbeitskopie editierbar mit pipx und nennt die
+# Befehle aus [project.scripts]. Ein pipx-Stub protokolliert den Aufruf; eine
+# echte Installation laeuft hier nicht.
+testInstallMitPipx() {
+    local bin="${fixture}/stubbin" log="${fixture}/pipx.log" project="${fixture}/project" cmds
+    mkdir -p "${bin}"
+    # shellcheck disable=SC2016  # $@ und PIPX_RC expandiert erst der Stub
+    printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\necho "pipx-ausgabe"\nexit "${PIPX_RC:-0}"\n' "${log}" \
+        > "${bin}/pipx"
+    chmod +x "${bin}/pipx"
+
+    MAKE_PATH="${bin}:/usr/bin:/bin" runMake install
+    assertEquals "0" "${rc}" "install: Exit 0, wenn pipx gelingt"
+    assertEquals "install|-e|--force|${project}" "$(paste -sd'|' "${log}" 2>/dev/null)" \
+        "install: pipx install -e --force <Arbeitskopie>"
+    cmds="$(awk -F' *= *' '/^\[/ { s = $0; next } s == "[project.scripts]" && NF > 1 { print $1 }' \
+        "${project}/pyproject.toml" | paste -sd, - | sed 's/,/, /g')"
+    assertOutputContains "${cmds} aus ${project}" "install: nennt alle Befehle aus pyproject.toml samt Pfad"
+
+    # Die Befehlsliste kommt aus pyproject.toml, nicht aus dem Makefile.
+    command cp -- "${project}/pyproject.toml" "${project}/pyproject.toml.orig"
+    sed 's/^repo-info = /neuer-befehl = /' "${project}/pyproject.toml.orig" > "${project}/pyproject.toml"
+    MAKE_PATH="${bin}:/usr/bin:/bin" runMake install
+    command mv -- "${project}/pyproject.toml.orig" "${project}/pyproject.toml"
+    assertOutputContains "neuer-befehl" "install: Befehlsliste aus pyproject.toml"
+
+    MAKE_ENV=(PIPX_RC=3)
+    MAKE_PATH="${bin}:/usr/bin:/bin" runMake install
+    MAKE_ENV=()
+    assertFailed "install: Exit ungleich 0, wenn pipx scheitert"
+    assertOutputContains "pipx-ausgabe" "install: zeigt die Ausgabe von pipx"
+    assertOutputContains "pipx install fehlgeschlagen" "install: nennt den Fehler"
+
+    MAKE_PATH="/usr/bin:/bin" runMake install
+    assertFailed "install: ohne pipx Abbruch"
+    assertOutputContains "pipx fehlt" "install: nennt fehlendes pipx"
+    assertOutputContains "https://pipx.pypa.io" "install: nennt den Weg zu pipx"
+
+    runMake help
+    if sed -n '/^ *Setup$/,/^$/p' <<< "${output}" | grep -qE '^[[:space:]]+install[[:space:]]'; then
+        report 0 "help: install unter Setup"
+    else
+        report 1 "help: install unter Setup"
+    fi
+    runMake hints
+    assertOutputContains "make install" "hints: nennt make install fuer die Arbeitskopie"
+    command rm -rf -- "${bin}" "${log}"
+}
+
 testCleanEntferntBuildReste() {
     mkdir -p "${fixture}/project/build/lib" "${fixture}/project/src/python/demo.egg-info"
     runMake clean
@@ -641,6 +689,7 @@ runAll() {
     testPfadMitSonderzeichen
     testCleanEntferntBuildReste
     testVersionUndTagsUeberBashLib
+    testInstallMitPipx
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then
