@@ -34,7 +34,9 @@ Je Markdown-Datei:
   jeweils in dem Verzeichnis, in dem der Befehl läuft (`cd` im Codeblock,
   `make -C`, `npm --prefix`). `make` zählt nur als eigenes Wort, nicht als
   Teil einer Option wie `--make`; ein Wort direkt vor einer Umleitung
-  (`make 2>/dev/null`) gilt nicht als Target.
+  (`make 2>/dev/null`) gilt nicht als Target. Ein `*` im Target macht es zum
+  Muster, etwa `make tag-*` oder `make *-patch`: Es reicht ein passendes
+  Target im Makefile.
 - **Variablen und Repo-Pfade** in Code-Formatierung. `NAME_*` steht für eine
   Gruppe von Variablen: Sie gilt als vorhanden, wenn eine versionierte Datei
   eine Variable mit dem Präfix `NAME_` enthält, auch zusammengesetzt wie
