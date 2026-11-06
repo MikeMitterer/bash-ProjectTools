@@ -20,6 +20,10 @@ derselben Gliederung (Sprachzeile im Kopf, `TRANSLATIONS` in
 `.docs-check.conf.sh`); alle Dokumente unter `docs/` deutsch. Links aus
 `docs/` auf Abschnitte des README zeigen auf `README.de.md`.
 
+**Umbruch:** Fließtext bei höchstens 80 Zeichen umbrechen, in beiden
+Sprachfassungen; ausgenommen sind der zentrierte Kopf, Tabellen, Codeblöcke
+und Zeilen mit einer URL.
+
 **Zielgruppe:** Entwickler eines Projekts, das ProjectTools einbindet. Das
 README zeigt, welche Werkzeuge es gibt und wie man sie einbindet; wie ein
 Werkzeug im Einzelnen arbeitet, steht in dessen Werkzeug-Dokument.
@@ -63,7 +67,8 @@ Entwicklerdoku, getrennt durch ` · `. Badges nur für belegte Fakten.
 
 Zwei bis vier Sätze: welche Aufgaben die Werkzeuge abdecken und dass Projekte
 sie mit pipx als versioniertes Paket installieren; daneben der direkte Aufruf
-über `PROJECT_TOOLS`.
+über `PROJECT_TOOLS`. Keine Liste der Befehle; die steht nur in der
+Werkzeugtabelle.
 
 Darunter die Tabelle der Repos im DevBash-Ökosystem (BashLib, BashTools,
 ProjectTools) mit Zweck und Art des Konsums; ProjectTools fett. Quelle:
@@ -77,10 +82,12 @@ Inhaltsverzeichnis der folgenden Abschnitte.
 
 Ein Satz: Projekte komponieren ihre Make-Targets aus diesen Skripten.
 
-Tabelle mit den Spalten Skript, Zweck, Config. Das Skript verlinkt sein
-Werkzeug-Dokument, Config ist der Dateiname, „Optionen“ oder „—“. Die
-Tabelle ist das **Inventar**, auf das `makefile-conventions` verweist: Sie
-nennt jedes Werkzeug, auch die ohne Make-Target.
+Tabelle mit den Spalten Skript, Befehl, Zweck, Config. Das Skript verlinkt
+sein Werkzeug-Dokument; Befehl ist der pipx-Befehl aus `[project.scripts]` in
+`pyproject.toml`, „— (nur über `PROJECT_TOOLS`)“ ohne eigenen Befehl; Config
+ist der Dateiname, „Optionen“ oder „—“. Die Tabelle ist das **Inventar**, auf
+das `makefile-conventions` verweist, und die einzige Liste der Befehle im
+README: Sie nennt jedes Werkzeug, auch die ohne Make-Target.
 
 Quelle: die ausführbaren Skripte unter `src/bash/` und die Werkzeuge, die
 `py-run.sh --list` zeigt. Links unter `src/bash/` auf `py-run.py` erscheinen
@@ -94,9 +101,11 @@ ist der Fallback auf `BASH_LIBS` im Kopf jedes Skripts.
 Statt eines Screenshots das kleinste Beispiel:
 
 - Voraussetzungen in einem Satz, mit Verweis auf die Werkzeug-Dokumente.
-- Installation mit `pipx install` und Release-Tag, die installierten Befehle,
-  Aktualisieren und `make install` (`pipx install -e`) für die Arbeitskopie. Quelle:
-  `[project.scripts]` und `version` in `pyproject.toml`.
+- Installation mit `pipx install` und Release-Tag; zu den installierten
+  Befehlen nur der Verweis auf die Werkzeugtabelle und `projecttools`, das
+  alle auflistet. Dazu Aktualisieren und `make install` (`pipx install -e`)
+  für die Arbeitskopie. Quelle: `[project.scripts]` und `version` in
+  `pyproject.toml`.
 - Wie ein Projekt ohne Installation ProjectTools findet: `PROJECT_TOOLS`, der
   Symlink `.libs/ProjectTools` und die Zeile für das Makefile als Codeblock;
   dazu, dass die Projektkopie von `setup-libs.sh` abgelöst ist.
