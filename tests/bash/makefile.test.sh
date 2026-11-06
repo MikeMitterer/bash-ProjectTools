@@ -701,6 +701,12 @@ testHilfeUndHintsUeberMakeLib() {
     assertEquals "0" "${rc}" "help mit make.lib.sh: Exit 0"
     assertOutputContains "STUB-HELP" "help: showMakeHelp aus make.lib.sh"
     assertOutputContains "--set minor=" "help: Bump-Vorschau als --set"
+    assertOutputContains "--project project" "help: Kopfzeile ueber showMakeHelp --project"
+    if [[ "${output}" == *"Please use"* ]]; then
+        report 1 "help mit BashLib: keine eigene Kopfzeile im Makefile"
+    else
+        report 0 "help mit BashLib: keine eigene Kopfzeile im Makefile"
+    fi
     runMake hints
     MAKE_ENV=()
     assertEquals "0" "${rc}" "hints mit make.lib.sh: Exit 0"
@@ -708,7 +714,25 @@ testHilfeUndHintsUeberMakeLib() {
     assertOutputContains "$(printf 'Diese Arbeitskopie\tmake install')" "hints: Zeilen als Beschriftung<TAB>Wert"
     command rm -rf -- "${lib}"
 
+    # BashLib mit make.lib.sh, aber ohne showMakeHeader und --project (v0.6.0):
+    # help faellt auf die schlichte Kopfzeile zurueck statt zu scheitern.
+    mkdir -p "${lib}"
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
+    # shellcheck disable=SC2016  # Der Rumpf gilt erst in der Stub-BashLib
+    printf '\nunset -f showMakeHeader\nshowMakeHelp() { [[ $1 == --project ]] && { echo "showMakeHelp: --project ist nicht lesbar" >&2; return 1; }; echo "OLD-HELP $*"; }\n' \
+        >> "${lib}/make.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake help
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "help mit make.lib.sh ohne --project: Exit 0"
+    assertOutputContains "OLD-HELP --set major=" "help ohne --project: showMakeHelp ohne --project"
+    assertEquals "1" "$(grep -c 'Please use `make <target>' <<< "${output}")" "help ohne --project: schlichte Kopfzeile"
+    command rm -rf -- "${lib}"
+
     MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+    runMake help
+    assertEquals "1" "$(grep -c 'Please use `make <target>' <<< "${output}")" "help mit BashLib: Kopfzeile genau einmal"
+    assertOutputContains "Project: project" "help mit BashLib: Projektname in der Kopfzeile"
     runMake hints
     MAKE_ENV=()
     assertEquals "0" "${rc}" "hints mit BashLib: Exit 0"
@@ -734,6 +758,7 @@ testOhneClithemeUndBashLib() {
         fi
         [[ "${target}" == help ]] && output="${raw}"
     done
+    assertEquals "1" "$(grep -c 'Please use `make <target>' <<< "${output}")" "help ohne BashLib: schlichte Kopfzeile"
     if grep -qE '^[[:space:]]+tag-patch[[:space:]]+Release der nächsten Version' <<< "${output}"; then
         report 0 "help ohne BashLib: schlichte Liste mit Ersatz"
     else
