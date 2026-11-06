@@ -74,22 +74,22 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 export HELP_FILES = $(value MAKEFILE_LIST)
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
-# docs/development.md. showMakeHelp (make.lib.sh) füllt {major}, {minor} und
+# docs/development.md. showMakeHelp (make.lib.sh) gibt mit --project die
+# Kopfzeilen im Theme aus und füllt {major}, {minor} und
 # {patch} der tag-* mit „<jetzt> → <danach>“ aus semVerNext, ohne Version mit
 # einem lesbaren Ersatz; kurz gehalten, damit tag-minor auch bei
 # 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@echo
-	@echo "Please use \`make <target>' where <target> is one of"
-	@echo
-	@echo "Project: $${PROJECT_NAME}"
 	@if [[ -r "$${BASH_LIBS}/make.lib.sh" ]]; then \
 		source "$${BASH_LIBS}/make.lib.sh"; \
 		bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
 			&& printf '%s=%s → %s' "$$1" "$$ver" "$$next" || printf '%s=der nächsten Version' "$$1"; }; \
-		showMakeHelp --set "$$(bump major)" --set "$$(bump minor)" --set "$$(bump patch)" $${HELP_FILES}; \
+		showMakeHelp --project "$${PROJECT_NAME}" \
+			--set "$$(bump major)" --set "$$(bump minor)" --set "$$(bump patch)" $${HELP_FILES}; \
 	else \
+		echo; echo "Please use \`make <target>' where <target> is one of"; echo; \
+		echo "Project: $${PROJECT_NAME}"; \
 		$(PLAIN_HELP); \
 	fi
 
