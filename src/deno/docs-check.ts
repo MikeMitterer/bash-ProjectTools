@@ -590,13 +590,21 @@ function codeSnippets(text: string): Array<[number, string, number]> {
 }
 
 /** Kommt der Name in irgendeiner versionierten Nicht-Markdown-Datei vor? Schwacher, aber echter Beleg. */
-function mentionedOutsideDocs(name: string, project: Project, cache: Map<string, string>): boolean {
+function mentionedOutsideDocs(
+  name: string,
+  project: Project,
+  cache: Map<string, string>,
+  prefix = false,
+): boolean {
+  // Ein Präfix (NAME_ aus `NAME_*`) zählt, wenn eine Variable mit ihm beginnt,
+  // auch zusammengesetzt (f"NAME_{x}", "NAME_$x"); nur Kleinbuchstaben danach nicht.
+  const pattern = new RegExp(`\\b${name}${prefix ? "(?![a-z])" : "\\b"}`);
   for (const path of project.files) {
     if ([".md", ".mdx", ".png", ".jpg", ".svg", ".gif", ".webp", ".ico"].includes(suffix(path))) {
       continue;
     }
     if (!cache.has(path)) cache.set(path, readText(`${project.root}/${path}`));
-    if (new RegExp(`\\b${name}\\b`).test(cache.get(path)!)) return true;
+    if (pattern.test(cache.get(path)!)) return true;
   }
   return false;
 }
@@ -619,7 +627,13 @@ function inDirectory(directory: string): string {
 /** Prüft einen einzelnen Befehl gegen das Verzeichnis, in dem er läuft. */
 function checkCommand(command: string, directory: string, facts: Facts, report: Report): void {
   const fix = "Befehl korrigieren oder entfernen.";
-  for (const match of command.matchAll(/\bmake\s+(?:-C\s+(\S+)\s+)?([A-Za-z0-9_.-]+)/g)) {
+  // make nur als eigenes Wort, nicht als Teil einer Option (`--make`); ein
+  // Wort direkt vor einer Umleitung (`make 2>/dev/null`) ist kein Target.
+  for (
+    const match of command.matchAll(
+      /(?<![\w./-])make\s+(?:-C\s+(\S+)\s+)?([A-Za-z0-9_.-]+)(?![\w.<>-])/g,
+    )
+  ) {
     const target = match[2];
     if (target.includes("=") || target.startsWith("-")) continue;
     const makeDirectory = match[1] ? join(directory, match[1]) : directory;
@@ -772,7 +786,7 @@ function checkClaims(
         continue;
       }
       if (!directory) {
-        if (/\b(make|npm|deno|uv|poetry|cargo)\s/.test(part)) {
+        if (/(?<![\w./-])(make|npm|deno|uv|poetry|cargo)\s/.test(part)) {
           once(
             line,
             "unchecked",
@@ -794,6 +808,21 @@ function checkClaims(
     }
     for (const match of snippet.matchAll(/\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b/g)) {
       const name = match[1];
+      // `NAME_*` steht für eine Gruppe von Variablen mit diesem Präfix.
+      const prefix = name.endsWith("_") && snippet[match.index! + name.length] === "*";
+      if (prefix) {
+        const known = [...facts.variables.keys()].some((variable) =>
+          variable.startsWith(name) && variable.length > name.length
+        );
+        if (known || mentionedOutsideDocs(name, project, cache, true)) continue;
+        once(
+          line,
+          "check",
+          `\`${name}*\`: Keine Variable mit diesem Präfix kommt in einer versionierten Projektdatei vor.`,
+          "Prüfen, ob die Gruppe aus einer eingebundenen Bibliothek stammt; sonst ist sie veraltet und gehört raus.",
+        );
+        continue;
+      }
       if (facts.variables.has(name) || mentionedOutsideDocs(name, project, cache)) continue;
       once(
         line,
