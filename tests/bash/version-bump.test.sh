@@ -34,6 +34,7 @@ repo=""
 output=""
 errors=""
 rc=0
+BUMP_ENV=()
 
 usage() {
     echo
@@ -145,12 +146,12 @@ commitChangelog() {
 }
 
 # Startet version-bump im Repo; stdout in ${output}, stderr in ${errors}, Exit in ${rc}.
-# BUMP_LIBS ersetzt BASH_LIBS.
+# BUMP_LIBS ersetzt BASH_LIBS; BUMP_ENV (Array NAME=WERT) setzt weitere Umgebung.
 runBump() {
     local -r err="${fixture}/stderr"
     rc=0
-    output="$(cd "${repo}" && NO_COLOR=1 BASH_LIBS="${BUMP_LIBS:-${BASH_LIBS}}" \
-        "${SCRIPT_UNDER_TEST}" "$@" 2>"${err}")" || rc=$?
+    output="$(cd "${repo}" && env ${BUMP_ENV[@]+"${BUMP_ENV[@]}"} NO_COLOR=1 \
+        BASH_LIBS="${BUMP_LIBS:-${BASH_LIBS}}" "${SCRIPT_UNDER_TEST}" "$@" 2>"${err}")" || rc=$?
     errors="$(cat "${err}")"
 }
 
@@ -463,12 +464,50 @@ testExample() {
     setupRepo
     runBump --example
     assertEquals "0" "${rc}" "--example: Exit 0"
-    assertContains 'RELEASE_BRANCH="master"' "${output}" "--example: erkannter Release-Branch"
-    assertContains 'STAGE_BRANCH="develop"' "${output}" "--example: erkannte Stufe"
+    assertContains 'RELEASE_BRANCH=master' "${output}" "--example: erkannter Release-Branch"
+    assertContains 'STAGE_BRANCH=develop' "${output}" "--example: erkannte Stufe"
     printf '%s\n' "${output}" > "${repo}/.version-bump.conf.sh"
     assertEquals "0" "$(bash -n "${repo}/.version-bump.conf.sh" && echo 0)" "--example: gueltiges Bash"
     runBump patch
     assertEquals "0" "${rc}" "--example: Config laeuft ${errors:+(${errors})}"
+    teardownRepo
+}
+
+# Ohne Config-Datei zaehlen RELEASE_BRANCH und STAGE_BRANCH aus der Umgebung
+# nicht: Ein leeres STAGE_BRANCH darf die Pruefung der Stufe nicht abschalten.
+testUmgebungIstKeineConfig() {
+    setupRepo
+    git_in switch -q develop
+    : > "${repo}/offen.txt"
+    git_in add offen.txt
+    git_in commit -q -m "fix: Noch nicht abgenommen"
+    git_in switch -q master
+    local -r head="$(git_in rev-parse HEAD)"
+    BUMP_ENV=(STAGE_BRANCH= RELEASE_BRANCH=foo)
+    runBump patch
+    BUMP_ENV=()
+    assertEquals "4" "${rc}" "Umgebung: STAGE_BRANCH= schaltet die Stufe nicht ab (Exit 4)"
+    assertContains "develop ist weiter als master" "${errors}" "Umgebung: RELEASE_BRANCH=foo zaehlt nicht"
+    assertNotContains ".version-bump.conf.sh" "${errors}" "Umgebung: keine Config-Datei genannt"
+    assertUnchanged "${head}" "Umgebung"
+    teardownRepo
+}
+
+# --example schreibt Namen so, dass die gesourcte Config sie unveraendert
+# zurueckgibt und nichts ausfuehrt, auch mit ", $(…) und Backticks.
+testExampleQuotetNamen() {
+    setupRepo
+    # shellcheck disable=SC2016  # Der Name soll gerade nicht expandiert werden
+    local -r name='rel"$(touch${IFS}PWNED)`touch${IFS}PWNED2`'
+    git_in branch "${name}"
+    runBump --example --branch "${name}"
+    assertEquals "0" "${rc}" "--example mit Sondernamen: Exit 0 ${errors:+(${errors})}"
+    printf '%s\n' "${output}" > "${fixture}/example.conf"
+    local loaded
+    loaded="$(cd "${fixture}" && bash -c '. ./example.conf && printf "%s" "${RELEASE_BRANCH}"')"
+    assertEquals "${name}" "${loaded}" "--example mit Sondernamen: gesourct unveraendert"
+    assertEquals "no" "$([[ -e "${fixture}/PWNED" || -e "${fixture}/PWNED2" ]] && echo yes || echo no)" \
+        "--example mit Sondernamen: nichts ausgefuehrt"
     teardownRepo
 }
 
@@ -494,6 +533,8 @@ runAll() {
     testStufeAbschalten
     testUngueltigerBranchName
     testExample
+    testUmgebungIstKeineConfig
+    testExampleQuotetNamen
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

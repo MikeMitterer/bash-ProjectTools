@@ -100,7 +100,8 @@ version-bump.sh --example > .version-bump.conf.sh
 | `RELEASE_BRANCH` | Release-Branch, auf dem Version und Tag entstehen |
 | `STAGE_BRANCH` | Stufe, die `--fast-forward` vorspult; leer heißt keine Stufe |
 
-Fehlt ein Schlüssel, gilt für ihn die Erkennung.
+Fehlt ein Schlüssel, gilt für ihn die Erkennung. Aus der Umgebung zählen
+`RELEASE_BRANCH` und `STAGE_BRANCH` nicht, nur aus der Config.
 
 ```bash
 RELEASE_BRANCH="main"

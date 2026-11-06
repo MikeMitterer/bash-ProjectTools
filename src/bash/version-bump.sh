@@ -250,8 +250,10 @@ requireBranchName() {
     fi
 }
 
+# RELEASE_BRANCH und STAGE_BRANCH gelten nur aus der Config, nie aus der
+# Umgebung: Ein geerbtes STAGE_BRANCH= schaltete sonst die Pruefung der Stufe ab.
+unset RELEASE_BRANCH STAGE_BRANCH
 if [[ -f "${config_file}" ]]; then
-    unset RELEASE_BRANCH STAGE_BRANCH
     # shellcheck source=/dev/null
     . "${config_file}" || fail "${EXIT_ERROR}" "Config ${config_file} laesst sich nicht laden"
 elif [[ ${config_given} -eq 1 ]]; then
@@ -289,6 +291,10 @@ fi
 # ─── Config ausgeben ────────────────────────────────────────────────────────
 
 if [[ ${example} -eq 1 ]]; then
+    # Namen gequotet: Fuer git gueltige Namen duerfen ", $(…) und Backticks
+    # enthalten, und die Ausgabe wird spaeter gesourct.
+    release_quoted="$(printf '%q' "${branch}")"
+    stage_quoted="$(printf '%q' "${stage}")"
     cat <<EOF
 #!/usr/bin/env bash
 # Config fuer version-bump.sh (ProjectTools) — wird gesourced, kein Custom-Parser.
@@ -298,11 +304,11 @@ if [[ ${example} -eq 1 ]]; then
 
 # Release-Branch, auf dem Version und Tag entstehen. Ohne Eintrag erkennt
 # version-bump main oder master; gibt es beide, entscheidet origin/HEAD.
-RELEASE_BRANCH="${branch}"
+RELEASE_BRANCH=${release_quoted}
 
 # Stufe davor, die --fast-forward auf den Release-Branch vorspult.
 # Leer: keine Stufe. Ohne Eintrag: develop, wenn es den Branch gibt.
-STAGE_BRANCH="${stage}"
+STAGE_BRANCH=${stage_quoted}
 EOF
     exit 0
 fi
