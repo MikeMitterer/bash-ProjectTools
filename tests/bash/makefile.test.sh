@@ -559,6 +559,7 @@ testTagPatchPushtNicht() {
 testInstallMitPipx() {
     local bin="${fixture}/stubbin" log="${fixture}/pipx.log" project="${fixture}/project" cmds
     mkdir -p "${bin}"
+    # shellcheck disable=SC2016  # $@ und PIPX_RC expandiert erst der Stub
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\necho "pipx-ausgabe"\nexit "${PIPX_RC:-0}"\n' "${log}" \
         > "${bin}/pipx"
     chmod +x "${bin}/pipx"
