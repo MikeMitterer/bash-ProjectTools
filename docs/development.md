@@ -106,7 +106,9 @@ Was die Suiten besonders prüfen:
   nach (Merge-Commit nach develop, Fast-Forward nach master): Bump auf master
   ohne Changelog, `--fast-forward` nach einem Commit auf master, Abbrüche auf
   dem Ticket-Branch, bei weiterer Stufe und mit pushender BashLib, Projekt ohne
-  develop, develop im Worktree; nichts landet im Remote.
+  develop, develop im Worktree; dazu die Erkennung (nur `main`, `main` und
+  `master` mit `origin/HEAD`, `origin/HEAD` auf develop), Config und Optionen,
+  `--stage none` und ungültige Branch-Namen; nichts landet im Remote.
 - **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
   Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
   bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.

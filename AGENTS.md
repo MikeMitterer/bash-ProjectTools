@@ -39,10 +39,12 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   Datei-Operationen laufen über `removeSymlink()`/`movePathSafely()`: Ein `mv` auf
   ein Ziel, das noch ein Symlink ist, legt die Sicherung im fremden Repo ab —
   genau so ist es einmal passiert. Tests: `tests/bash/pkg-link.test.sh --run`
-- `src/bash/version-bump.sh` — Version nur auf master heben und lokal taggen; mit
-  `--fast-forward` develop vorspulen, nichts pushen. CHANGELOG.md schreibt es nicht,
-  das macht `make tag-*` zwischen beiden Aufrufen. Prüft vor jeder Änderung Branch,
-  Stufe und eine nur lokal taggende BashLib. Tests: `tests/bash/version-bump.test.sh --run`
+- `src/bash/version-bump.sh` — Version nur auf dem Release-Branch heben und lokal
+  taggen; mit `--fast-forward` die Stufe vorspulen, nichts pushen. CHANGELOG.md schreibt
+  es nicht, das macht `make tag-*` zwischen beiden Aufrufen. Release-Branch und Stufe:
+  Optionen vor `.version-bump.conf.sh` vor Erkennung (main/master, develop). Prüft vor
+  jeder Änderung Branch, Stufe und eine nur lokal taggende BashLib.
+  Tests: `tests/bash/version-bump.test.sh --run`
 - `src/bash/docs-check.sh` — Nutzerdokumente gegen das Projekt prüfen (Config:
   `.docs-check.conf.sh`, alle Schlüssel in [docs/tools/docs-check.md](docs/tools/docs-check.md#format-docs-checkconfsh)). Die Prüfung liegt in
   `src/deno/docs-check.ts` und liest nie Dateien mit Zugangsdaten. Tests:

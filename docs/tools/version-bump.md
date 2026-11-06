@@ -17,6 +17,8 @@ diesen Namen.
 ## Übersicht
 
 - [Aufruf](#aufruf)
+- [Release-Branch und Stufe](#release-branch-und-stufe)
+- [Format `.version-bump.conf.sh`](#format-version-bumpconfsh)
 - [Warum nur auf master](#warum-nur-auf-master)
 - [Ablauf](#ablauf)
 - [Abbrüche und Exit-Codes](#abbrüche-und-exit-codes)
@@ -38,10 +40,72 @@ version-bump.sh major --branch main --stage next # anderer Release-Branch und an
 | `major` \| `minor` \| `patch` | Teil der Version, der steigt (SemVer); setzt den Tag |
 | `-m` \| `--message MSG` | Nachricht des annotierten Tags; sie erscheint als Kurztext des Releases im Changelog |
 | `-f` \| `--fast-forward` | Nur die Stufe auf den Release-Branch vorspulen; ohne `major` \| `minor` \| `patch` und `--message` |
-| `-b` \| `--branch NAME` | Release-Branch, Standard `master` |
-| `-s` \| `--stage NAME` | Stufe davor; ohne Angabe `develop`, wenn es den Branch gibt |
+| `-b` \| `--branch NAME` | Release-Branch; ohne Angabe aus der Config oder erkannt (siehe [unten](#release-branch-und-stufe)) |
+| `-s` \| `--stage NAME` | Stufe davor; `none` schaltet sie ab; ohne Angabe aus der Config, sonst `develop`, wenn es den Branch gibt |
+| `-c` \| `--config FILE` | Andere Config statt `.version-bump.conf.sh` im Arbeitsverzeichnis |
+| `-e` \| `--example` | Gültige Config mit den erkannten Werten auf stdout |
 
 Ohne Argument und mit `-h` | `--help` zeigt `version-bump.sh` nur die Hilfe.
+
+[↑ Übersicht](#übersicht)
+
+## Release-Branch und Stufe
+
+`master` mit `develop` davor ist nur eine Konvention. Ohne Angabe gilt, in
+dieser Reihenfolge:
+
+1. **Optionen** `--branch` und `--stage`.
+2. **Config** `.version-bump.conf.sh` mit `RELEASE_BRANCH` und `STAGE_BRANCH`.
+3. **Erkennung:** Release-Branch ist `main` oder `master`, je nachdem, welcher
+   Branch existiert. Gibt es beide, entscheidet `origin/HEAD`, wenn es auf
+   einen der beiden zeigt, sonst `master`. Gibt es keinen, gilt `origin/HEAD`
+   oder `init.defaultBranch`, wenn es den Branch lokal gibt. Die Stufe ist
+   `develop`, wenn es den Branch gibt.
+
+`origin/HEAD` allein entscheidet nie: Im GitFlow ist `develop` oft der
+Standard-Branch auf GitHub, getaggt wird aber auf `master`.
+
+**Nur `main`, ohne `develop`:** Es braucht weder Option noch Config.
+
+```bash
+version-bump.sh patch           # Version und Tag auf main
+version-bump.sh --fast-forward  # meldet „keine Stufe“, Exit 0
+```
+
+**`master` mit `develop`** (wie bei ProjectTools): ebenfalls ohne Angabe;
+`--fast-forward` spult `develop` auf `master` vor.
+
+**Stufe abschalten**, wenn `develop` existiert, aber nicht vorgespult werden
+soll: `--stage none` oder in der Config `STAGE_BRANCH=""`. Dann prüft der Bump
+die Stufe nicht, und `--fast-forward` meldet „keine Stufe“.
+
+Namen aus Option und Config gehen nur als gültige Branch-Namen an Git
+(`git check-ref-format --branch`, kein führendes `-`); sonst bricht
+`version-bump.sh` vor jeder Änderung ab.
+
+[↑ Übersicht](#übersicht)
+
+## Format `.version-bump.conf.sh`
+
+Die Config ist optional und liegt im Projekt-Root. Sie ist ein Bash-Snippet,
+das `version-bump.sh` sourct; eine Starter-Config mit den erkannten Werten
+schreibt:
+
+```bash
+version-bump.sh --example > .version-bump.conf.sh
+```
+
+| Schlüssel | Bedeutung |
+|---|---|
+| `RELEASE_BRANCH` | Release-Branch, auf dem Version und Tag entstehen |
+| `STAGE_BRANCH` | Stufe, die `--fast-forward` vorspult; leer heißt keine Stufe |
+
+Fehlt ein Schlüssel, gilt für ihn die Erkennung.
+
+```bash
+RELEASE_BRANCH="main"
+STAGE_BRANCH=""
+```
 
 [↑ Übersicht](#übersicht)
 
@@ -93,8 +157,8 @@ geht auch mit einer älteren BashLib.
 | Exit | Lage | Nächster Schritt |
 |---|---|---|
 | 0 | Version und Tag gesetzt bzw. Stufe vorgespult | `git push --follow-tags …` |
-| 1 | Fehler, etwa kein Git-Repository, unbekannte Stufe oder unbekannter Release-Branch | steht in der Meldung |
-| 2 | Aufruf falsch, auch `--fast-forward` zusammen mit `major` \| `minor` \| `patch` oder `--message` | `version-bump.sh --help` |
+| 1 | Fehler, etwa kein Git-Repository, unbekannte Stufe oder unbekannter Release-Branch, fehlende `--config`-Datei, ungültiger Branch-Name in der Config | steht in der Meldung |
+| 2 | Aufruf falsch, auch `--fast-forward` zusammen mit `major` \| `minor` \| `patch` oder `--message`, ungültiger Branch-Name in `--branch` oder `--stage` | `version-bump.sh --help` |
 | 3 | HEAD nicht auf dem Release-Branch | `git switch master && version-bump.sh patch` |
 | 4 | Stufe ist weiter als der Release-Branch | `git log --oneline master..develop`, erst abnehmen |
 | 5 | BashLib vor v0.3.0, deren `semVerBump` selbst pusht | `BASH_LIBS=/pfad/zu/BashLib/src version-bump.sh patch` |
