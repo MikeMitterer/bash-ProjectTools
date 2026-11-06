@@ -554,6 +554,54 @@ testTagPatchPushtNicht() {
     command rm -rf -- "${project}/.git" "${remote}"
 }
 
+# version, tags und die Bump-Vorschau der Hilfe kommen aus BashLib
+# (showProjectVersion, showReleaseTags, semVerNext; AgentLessons T-514,
+# Befund 8): tags listet nur Release-Tags, das Makefile rechnet nichts nach.
+testVersionUndTagsUeberBashLib() {
+    local project="${fixture}/project" lib="${fixture}/nextlib" line
+    git -C "${project}" init -q -b master
+    git -C "${project}" -c user.name=T -c user.email=t@example.invalid \
+        commit -q --allow-empty -m test
+    git -C "${project}" -c user.name=T -c user.email=t@example.invalid \
+        tag -a v0.5.0 -m "Release-Nachricht"
+    git -C "${project}" tag deploy-2026-11-06
+
+    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+    runMake tags
+    assertEquals "0" "${rc}" "tags: Exit 0 mit BashLib"
+    line="$(grep -E '^[[:space:]]+v0\.5\.0[[:space:]]' <<< "${output}")"
+    assertEquals "1" "$(grep -c 'Release-Nachricht' <<< "${line}")" "tags: Release-Tag mit Nachricht"
+    assertEquals "no" "$([[ "${output}" == *deploy-2026-11-06* ]] && echo yes || echo no)" \
+        "tags: keine Nicht-Release-Tags"
+    runMake version
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "version: Exit 0 mit BashLib"
+    assertOutputContains "Release-Tag" "version: Release-Tag aus showProjectVersion"
+    runMake tags
+    assertFailed "tags: bricht ohne BashLib ab"
+    assertOutputContains "Nur für Maintainer" "tags: nennt den Grund"
+
+    # Die Bump-Vorschau rechnet semVerNext, nicht das Makefile.
+    mkdir -p "${lib}"
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
+    printf '\nsemVerNext() { echo 7.7.7; }\n' >> "${lib}/version.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake help
+    MAKE_ENV=()
+    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -cF '→ 7.7.7')" \
+        "help: tag-minor nimmt die Version aus semVerNext"
+
+    local pattern
+    for pattern in 'git describe' 'git tag --sort' 'HELP_VALUES'; do
+        if grep -qF -- "${pattern}" "${project}/Makefile"; then
+            report 1 "Makefile: keine eigene Logik (${pattern})"
+        else
+            report 0 "Makefile: keine eigene Logik (${pattern})"
+        fi
+    done
+    command rm -rf -- "${project}/.git" "${lib}"
+}
+
 testCleanEntferntBuildReste() {
     mkdir -p "${fixture}/project/build/lib" "${fixture}/project/src/python/demo.egg-info"
     runMake clean
@@ -592,6 +640,7 @@ runAll() {
     testPythonBootstrapAusRequiresPython
     testPfadMitSonderzeichen
     testCleanEntferntBuildReste
+    testVersionUndTagsUeberBashLib
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then
