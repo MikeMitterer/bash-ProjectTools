@@ -1,5 +1,5 @@
 """Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish, pkg-link, release und repo-info.
+dev-ports, dockerhub-readme, npm-publish, pkg-link, repo-info und version-bump.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -26,8 +26,8 @@ COMMANDS = {
     "dockerhub-readme": "Container-README nach Docker Hub übertragen",
     "npm-publish": "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
     "pkg-link": "npm-Paket zwischen lokalem Repo und Registry umschalten",
-    "release": "Release auf master: Version, Tag, Changelog, develop vorspulen",
     "repo-info": "Repo-Adresse (https) und letzten Release-Tag ausgeben",
+    "version-bump": "Version auf master heben und taggen, develop vorspulen",
 }
 
 
@@ -112,15 +112,12 @@ def pkg_link() -> int:
     return _run_bash("pkg-link")
 
 
-def release() -> int:
-    """release.sh ruft changelog über py-run.py mit dem Interpreter dieses Pakets auf."""
-    environment = python_environment()
-    environment["PROJECTTOOLS_PYTHON"] = sys.executable
-    return _run_bash("release", environment)
-
-
 def repo_info() -> int:
     return _run_bash("repo-info")
+
+
+def version_bump() -> int:
+    return _run_bash("version-bump")
 
 
 def dockerhub_readme() -> int:

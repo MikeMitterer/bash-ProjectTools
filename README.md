@@ -16,7 +16,7 @@ switching and publishing npm packages, changelog and Docker Hub description.
 
 Projects install ProjectTools with pipx as a versioned package; the commands
 `docs-check`, `repo-status`, `changelog`, `dev-ports`, `dockerhub-readme`,
-`npm-publish`, `pkg-link`, `release` and `repo-info` are then on the PATH. Calling the
+`npm-publish`, `pkg-link`, `repo-info` and `version-bump` are then on the PATH. Calling the
 scripts directly from a working copy via `PROJECT_TOOLS` remains possible.
 
 | Repo | Purpose | Consumption |
@@ -47,7 +47,7 @@ scripts.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | Publish an npm package: log in, check, upload, verify | — |
-| [`release.sh`](docs/tools/release.md) | Release on master: raise the version, tag, commit `CHANGELOG.md`, fast-forward develop; nothing is pushed | Options |
+| [`version-bump.sh`](docs/tools/version-bump.md) | Raise the version on master and tag it; `--fast-forward` then fast-forwards develop; nothing is pushed | Options |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | Transfer the container README with absolute GitHub links to Docker Hub | Options |
 | [`changelog.py`](docs/tools/changelog.md) | `CHANGELOG.md` from release tags and Conventional Commits | Options |
 | [`py-run.sh`](docs/tools/py-run.md) | Start Python tools, with their own venv if needed | — |
@@ -80,7 +80,7 @@ projecttools --version
 ```
 
 Afterwards `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link`, `release`, `repo-info` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
+`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `version-bump` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
 neither `.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib. `projecttools` without arguments lists
 all commands, one line each.

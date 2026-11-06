@@ -82,7 +82,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` (braucht BashLib) |
 | `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht (braucht BashLib) |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
-| `make tag-patch MSG="…"` | Release über [`release`](tools/release.md), nur auf master: Version erhöhen, taggen, `CHANGELOG.md` committen, develop vorspulen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
+| `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`version-bump`](tools/version-bump.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `version-bump --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
 `make test-python`; `ARGS` reicht Optionen an pytest weiter:
@@ -102,10 +102,11 @@ wieder die neuere Bash.
 
 Was die Suiten besonders prüfen:
 
-- **`tests/bash/release.test.sh`** spielt den Board-Ablauf in Wegwerf-Repos
-  nach (Merge-Commit nach develop, Fast-Forward nach master): Release auf
-  master, Abbrüche auf dem Ticket-Branch, bei weiterer Stufe und mit pushender
-  BashLib, Projekt ohne develop, develop im Worktree; nichts landet im Remote.
+- **`tests/bash/version-bump.test.sh`** spielt den Board-Ablauf in Wegwerf-Repos
+  nach (Merge-Commit nach develop, Fast-Forward nach master): Bump auf master
+  ohne Changelog, `--fast-forward` nach einem Commit auf master, Abbrüche auf
+  dem Ticket-Branch, bei weiterer Stufe und mit pushender BashLib, Projekt ohne
+  develop, develop im Worktree; nichts landet im Remote.
 - **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
   Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
   bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.
@@ -176,12 +177,12 @@ Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
 Tag im lokalen BashLib-Repo setzen, dann den Tag in `dependencies` anheben;
 `test_pinned_bashlib_tags_only_locally` prüft, dass er nur lokal taggt.
 
-`make tag-patch` (ebenso `tag-minor`, `tag-major`) ruft
-[`release.sh`](tools/release.md) auf und erledigt alles lokal, nur auf
-`master`: Bump und Version-Commit, Tag, Changelog-Commit mit
-[`changelog --commit`](tools/changelog.md#einbindung-beim-release), danach
-`develop` auf `master` vorgespult. Gepusht wird nichts; veröffentlicht wird
-danach von Hand:
+`make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal, nur
+auf `master`, in drei Schritten: [`version-bump.sh`](tools/version-bump.md)
+mit Bump, Version-Commit und Tag, dann der Changelog-Commit mit
+[`changelog --commit`](tools/changelog.md#einbindung-beim-release), zuletzt
+`version-bump.sh --fast-forward`, das `develop` auf `master` vorspult. Gepusht
+wird nichts; veröffentlicht wird danach von Hand:
 
 ```bash
 git push --follow-tags origin master develop
@@ -190,7 +191,8 @@ git push --follow-tags origin master develop
 Auf einem anderen Branch, wenn `develop` weiter ist oder die BashLib vor
 v0.3.0 selbst pusht, bricht es vor dem Bump ab und nennt den nächsten
 Schritt. Scheitert nur der Changelog-Schritt, bleibt das Release:
-`changelog --commit` wiederholen, nicht erneut bumpen.
+`changelog --commit` und `version-bump.sh --fast-forward` wiederholen, nicht
+erneut bumpen.
 
 [↑ Übersicht](#übersicht)
 

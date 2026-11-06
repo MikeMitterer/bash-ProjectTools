@@ -496,9 +496,10 @@ testSetupOhneIndexKlar() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# tag-* bumpt, taggt und committet CHANGELOG.md, alles nur lokal, auch mit
-# push.followTags (BashLib ab T-14, changelog --commit ab T-20);
-# veroeffentlicht wird von Hand mit git push --follow-tags.
+# tag-* bumpt und taggt (version-bump), committet CHANGELOG.md (changelog
+# --commit) und spult develop zuletzt vor (version-bump --fast-forward), alles
+# nur lokal, auch mit push.followTags; veroeffentlicht wird von Hand mit
+# git push --follow-tags.
 testTagPatchPushtNicht() {
     local project="${fixture}/project" remote="${fixture}/remote.git" before after start
     git init -q --bare "${remote}"
@@ -510,6 +511,7 @@ testTagPatchPushtNicht() {
     git -C "${project}" commit -q -m "chore: Ausgangsstand"
     git -C "${project}" remote add origin "${remote}"
     git -C "${project}" push -q -u origin master
+    git -C "${project}" branch develop
     start="$(git -C "${project}" rev-parse HEAD)"
     before="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
 
@@ -537,6 +539,8 @@ testTagPatchPushtNicht() {
     fi
     assertEquals "" "$(git -C "${project}" status --porcelain --untracked-files=no)" \
         "tag-patch: Arbeitsbaum danach sauber"
+    assertEquals "$(git -C "${project}" rev-parse master)" "$(git -C "${project}" rev-parse develop)" \
+        "tag-patch: develop nach dem Changelog-Commit auf master vorgespult"
     after="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
     assertEquals "${before}" "${after}" "tag-patch: nichts im Remote (weder Commit noch Tag)"
 
@@ -550,6 +554,7 @@ testTagPatchPushtNicht() {
         "changelog: CHANGELOG.md geschrieben"
     assertEquals "${head}" "$(git -C "${project}" rev-parse HEAD)" "changelog: kein Commit"
     git -C "${project}" reset -q --hard "${start}"
+    git -C "${project}" branch -q -D develop
     command rm -rf -- "${project}/.git" "${remote}"
 }
 
