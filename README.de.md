@@ -87,7 +87,7 @@ Befehle auf, je Befehl eine Zeile.
 
 **Aktualisieren:** `pipx install --force` mit dem neuen vollen Tag aufrufen.
 `pipx upgrade` bleibt beim installierten Tag und bringt keine neue Version. Wer an ProjectTools arbeitet, installiert die
-Arbeitskopie mit `pipx install -e <checkout>`; Änderungen an den Skripten
+Arbeitskopie mit `make install` im Checkout (`pipx install -e`); Änderungen an den Skripten
 wirken dann ohne Neuinstallation.
 
 **Ohne Installation** zeigt `PROJECT_TOOLS` auf `src/` dieses Repos. Ein Projekt legt zusätzlich den

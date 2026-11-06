@@ -95,7 +95,7 @@ Statt eines Screenshots das kleinste Beispiel:
 
 - Voraussetzungen in einem Satz, mit Verweis auf die Werkzeug-Dokumente.
 - Installation mit `pipx install` und Release-Tag, die installierten Befehle,
-  Aktualisieren und `pipx install -e` für die Arbeitskopie. Quelle:
+  Aktualisieren und `make install` (`pipx install -e`) für die Arbeitskopie. Quelle:
   `[project.scripts]` und `version` in `pyproject.toml`.
 - Wie ein Projekt ohne Installation ProjectTools findet: `PROJECT_TOOLS`, der
   Symlink `.libs/ProjectTools` und die Zeile für das Makefile als Codeblock;

@@ -70,7 +70,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 |---|---|
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
-| `make hints` | Repo-Link, Installationsbefehle mit dem Pfad dieser Arbeitskopie und Tipps |
+| `make hints` | Repo-Link, Installationsbefehle und Tipps |
+| `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren; die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make test-bash32` | Bash-Tests unter `/bin/bash` 3.2 (macOS) |
@@ -164,7 +165,7 @@ Abhängigkeiten. Unter `dependencies` stehen BashLib (`mmit-bashlib` mit
 Release-Tag aus github.com/MikeMitterer/bash-lib) und `deno`; welche Skripte
 ins Paket kommen, steht unter `[tool.setuptools.package-data]`. Im Paket
 liegen sie unter `projecttools/tools/`; `projecttools.cli` startet sie von dort
-oder bei `pipx install -e` direkt aus `src/`.
+oder bei `pipx install -e` (`make install`) direkt aus `src/`.
 
 Das Paket verlangt Python 3.14 oder neuer (`requires-python`).
 `test_package.py` prüft, dass sich alle Abhängigkeiten vom Paketindex für die
