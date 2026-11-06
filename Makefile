@@ -293,8 +293,16 @@ tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
 tag-minor: ## Release {minor}, neue Funktion  [MSG="..."] — Maintainer
 tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
 
-# Ein Rezept für alle Stufen über release (docs/tools/release.md): nur auf
-# master, bumpen, taggen, CHANGELOG.md committen und develop vorspulen, alles
-# nur lokal; veröffentlicht wird mit git push --follow-tags.
+# Sprache von CHANGELOG.md, unabhängig von der Locale der Shell (changelog folgt
+# sonst LANG). Überschreiben: make tag-patch CHANGELOG_LANGUAGE=de
+CHANGELOG_LANGUAGE ?= en
+export CHANGELOG_LANGUAGE
+
+# Ein Rezept für alle Stufen, nur auf master und alles lokal: version-bump hebt
+# Version und Tag (docs/tools/version-bump.md), dann der Changelog-Commit, zuletzt
+# develop vorspulen; jeder Commit nach dem Vorspulen blockierte develop wieder.
+# Veröffentlicht wird mit git push --follow-tags.
 tag-major tag-minor tag-patch: precheck
-	@"$${PROJECT_TOOLS}/bash/release.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
+	@"$${PROJECT_TOOLS}/bash/version-bump.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
+	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${PROJECT_TOOLS}/bash/changelog.sh" --commit
+	@"$${PROJECT_TOOLS}/bash/version-bump.sh" --fast-forward

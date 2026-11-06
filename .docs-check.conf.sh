@@ -180,7 +180,7 @@ DEPENDS_HINT=(
     "src/bash/pkg-link.sh|docs/tools/pkg-link.md|30|Werkzeug-Dokument"
     "src/bash/repo-info.sh|docs/tools/repo-info.md|30|Werkzeug-Dokument"
     "src/bash/npm-publish.sh|docs/tools/npm-publish.md|30|Werkzeug-Dokument"
-    "src/bash/release.sh|docs/tools/release.md|30|Werkzeug-Dokument"
+    "src/bash/version-bump.sh|docs/tools/version-bump.md|30|Werkzeug-Dokument"
     "src/python/dockerhub-readme.py|docs/tools/dockerhub-readme.md|30|Werkzeug-Dokument"
     "src/python/changelog.py|docs/tools/changelog.md|30|Werkzeug-Dokument"
     "src/python/py-run.py,src/bash/py-run.sh|docs/tools/py-run.md|30|Werkzeug-Dokument"
