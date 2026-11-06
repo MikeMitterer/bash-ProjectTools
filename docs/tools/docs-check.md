@@ -32,8 +32,13 @@ Je Markdown-Datei:
 - **Befehle in Code-Formatierung** gegen das Projekt: `make` (je Verzeichnis,
   mit Einbindungen), `npm run`, `deno task`, `uv`/`poetry run`, `cargo run`,
   jeweils in dem Verzeichnis, in dem der Befehl läuft (`cd` im Codeblock,
-  `make -C`, `npm --prefix`).
-- **Variablen und Repo-Pfade** in Code-Formatierung.
+  `make -C`, `npm --prefix`). `make` zählt nur als eigenes Wort, nicht als
+  Teil einer Option wie `--make`; ein Wort direkt vor einer Umleitung
+  (`make 2>/dev/null`) gilt nicht als Target.
+- **Variablen und Repo-Pfade** in Code-Formatierung. `NAME_*` steht für eine
+  Gruppe von Variablen: Sie gilt als vorhanden, wenn eine versionierte Datei
+  eine Variable mit dem Präfix `NAME_` enthält, auch zusammengesetzt wie
+  `f"NAME_{x}"`.
 - **Verbotene Begriffe** aus der Config und vergessene Platzhalter.
 
 Dazu, wenn die Config es verlangt: **interne Doku** wie `AGENTS.md` nur auf

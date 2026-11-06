@@ -1075,6 +1075,63 @@ Deno.test("Sprachfassungen: Gliederung und übernommene Teile je Abschnitt", () 
   }
 });
 
+/** Repo mit Variablengruppe THEME_COLOR_* im Code und Befehlen mit --make im README. */
+function prefixFixture(): string {
+  const repo = Deno.makeTempDirSync({ prefix: "docs-check-prefix-" });
+  write(repo, "Makefile", "help: ## Hilfe\n\techo help\n");
+  write(repo, "src/theme.sh", "THEME_COLOR_GROUP=1\nTHEME_COLOR_TARGET=2\n");
+  write(repo, "src/colors.py", 'value = os.environ.get(f"APP_COLOR_{name}")\n');
+  write(
+    repo,
+    "README.md",
+    "# App\n\nDie Farben stehen in `THEME_COLOR_*`, die Abstände in `NOPE_SPACING_*`.\n\n" +
+      "Eigene Farben über `APP_COLOR_*`.\n\n" +
+      "```makefile\n-include $(shell cli-theme export --make 2>/dev/null)\n```\n\n" +
+      "```bash\nmake 2>/dev/null\nfoo --make 2>&1\nbar -make 2\ncmake build\nmake help\nmake tagx\n```\n",
+  );
+  const git = (...args: string[]) =>
+    new Deno.Command("git", { args: ["-C", repo, ...args] }).outputSync();
+  git("init", "-q");
+  git("add", "-A");
+  return repo;
+}
+
+Deno.test("Präfix NAME_* gilt als Variablengruppe", () => {
+  const repo = prefixFixture();
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(
+    !result.output.includes("`THEME_COLOR_"),
+    `THEME_COLOR_* fälschlich gemeldet:\n${result.output}`,
+  );
+  assert(
+    !result.output.includes("`APP_COLOR_"),
+    `APP_COLOR_* aus einem f-String fälschlich gemeldet:\n${result.output}`,
+  );
+  const nope = lineFor(result.output, "NOPE_SPACING_*");
+  assert(
+    nope.includes("Hinweis"),
+    `NOPE_SPACING_* ohne Variable im Code muss gemeldet werden:\n${result.output}`,
+  );
+  assert(
+    !result.output.includes("`NOPE_SPACING_`:"),
+    "das Präfix wird mit * genannt, nicht abgeschnitten",
+  );
+  Deno.removeSync(repo, { recursive: true });
+});
+
+Deno.test("--make und Umleitungen sind kein make-Aufruf mit Target", () => {
+  const repo = prefixFixture();
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(!result.output.includes("`make 2`"), `Target „2“ fälschlich gemeldet:\n${result.output}`);
+  assert(!result.output.includes("`make build`"), "cmake ist kein make-Aufruf");
+  assert(!lineFor(result.output, "make help"), "make help ist belegt");
+  assert(
+    lineFor(result.output, "make tagx").includes("Problem"),
+    "ein echtes unbekanntes Target bleibt ein Problem",
+  );
+  Deno.removeSync(repo, { recursive: true });
+});
+
 Deno.test("Aufräumen", () => {
   Deno.removeSync(root, { recursive: true });
 });
