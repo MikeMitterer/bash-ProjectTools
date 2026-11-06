@@ -15,9 +15,8 @@ der Repos, Doku-Prüfung, Ports des Dev-Stacks freigeben, npm-Pakete umschalten
 und veröffentlichen, Changelog und Docker-Hub-Beschreibung.
 
 Projekte installieren ProjectTools mit pipx als versioniertes Paket; die
-Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info` und `version-bump` stehen dann im PATH.
-Daneben bleibt der direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
+[Werkzeuge](#werkzeuge) stehen dann als Befehle im PATH. Daneben bleibt der
+direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 
 | Repo | Zweck | Konsum |
 |---|---|---|
@@ -39,18 +38,18 @@ Daneben bleibt der direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 Ein Projekt komponiert sein Make-Target `status` und seine übrigen Targets aus
 diesen Skripten.
 
-| Skript | Zweck | Config |
-|---|---|---|
-| [`repo-status.sh`](docs/tools/repo-status.md) | Git-Status aller Workspace-Repos als Tabelle, dazu offene Blocker-Issues | `.repo-status.conf.sh` |
-| [`docs-check.sh`](docs/tools/docs-check.md) | Nutzerdoku gegen das Projekt prüfen: Links, Anker, Befehle, Variablen, verbotene Begriffe, Screenshots, abhängige Dateien | `.docs-check.conf.sh` |
-| [`repo-info.sh`](docs/tools/repo-info.md) | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints` | Optionen |
-| [`dev-ports.sh`](docs/tools/dev-ports.md) | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
-| [`pkg-link.sh`](docs/tools/pkg-link.md) | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
-| [`npm-publish.sh`](docs/tools/npm-publish.md) | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
-| [`version-bump.sh`](docs/tools/version-bump.md) | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.version-bump.conf.sh` (optional) |
-| [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
-| [`changelog.py`](docs/tools/changelog.md) | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |
-| [`py-run.sh`](docs/tools/py-run.md) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
+| Skript | Befehl | Zweck | Config |
+|---|---|---|---|
+| [`repo-status.sh`](docs/tools/repo-status.md) | `repo-status` | Git-Status aller Workspace-Repos als Tabelle, dazu offene Blocker-Issues | `.repo-status.conf.sh` |
+| [`docs-check.sh`](docs/tools/docs-check.md) | `docs-check` | Nutzerdoku gegen das Projekt prüfen: Links, Anker, Befehle, Variablen, verbotene Begriffe, Screenshots, abhängige Dateien | `.docs-check.conf.sh` |
+| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints` | Optionen |
+| [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
+| [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
+| [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
+| [`version-bump.sh`](docs/tools/version-bump.md) | `version-bump` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.version-bump.conf.sh` (optional) |
+| [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
+| [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |
+| [`py-run.sh`](docs/tools/py-run.md) | — (nur über `PROJECT_TOOLS`) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
 
 Die Bash-Skripte liegen unter `src/bash/`, die Python-Werkzeuge unter
 `src/python/`. `dev-ports.sh` und `docs-check.sh` laufen auch ohne BashLib,
@@ -79,19 +78,21 @@ pipx install 'git+https://github.com/MikeMitterer/bash-ProjectTools.git@<release
 projecttools --version
 ```
 
-Danach stehen `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `version-bump` und `projecttools` im PATH. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
+Danach stehen die Befehle aus der [Werkzeug-Tabelle](#werkzeuge) im PATH, dazu
+`projecttools`, das ohne Argument alle Befehle auflistet, je Befehl eine
+Zeile. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
 `PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
-vor der mitgelieferten BashLib. `projecttools` ohne Argument listet alle
-Befehle auf, je Befehl eine Zeile.
+vor der mitgelieferten BashLib.
 
 **Aktualisieren:** `pipx install --force` mit dem neuen vollen Tag aufrufen.
-`pipx upgrade` bleibt beim installierten Tag und bringt keine neue Version. Wer an ProjectTools arbeitet, installiert die
-Arbeitskopie mit `make install` im Checkout (`pipx install -e`); Änderungen an den Skripten
-wirken dann ohne Neuinstallation.
+`pipx upgrade` bleibt beim installierten Tag und bringt keine neue Version.
+Wer an ProjectTools arbeitet, installiert die Arbeitskopie mit `make install`
+im Checkout (`pipx install -e`); Änderungen an den Skripten wirken dann ohne
+Neuinstallation.
 
-**Ohne Installation** zeigt `PROJECT_TOOLS` auf `src/` dieses Repos. Ein Projekt legt zusätzlich den
-Symlink `.libs/ProjectTools` an und setzt im Makefile:
+**Ohne Installation** zeigt `PROJECT_TOOLS` auf `src/` dieses Repos. Ein
+Projekt legt zusätzlich den Symlink `.libs/ProjectTools` an und setzt im
+Makefile:
 
 ```makefile
 PROJECT_TOOLS ?= $(WORKSPACE)/.libs/ProjectTools/src

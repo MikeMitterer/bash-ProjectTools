@@ -14,10 +14,9 @@ ProjectTools collects scripts that several projects need in the same way:
 repository status, documentation checks, freeing the ports of the dev stack,
 switching and publishing npm packages, changelog and Docker Hub description.
 
-Projects install ProjectTools with pipx as a versioned package; the commands
-`docs-check`, `repo-status`, `changelog`, `dev-ports`, `dockerhub-readme`,
-`npm-publish`, `pkg-link`, `repo-info` and `version-bump` are then on the PATH. Calling the
-scripts directly from a working copy via `PROJECT_TOOLS` remains possible.
+Projects install ProjectTools with pipx as a versioned package; the
+[tools](#tools) are then commands on the PATH. Calling the scripts directly
+from a working copy via `PROJECT_TOOLS` remains possible.
 
 | Repo | Purpose | Consumption |
 |---|---|---|
@@ -39,18 +38,18 @@ scripts directly from a working copy via `PROJECT_TOOLS` remains possible.
 A project composes its Make target `status` and its other targets from these
 scripts.
 
-| Script | Purpose | Config |
-|---|---|---|
-| [`repo-status.sh`](docs/tools/repo-status.md) | Git status of all workspace repos as a table, plus open blocker issues | `.repo-status.conf.sh` |
-| [`docs-check.sh`](docs/tools/docs-check.md) | Check user documentation against the project: links, anchors, commands, variables, forbidden terms, screenshots, dependent files | `.docs-check.conf.sh` |
-| [`repo-info.sh`](docs/tools/repo-info.md) | Print the https address of origin and the latest release tag, for `make hints` | Options |
-| [`dev-ports.sh`](docs/tools/dev-ports.md) | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
-| [`pkg-link.sh`](docs/tools/pkg-link.md) | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
-| [`npm-publish.sh`](docs/tools/npm-publish.md) | Publish an npm package: log in, check, upload, verify | — |
-| [`version-bump.sh`](docs/tools/version-bump.md) | Raise the version on the release branch (main or master) and tag it; `--fast-forward` then fast-forwards the stage (develop); nothing is pushed | `.version-bump.conf.sh` (optional) |
-| [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | Transfer the container README with absolute GitHub links to Docker Hub | Options |
-| [`changelog.py`](docs/tools/changelog.md) | `CHANGELOG.md` from release tags and Conventional Commits | Options |
-| [`py-run.sh`](docs/tools/py-run.md) | Start Python tools, with their own venv if needed | — |
+| Script | Command | Purpose | Config |
+|---|---|---|---|
+| [`repo-status.sh`](docs/tools/repo-status.md) | `repo-status` | Git status of all workspace repos as a table, plus open blocker issues | `.repo-status.conf.sh` |
+| [`docs-check.sh`](docs/tools/docs-check.md) | `docs-check` | Check user documentation against the project: links, anchors, commands, variables, forbidden terms, screenshots, dependent files | `.docs-check.conf.sh` |
+| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | Print the https address of origin and the latest release tag, for `make hints` | Options |
+| [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
+| [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
+| [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | Publish an npm package: log in, check, upload, verify | — |
+| [`version-bump.sh`](docs/tools/version-bump.md) | `version-bump` | Raise the version on the release branch (main or master) and tag it; `--fast-forward` then fast-forwards the stage (develop); nothing is pushed | `.version-bump.conf.sh` (optional) |
+| [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Transfer the container README with absolute GitHub links to Docker Hub | Options |
+| [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` from release tags and Conventional Commits | Options |
+| [`py-run.sh`](docs/tools/py-run.md) | — (only via `PROJECT_TOOLS`) | Start Python tools, with their own venv if needed | — |
 
 The Bash scripts live in `src/bash/`, the Python tools in `src/python/`.
 `dev-ports.sh` and `docs-check.sh` also run without BashLib; the other Bash
@@ -79,16 +78,16 @@ pipx install 'git+https://github.com/MikeMitterer/bash-ProjectTools.git@<release
 projecttools --version
 ```
 
-Afterwards `docs-check`, `repo-status`, `changelog`, `dev-ports`,
-`dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `version-bump` and `projecttools` are on the PATH. The package brings BashLib and Deno as dependencies; it needs
-neither `.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
-precedence over the bundled BashLib. `projecttools` without arguments lists
-all commands, one line each.
+Afterwards the commands from the [tool table](#tools) are on the PATH, plus
+`projecttools`, which without arguments lists all commands, one line each.
+The package brings BashLib and Deno as dependencies; it needs neither
+`.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
+precedence over the bundled BashLib.
 
 **Update:** run `pipx install --force` with the new full tag. `pipx upgrade`
 stays on the installed tag and brings no new version. If you work on
-ProjectTools itself, install the working copy with
-`make install` in the checkout (`pipx install -e`); changes to the scripts then take effect without
+ProjectTools itself, install the working copy with `make install` in the
+checkout (`pipx install -e`); changes to the scripts then take effect without
 reinstalling.
 
 **Without installation**, `PROJECT_TOOLS` points to `src/` of this repo. A
