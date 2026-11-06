@@ -2,6 +2,25 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.6.0+261106.1151.fb2cb — 2026-11-06
+
+Befehl release für Releases nur auf master; make install für die Arbeitskopie; version, tags und Bump-Vorschau über BashLib; changelog mit fester Abschnittsreihenfolge
+
+### Features
+
+- Befehl release für Releases nur auf master (T-30) (`3e3883e`)
+- make install installiert die Arbeitskopie mit pipx (T-34) (`14ace4a`)
+
+### Fixes
+
+- Abschnitte in fester Reihenfolge (T-32) (`92535c6`)
+- Fehler aus semVerBump mit eigenem Exit-Code 6 (T-33) (`f0469e1`)
+
+### Other changes
+
+- BashLib v0.5.0 lokal, release prüft sie zuerst (T-30) (`877ec35`)
+- version, tags und Bump-Vorschau über BashLib (T-35) (`be79586`)
+
 ## v0.5.0+261105.2229.00c8b — 2026-11-05
 
 Python 3.14 als Mindestversion; Befehle npm-publish, pkg-link und repo-info im pipx-Paket; projecttools --help mit Befehlsübersicht; Makefile nach makefile-conventions
