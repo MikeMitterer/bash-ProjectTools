@@ -46,7 +46,7 @@ diesen Skripten.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
-| [`version-bump.sh`](docs/tools/version-bump.md) | `version-bump` | Version auf master heben und taggen; `--fast-forward` spult danach develop vor; nichts wird gepusht | Optionen |
+| [`version-bump.sh`](docs/tools/version-bump.md) | `version-bump` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.version-bump.conf.sh` (optional) |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
 | [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |
 | [`py-run.sh`](docs/tools/py-run.md) | — (nur über `PROJECT_TOOLS`) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |

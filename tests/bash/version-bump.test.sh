@@ -34,6 +34,7 @@ repo=""
 output=""
 errors=""
 rc=0
+BUMP_ENV=()
 
 usage() {
     echo
@@ -94,14 +95,18 @@ git_in() {
     git -C "${repo}" "$@"
 }
 
-# Repo wie beim Board: v0.1.0 auf master, ein Ticket per Merge-Commit nach
-# develop, develop per Fast-Forward nach master; Bare-Remote origin.
+# Repo wie beim Board: v0.1.0 auf dem Release-Branch, ein Ticket per
+# Merge-Commit nach develop, develop per Fast-Forward zurueck; Bare-Remote origin.
+#
+# Params:
+#   $1 - Release-Branch (Standard master)
 setupRepo() {
+    local -r main="${1:-master}"
     fixture="$(mktemp -d "${TMPDIR:-/tmp}/version-bump-test.XXXXXX")"
     fixture="$(cd "${fixture}" && pwd -P)"
     repo="${fixture}/project"
     git init -q --bare "${fixture}/remote.git"
-    git init -q -b master "${repo}"
+    git init -q -b "${main}" "${repo}"
     git_in config user.name Test
     git_in config user.email test@example.invalid
     git_in config core.hooksPath "${fixture}/no-hooks"
@@ -116,10 +121,10 @@ setupRepo() {
     git_in commit -q -m "feat: Neue Funktion (T-1)"
     git_in switch -q develop
     git_in merge -q --no-ff -m "Merge branch 't-1-neue-funktion' into develop" t-1-neue-funktion
-    git_in switch -q master
+    git_in switch -q "${main}"
     git_in merge -q --ff-only develop
     git_in remote add origin "${fixture}/remote.git"
-    git_in push -q origin master develop v0.1.0
+    git_in push -q origin "${main}" develop v0.1.0
 }
 
 teardownRepo() {
@@ -141,12 +146,12 @@ commitChangelog() {
 }
 
 # Startet version-bump im Repo; stdout in ${output}, stderr in ${errors}, Exit in ${rc}.
-# BUMP_LIBS ersetzt BASH_LIBS.
+# BUMP_LIBS ersetzt BASH_LIBS; BUMP_ENV (Array NAME=WERT) setzt weitere Umgebung.
 runBump() {
     local -r err="${fixture}/stderr"
     rc=0
-    output="$(cd "${repo}" && NO_COLOR=1 BASH_LIBS="${BUMP_LIBS:-${BASH_LIBS}}" \
-        "${SCRIPT_UNDER_TEST}" "$@" 2>"${err}")" || rc=$?
+    output="$(cd "${repo}" && env ${BUMP_ENV[@]+"${BUMP_ENV[@]}"} NO_COLOR=1 \
+        BASH_LIBS="${BUMP_LIBS:-${BASH_LIBS}}" "${SCRIPT_UNDER_TEST}" "$@" 2>"${err}")" || rc=$?
     errors="$(cat "${err}")"
 }
 
@@ -342,6 +347,170 @@ testAufruf() {
     teardownRepo
 }
 
+# Ohne Angabe gilt main oder master, je nachdem, welcher Branch existiert: Ein
+# Repo nur mit main und ohne develop braucht keine Option.
+testMainOhneDevelop() {
+    setupRepo main
+    git_in branch -q -D develop
+    runBump patch
+    assertEquals "0" "${rc}" "main: Exit 0 ohne --branch ${errors:+(${errors})}"
+    assertEquals "1" "$(git_in tag --points-at HEAD | grep -c '^v0\.1\.1+')" "main: Tag auf main"
+    runBump --fast-forward
+    assertEquals "0" "${rc}" "main: --fast-forward Exit 0 ${errors:+(${errors})}"
+    assertContains "keine Stufe" "${output}" "main: keine Stufe"
+    assertContains "git push --follow-tags origin main" "${output}" "main: Befehl nennt main"
+    git_in switch -q -c feature
+    runBump patch
+    assertEquals "3" "${rc}" "main: anderer Branch bricht ab"
+    assertContains "Release nur auf main" "${errors}" "main: nennt main als Release-Branch"
+    teardownRepo
+}
+
+# Gibt es main und master, entscheidet origin/HEAD, wenn es auf einen der beiden zeigt.
+testMainUndMasterNachOriginHead() {
+    setupRepo main
+    git_in branch -q master
+    git_in remote set-head origin main
+    git_in switch -q master
+    runBump patch
+    assertEquals "3" "${rc}" "main+master: auf master Abbruch, origin/HEAD nennt main"
+    assertContains "Release nur auf main" "${errors}" "main+master: Release-Branch aus origin/HEAD"
+    git_in switch -q main
+    runBump patch
+    assertEquals "0" "${rc}" "main+master: auf main Exit 0 ${errors:+(${errors})}"
+    teardownRepo
+}
+
+# Zeigt origin/HEAD auf develop (GitFlow-Standard-Branch auf GitHub), bleibt
+# master der Release-Branch und develop die Stufe.
+testOriginHeadDevelopBleibtStufe() {
+    setupRepo
+    git_in remote set-head origin develop
+    runBump patch
+    assertEquals "0" "${rc}" "origin/HEAD=develop: Release auf master ${errors:+(${errors})}"
+    commitChangelog
+    runBump --fast-forward
+    assertEquals "0" "${rc}" "origin/HEAD=develop: --fast-forward Exit 0 ${errors:+(${errors})}"
+    assertEquals "$(git_in rev-parse master)" "$(git_in rev-parse develop)" "origin/HEAD=develop: develop vorgespult"
+    teardownRepo
+}
+
+# Reihenfolge: Optionen vor .version-bump.conf.sh vor der Erkennung.
+testConfigUndOptionen() {
+    setupRepo
+    git_in branch -q trunk
+    git_in branch -q next
+    printf 'RELEASE_BRANCH="trunk"\nSTAGE_BRANCH="next"\n' > "${repo}/.version-bump.conf.sh"
+    printf '.version-bump.conf.sh\n' >> "${repo}/.git/info/exclude"
+    runBump patch
+    assertEquals "3" "${rc}" "Config: master ist nicht RELEASE_BRANCH"
+    assertContains "Release nur auf trunk" "${errors}" "Config: RELEASE_BRANCH aus der Config"
+    git_in switch -q trunk
+    runBump patch
+    assertEquals "0" "${rc}" "Config: auf trunk Exit 0 ${errors:+(${errors})}"
+    runBump --fast-forward
+    assertEquals "$(git_in rev-parse trunk)" "$(git_in rev-parse next)" "Config: STAGE_BRANCH next vorgespult"
+    git_in switch -q master
+    runBump patch --branch master --stage develop
+    assertEquals "0" "${rc}" "Optionen gehen vor der Config ${errors:+(${errors})}"
+    printf 'RELEASE_BRANCH="master"\nSTAGE_BRANCH=""\n' > "${fixture}/andere.conf"
+    runBump patch --config "${fixture}/andere.conf"
+    assertEquals "0" "${rc}" "--config: andere Datei ${errors:+(${errors})}"
+    runBump --fast-forward --config "${fixture}/andere.conf"
+    assertContains "keine Stufe" "${output}" "--config: STAGE_BRANCH leer, keine Stufe"
+    runBump patch --config "${fixture}/fehlt.conf"
+    assertEquals "1" "${rc}" "--config: fehlende Datei Exit 1"
+    assertContains "fehlt.conf" "${errors}" "--config: nennt die Datei"
+    teardownRepo
+}
+
+# --stage none schaltet die Stufe ab: kein Abbruch, wenn develop weiter ist,
+# und --fast-forward laesst develop stehen.
+testStufeAbschalten() {
+    setupRepo
+    git_in switch -q develop
+    : > "${repo}/offen.txt"
+    git_in add offen.txt
+    git_in commit -q -m "fix: Noch nicht abgenommen"
+    git_in switch -q master
+    local -r develop="$(git_in rev-parse develop)"
+    runBump patch --stage none
+    assertEquals "0" "${rc}" "--stage none: Bump trotz weiterem develop ${errors:+(${errors})}"
+    runBump --fast-forward --stage none
+    assertEquals "0" "${rc}" "--stage none: --fast-forward Exit 0"
+    assertContains "keine Stufe" "${output}" "--stage none: keine Stufe"
+    assertEquals "${develop}" "$(git_in rev-parse develop)" "--stage none: develop unveraendert"
+    teardownRepo
+}
+
+# Namen aus Optionen und Config gehen an git; ungueltige brechen vorher ab.
+testUngueltigerBranchName() {
+    setupRepo
+    local -r head="$(git_in rev-parse HEAD)"
+    runBump patch --branch 'a..b'
+    assertEquals "2" "${rc}" "--branch a..b: Exit 2"
+    assertContains "a..b" "${errors}" "--branch a..b: nennt den Namen"
+    printf 'STAGE_BRANCH="-x"\n' > "${repo}/.version-bump.conf.sh"
+    runBump patch
+    assertEquals "1" "${rc}" "Config STAGE_BRANCH=-x: Exit 1"
+    assertContains ".version-bump.conf.sh" "${errors}" "Config: nennt die Datei"
+    command rm -f -- "${repo}/.version-bump.conf.sh"
+    assertUnchanged "${head}" "ungueltiger Name"
+    teardownRepo
+}
+
+# --example schreibt eine gueltige Config mit den erkannten Werten.
+testExample() {
+    setupRepo
+    runBump --example
+    assertEquals "0" "${rc}" "--example: Exit 0"
+    assertContains 'RELEASE_BRANCH=master' "${output}" "--example: erkannter Release-Branch"
+    assertContains 'STAGE_BRANCH=develop' "${output}" "--example: erkannte Stufe"
+    printf '%s\n' "${output}" > "${repo}/.version-bump.conf.sh"
+    assertEquals "0" "$(bash -n "${repo}/.version-bump.conf.sh" && echo 0)" "--example: gueltiges Bash"
+    runBump patch
+    assertEquals "0" "${rc}" "--example: Config laeuft ${errors:+(${errors})}"
+    teardownRepo
+}
+
+# Ohne Config-Datei zaehlen RELEASE_BRANCH und STAGE_BRANCH aus der Umgebung
+# nicht: Ein leeres STAGE_BRANCH darf die Pruefung der Stufe nicht abschalten.
+testUmgebungIstKeineConfig() {
+    setupRepo
+    git_in switch -q develop
+    : > "${repo}/offen.txt"
+    git_in add offen.txt
+    git_in commit -q -m "fix: Noch nicht abgenommen"
+    git_in switch -q master
+    local -r head="$(git_in rev-parse HEAD)"
+    BUMP_ENV=(STAGE_BRANCH= RELEASE_BRANCH=foo)
+    runBump patch
+    BUMP_ENV=()
+    assertEquals "4" "${rc}" "Umgebung: STAGE_BRANCH= schaltet die Stufe nicht ab (Exit 4)"
+    assertContains "develop ist weiter als master" "${errors}" "Umgebung: RELEASE_BRANCH=foo zaehlt nicht"
+    assertNotContains ".version-bump.conf.sh" "${errors}" "Umgebung: keine Config-Datei genannt"
+    assertUnchanged "${head}" "Umgebung"
+    teardownRepo
+}
+
+# --example schreibt Namen so, dass die gesourcte Config sie unveraendert
+# zurueckgibt und nichts ausfuehrt, auch mit ", $(…) und Backticks.
+testExampleQuotetNamen() {
+    setupRepo
+    # shellcheck disable=SC2016  # Der Name soll gerade nicht expandiert werden
+    local -r name='rel"$(touch${IFS}PWNED)`touch${IFS}PWNED2`'
+    git_in branch "${name}"
+    runBump --example --branch "${name}"
+    assertEquals "0" "${rc}" "--example mit Sondernamen: Exit 0 ${errors:+(${errors})}"
+    printf '%s\n' "${output}" > "${fixture}/example.conf"
+    local loaded
+    loaded="$(cd "${fixture}" && bash -c '. ./example.conf && printf "%s" "${RELEASE_BRANCH}"')"
+    assertEquals "${name}" "${loaded}" "--example mit Sondernamen: gesourct unveraendert"
+    assertEquals "no" "$([[ -e "${fixture}/PWNED" || -e "${fixture}/PWNED2" ]] && echo yes || echo no)" \
+        "--example mit Sondernamen: nichts ausgefuehrt"
+    teardownRepo
+}
+
 runAll() {
     echo
     echo -e "${LIGHT_BLUE}version-bump${NC}"
@@ -357,6 +526,15 @@ runAll() {
     testSemVerBumpScheitertVorher
     testSemVerBumpScheitertNachCommit
     testAufruf
+    testMainOhneDevelop
+    testMainUndMasterNachOriginHead
+    testOriginHeadDevelopBleibtStufe
+    testConfigUndOptionen
+    testStufeAbschalten
+    testUngueltigerBranchName
+    testExample
+    testUmgebungIstKeineConfig
+    testExampleQuotetNamen
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then
