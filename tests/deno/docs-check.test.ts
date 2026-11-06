@@ -1132,6 +1132,65 @@ Deno.test("--make und Umleitungen sind kein make-Aufruf mit Target", () => {
   Deno.removeSync(repo, { recursive: true });
 });
 
+/** Repo mit tag-*-Targets; Makefile mit oder ohne Einbindung über eine Variable. */
+function patternFixture(unresolved: boolean): string {
+  const repo = Deno.makeTempDirSync({ prefix: "docs-check-pattern-" });
+  write(
+    repo,
+    "Makefile",
+    (unresolved ? "-include $(LIB)/extra.mk\n" : "") +
+      "tag-major: ## Major\n\techo\ntag-patch: ## Patch\n\techo\n",
+  );
+  write(
+    repo,
+    "README.md",
+    "# App\n\nRelease mit `make tag-*`, Korrektur mit `make *-patch`.\n\n" +
+      "Unbekannt: `make nix-*`.\n\nOhne Muster: `make tag-`.\n",
+  );
+  const git = (...args: string[]) =>
+    new Deno.Command("git", { args: ["-C", repo, ...args] }).outputSync();
+  git("init", "-q");
+  git("add", "-A");
+  return repo;
+}
+
+Deno.test("make NAME* gilt als Muster über die Targets", () => {
+  const repo = patternFixture(false);
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(
+    !result.output.includes("`make tag-*`"),
+    `make tag-* passt auf tag-major:\n${result.output}`,
+  );
+  assert(
+    !result.output.includes("`make *-patch`"),
+    `make *-patch passt auf tag-patch:\n${result.output}`,
+  );
+  assert(
+    lineFor(result.output, "`make nix-*`").includes("Problem"),
+    `make nix-* passt auf kein Target und ist ein Problem:\n${result.output}`,
+  );
+  const bare = lineFor(result.output, "`make tag-`:");
+  assert(
+    bare.includes("Problem") && bare.includes("Zeile 7") && !bare.includes("Zeilen"),
+    `nur make tag- ohne Muster (Zeile 7) ist ein fehlendes Target:\n${result.output}`,
+  );
+  Deno.removeSync(repo, { recursive: true });
+});
+
+Deno.test("make NAME* mit Einbindung über Variable bleibt ein Hinweis", () => {
+  const repo = patternFixture(true);
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(
+    !result.output.includes("`make tag-*`"),
+    `make tag-* passt auf tag-major:\n${result.output}`,
+  );
+  assert(
+    lineFor(result.output, "`make nix-*`").includes("Hinweis"),
+    `make nix-* ist bei Einbindung über Variable nur zu prüfen:\n${result.output}`,
+  );
+  Deno.removeSync(repo, { recursive: true });
+});
+
 Deno.test("Aufräumen", () => {
   Deno.removeSync(root, { recursive: true });
 });

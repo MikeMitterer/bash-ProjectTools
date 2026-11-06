@@ -624,42 +624,57 @@ function inDirectory(directory: string): string {
   return directory === "." ? "in der Wurzel" : `in ${directory}/`;
 }
 
+/** Muster aus einem Target mit `*` (`tag-*`, `*-patch`): `*` steht für beliebige Zeichen. */
+function targetPattern(target: string): RegExp {
+  const literal = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${target.split("*").map(literal).join(".*")}$`);
+}
+
 /** Prüft einen einzelnen Befehl gegen das Verzeichnis, in dem er läuft. */
 function checkCommand(command: string, directory: string, facts: Facts, report: Report): void {
   const fix = "Befehl korrigieren oder entfernen.";
   // make nur als eigenes Wort, nicht als Teil einer Option (`--make`); ein
-  // Wort direkt vor einer Umleitung (`make 2>/dev/null`) ist kein Target.
+  // Wort direkt vor einer Umleitung (`make 2>/dev/null`) ist kein Target. Ein
+  // `*` im Target (`make tag-*`) steht für eine Gruppe von Targets.
   for (
     const match of command.matchAll(
-      /(?<![\w./-])make\s+(?:-C\s+(\S+)\s+)?([A-Za-z0-9_.-]+)(?![\w.<>-])/g,
+      /(?<![\w./-])make\s+(?:-C\s+(\S+)\s+)?([A-Za-z0-9_.*-]+)(?![\w.<>*-])/g,
     )
   ) {
     const target = match[2];
     if (target.includes("=") || target.startsWith("-")) continue;
     const makeDirectory = match[1] ? join(directory, match[1]) : directory;
     const info = facts.makeTargets.get(makeDirectory);
+    const pattern = target.includes("*") ? targetPattern(target) : undefined;
+    const known = (name: string) => pattern ? pattern.test(name) : name === target;
     // Ein Target aus der Config gilt als vorhanden, wo es ein Makefile gibt.
-    if (info && facts.knownMakeTargets.has(target)) continue;
+    if (info && [...facts.knownMakeTargets].some(known)) continue;
     if (!info) {
       report(
         "problem",
         `\`make ${target}\`: Es gibt kein Makefile ${inDirectory(makeDirectory)}.`,
         fix,
       );
-    } else if (!info.targets.has(target)) {
+    } else if (![...info.targets].some(known)) {
       if (info.unresolved) {
         report(
           "check",
-          `\`make ${target}\`: Das Target steht nicht im Makefile ${inDirectory(makeDirectory)}. ` +
+          `\`make ${target}\`: ${
+            pattern ? "Kein Target passt auf dieses Muster" : "Das Target steht nicht"
+          } im Makefile ${inDirectory(makeDirectory)}. ` +
             "Das Makefile bindet aber Dateien über Variablen ein, die das Skript nicht auflösen kann.",
           `Mit \`make help\` nachsehen, ob es das Target gibt; sonst ${fix.toLowerCase()}`,
         );
       } else {
         report(
           "problem",
-          `\`make ${target}\`: Dieses Target gibt es im Makefile ${
-            inDirectory(makeDirectory)
-          } nicht.`,
+          pattern
+            ? `\`make ${target}\`: Kein Target im Makefile ${
+              inDirectory(makeDirectory)
+            } passt auf dieses Muster.`
+            : `\`make ${target}\`: Dieses Target gibt es im Makefile ${
+              inDirectory(makeDirectory)
+            } nicht.`,
           fix,
         );
       }
