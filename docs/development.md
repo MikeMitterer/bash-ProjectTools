@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
-| MakeLib | Optional, nur über `DEV_MAKE` aus der Umgebung. Ohne MakeLib erscheint die Ausgabe in Ersatzfarben |
+| clitheme | Optional. `make help`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos, ohne BashLib schlicht |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort

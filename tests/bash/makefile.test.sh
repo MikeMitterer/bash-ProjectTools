@@ -666,6 +666,82 @@ testCleanEntferntBuildReste() {
     assertEquals "0" "${rc}" "clean: wiederholbar"
 }
 
+# Ohne MakeLib, ohne eigenen clitheme-Aufruf und ohne Kopien: Ausgabe im Theme nur
+# ueber BashLib (make.lib.sh, cli.lib.sh), keine Ersatzfarben, kein awk-Rezept,
+# kein hint_row.
+testOhneMakeLibUndKopien() {
+    local makefile="${fixture}/project/Makefile" pattern
+    for pattern in 'DEV_MAKE' 'colours.mk' 'hint_row' 'THEME_[A-Z_]+ *\?=' 'MAINTAINER_MARK' \
+        'clitheme export' 'cli-theme' '\$\((RED|GREEN|YELLOW|BLUE|ORANGE)\)'; do
+        if grep -qE -- "${pattern}" "${makefile}"; then
+            report 1 "Makefile: kein ${pattern}"
+        else
+            report 0 "Makefile: kein ${pattern}"
+        fi
+    done
+    if sed -n '/^help:/,/^$/p' "${makefile}" | grep -q 'awk'; then
+        report 1 "Makefile: help ohne awk-Rezept"
+    else
+        report 0 "Makefile: help ohne awk-Rezept"
+    fi
+    assertEquals "no" "$([[ -e "${fixture}/project/.dev-tools.conf.sh" ]] && echo yes || echo no)" \
+        "keine Pin-Config fuer clitheme (kommt ueber BashLib)"
+}
+
+# help und hints geben ueber make.lib.sh aus BashLib aus: Eine BashLib, deren
+# showMakeHelp und showMakeHints Marken ausgeben, beweist den Weg.
+testHilfeUndHintsUeberMakeLib() {
+    local lib="${fixture}/makelib"
+    mkdir -p "${lib}"
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
+    printf '\nshowMakeHelp() { echo "STUB-HELP $*"; }\nshowMakeHints() { echo "STUB-HINTS"; cat; }\n' \
+        >> "${lib}/make.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake help
+    assertEquals "0" "${rc}" "help mit make.lib.sh: Exit 0"
+    assertOutputContains "STUB-HELP" "help: showMakeHelp aus make.lib.sh"
+    assertOutputContains "--set minor=" "help: Bump-Vorschau als --set"
+    runMake hints
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "hints mit make.lib.sh: Exit 0"
+    assertOutputContains "STUB-HINTS" "hints: showMakeHints aus make.lib.sh"
+    assertOutputContains "$(printf 'Diese Arbeitskopie\tmake install')" "hints: Zeilen als Beschriftung<TAB>Wert"
+    command rm -rf -- "${lib}"
+
+    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+    runMake hints
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "hints mit BashLib: Exit 0"
+    assertOutputContains "make install" "hints mit BashLib: Arbeitskopie"
+}
+
+# Ohne clitheme (PATH ohne ~/.local/bin) und ohne BashLib laufen help, hints und
+# setup durch, ohne Escape-Folgen; help zeigt eine schlichte Liste.
+testOhneClithemeUndBashLib() {
+    local project="${fixture}/project" target raw
+    git -C "${project}" init -q
+    mkdir -p "${project}/.venv"
+    touch "${project}/.venv/.installed"
+    for target in help hints setup; do
+        rc=0
+        raw="$(cd "${project}" && env -i PATH="/usr/bin:/bin" HOME="${HOME}" \
+            make --no-print-directory "${target}" 2>&1)" || rc=$?
+        assertEquals "0" "${rc}" "${target}: Exit 0 ohne clitheme und BashLib"
+        if [[ "${raw}" == *$'\033'* ]]; then
+            report 1 "${target}: ohne clitheme keine Escape-Folgen"
+        else
+            report 0 "${target}: ohne clitheme keine Escape-Folgen"
+        fi
+        [[ "${target}" == help ]] && output="${raw}"
+    done
+    if grep -qE '^[[:space:]]+tag-patch[[:space:]]+Release der nächsten Version' <<< "${output}"; then
+        report 0 "help ohne BashLib: schlichte Liste mit Ersatz"
+    else
+        report 1 "help ohne BashLib: schlichte Liste mit Ersatz"
+    fi
+    command rm -rf -- "${project}/.git" "${project}/.venv"
+}
+
 runAll() {
     setupFixture
 
@@ -695,6 +771,9 @@ runAll() {
     testCleanEntferntBuildReste
     testVersionUndTagsUeberBashLib
     testInstallMitPipx
+    testOhneMakeLibUndKopien
+    testHilfeUndHintsUeberMakeLib
+    testOhneClithemeUndBashLib
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

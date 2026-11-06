@@ -86,6 +86,7 @@ KNOWN_VARIABLES=(
     "DEBUG_SQL|Beispiel im Config-Format von docs-check"
     "THEME_COLOR_SUCCESS|aus MakeLib colours.mk und BashLib colors.lib.sh"
     "THEME_COLOR_WARNING|aus MakeLib colours.mk und BashLib colors.lib.sh"
+    "CLI_THEME|liest clitheme (über BashLib cli.lib.sh), nicht dieses Repo"
 )
 
 # Make-Targets, die die Doku nennen darf, obwohl kein Makefile im Projekt sie

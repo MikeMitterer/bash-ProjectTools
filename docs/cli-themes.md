@@ -8,10 +8,13 @@ Palette und Theme-Auswahl: `classic` (Standard), `ocean`, `earth`, `night`,
 `mono`, `sunset`, `forest`, `neon`, `shell`. Ein unbekannter Name verwendet
 `classic`. Die Auswahl lässt sich in der jeweiligen Datei umstellen oder mit
 `MAKE_THEME` überschreiben. Es gibt keine generierte Datei.
-Make exportiert die Auswahl und Layout-Werte an seine Kindprozesse.
+
+Das Makefile von ProjectTools kennt kein eigenes Theme: `make help`,
+`make hints` und die Statuszeilen geben über BashLib aus (`make.lib.sh`,
+`cli.lib.sh`), die Farben und Abstände von clitheme holt (`CLI_THEME`). Ohne
+clitheme ist die Ausgabe farblos, ohne BashLib schlicht.
 
 ```bash
-make help MAKE_THEME=ocean
 MAKE_THEME=ocean ./src/bash/py-run.sh --help
 MAKE_THEME=ocean python3 src/python/changelog.py --help
 ```

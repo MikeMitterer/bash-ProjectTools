@@ -22,37 +22,35 @@ BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
 endif
 export BASH_LIBS
 
-# MakeLib ist optional und kommt nur aus der Umgebung (DEV_MAKE); sonst gelten
-# die Ersatzfarben.
--include $(DEV_MAKE)/colours.mk
+# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, hints und info,
+# cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
+# Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme. Ohne
+# BashLib ist die Ausgabe schlicht und ohne Farben.
 
-YELLOW ?= $(shell printf "\033[38;5;3m")
-GREEN  ?= $(shell printf "\033[38;5;2m")
-BLUE   ?= $(shell printf "\033[38;5;6m")
-ORANGE ?= $(shell printf "\033[38;5;214m")
-RED    ?= $(shell printf "\033[38;5;1m")
-RESET  ?= $(shell printf "\033[0m")
-THEME_COLOR_GROUP   ?= $(YELLOW)
-THEME_COLOR_TARGET  ?= $(BLUE)
-THEME_COLOR_DESC    ?= $(GREEN)
-THEME_COLOR_SERVER  ?= $(ORANGE)
-THEME_COLOR_DANGER  ?= $(RED)
-THEME_INDENT_GROUP  ?= $(shell printf '%2s' '')
-THEME_INDENT_TARGET ?= $(shell printf '%7s' '')
-THEME_WIDTH_TARGET  ?= 22
-THEME_COLUMN_GAP    ?= 1
-
-# Kennzeichnet in der Hilfe Targets, die BashLib brauchen. In der
-# Target-Beschreibung steht dafür am Ende „— Maintainer“.
-MAINTAINER_MARK = $(THEME_COLOR_DANGER)[Maintainer]$(THEME_COLOR_DESC)
+# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
+# @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
+STATUS = status() { \
+	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
+	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
 # Prüft vor Maintainer-Targets, ob BashLib vorhanden ist.
 define require_bash_libs
-	@test -r "$${BASH_LIBS}/version.lib.sh" || { \
-		echo -e "  $(RED)✗$(RESET) Nur für Maintainer: benötigt BashLib ($(YELLOW)BASH_LIBS$(RESET))." >&2; \
-		echo -e "    $(YELLOW)make setup$(RESET) installiert sie in die .venv, oder BASH_LIBS auf deren src setzen." >&2; \
+	@test -r "$${BASH_LIBS}/version.lib.sh" || { $(STATUS); { \
+		status ✗ "Nur für Maintainer: benötigt BashLib (BASH_LIBS)." ERR; \
+		echo "    make setup installiert sie in die .venv, oder BASH_LIBS auf deren src setzen."; } >&2; \
 		exit 1; }
 endef
+
+# Ersatz für help und hints ohne make.lib.sh: Gruppen und „Target  Beschreibung“
+# bzw. „Beschriftung  Wert“ als schlichter Text, über expand in einer Spalte.
+# In der Hilfe wird „ — Maintainer“ zu [Maintainer], {major}, {minor} und {patch}
+# zu „der nächsten Version“.
+EMPTY :=
+TAB   := $(EMPTY)	$(EMPTY)
+PLAIN_HELP = sed -n -e '/^\#\#@/{s/^\#\#@ */  /;x;p;x;p;}' \
+	-e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/       \1$(TAB)\2/p' $${HELP_FILES} | \
+	sed -e 's/ — Maintainer$$/ [Maintainer]/' -e 's/{[a-z]*}/der nächsten Version/g' | expand -t 31; echo
+PLAIN_HINTS = sed -e '/^\#\# /{s/^\#\# /  /;x;p;x;}' -e '/^  /!s/^/       /' | expand -t 31; echo
 
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
@@ -76,38 +74,33 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 export HELP_FILES = $(value MAKEFILE_LIST)
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
-# docs/development.md. Die Platzhalter {major}, {minor} und {patch} der tag-*
-# füllt semVerNext aus BashLib mit „<jetzt> → <danach>“, ohne BashLib ein
-# lesbarer Ersatz; kurz gehalten, damit tag-minor auch bei 99.99.99 → 99.100.0
-# in 100 Zeichen passt.
+# docs/development.md. showMakeHelp (make.lib.sh) füllt {major}, {minor} und
+# {patch} der tag-* mit „<jetzt> → <danach>“ aus semVerNext, ohne Version mit
+# einem lesbaren Ersatz; kurz gehalten, damit tag-minor auch bei
+# 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
 	@echo
-	@echo "Please use \`make <$(THEME_COLOR_GROUP)target$(RESET)>' where <target> is one of"
+	@echo "Please use \`make <target>' where <target> is one of"
 	@echo
-	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
-	@set -o pipefail; source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null; \
-	 bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
-	   && printf '%s → %s' "$$ver" "$$next" || printf 'der nächsten Version'; }; \
-	 grep -hE '^(##@|[a-zA-Z0-9_-]+:.*?##[RD]? )' $${HELP_FILES} | \
-	  awk -v major="$$(bump major)" -v minor="$$(bump minor)" -v patch="$$(bump patch)" 'BEGIN {FS = ":.*##[RD]? "}; \
-	    { desc = $$2; sub(/ — Maintainer$$/, " $(MAINTAINER_MARK)", desc); \
-	      gsub(/\{major\}/, major, desc); gsub(/\{minor\}/, minor, desc); gsub(/\{patch\}/, patch, desc) }; \
-	    /^##@/ { printf "\n$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)%s$(RESET)\n", substr($$0, 4); next }; \
-	    /##D /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_DANGER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
-	    /##R /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_SERVER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
-	    /## /   { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc }'
-	@echo
+	@echo "Project: $${PROJECT_NAME}"
+	@if [[ -r "$${BASH_LIBS}/make.lib.sh" ]]; then \
+		source "$${BASH_LIBS}/make.lib.sh"; \
+		bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
+			&& printf '%s=%s → %s' "$$1" "$$ver" "$$next" || printf '%s=der nächsten Version' "$$1"; }; \
+		showMakeHelp --set "$$(bump major)" --set "$$(bump minor)" --set "$$(bump patch)" $${HELP_FILES}; \
+	else \
+		$(PLAIN_HELP); \
+	fi
 
 .PHONY: info
 info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 	@echo
-	@printf '    $(YELLOW)%-16s$(RESET) = $(BLUE)%s$(RESET)\n' \
+	@printf '    %-16s = %s\n' \
 		'PROJECT_NAME' "$${PROJECT_NAME}" \
 		'WORKSPACE' "$${WORKSPACE}" \
 		'PROJECT_TOOLS' "$${PROJECT_TOOLS}" \
 		'BASH_LIBS' "$${BASH_LIBS:-nicht gefunden (make setup)}" \
-		'DEV_MAKE' "$${DEV_MAKE:-nicht gesetzt (Ersatzfarben)}" \
 		'PYTHON_BOOTSTRAP' "$${PYTHON_BOOTSTRAP}"
 	@echo
 
@@ -118,33 +111,28 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 REPO_URL    := $(shell src/bash/repo-info.sh --url)
 RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag)
 
-# Eine Zeile für hints: Beschriftung, auf THEME_WIDTH_TARGET Zeichen aufgefüllt,
-# dann der Wert. printf füllt nach Bytes auf; die Breite zählt deshalb Zeichen
-# (UTF-8-Folgebytes zählen nicht, unabhängig von der Locale). Aufruf:
-# $(call hint_row,Beschriftung,Wert), ohne Komma in den Werten.
-hint_row = label="$(1)"; \
-	chars=$$(printf '%s' "$$label" | LC_ALL=C tr -d '\200-\277' | wc -c); \
-	printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%s$(RESET)%*s$(THEME_COLOR_DESC)%s$(RESET)\n" \
-		"$$label" $$(( $(THEME_WIDTH_TARGET) - chars + $(THEME_COLUMN_GAP) )) "" "$(2)"
-
+# Zeilen „## Titel“ und „Beschriftung<TAB>Wert“ für showMakeHints (make.lib.sh);
+# REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
 hints: ## Links, Installation und Tipps für die tägliche Arbeit
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Links$(RESET)"
-	@$(call hint_row,Repository,$(REPO_URL))
-	@$(call hint_row,Letzter Release,$(RELEASE_TAG))
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
-	@$(call hint_row,Release per pipx,$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL)))
-	@$(call hint_row,Diese Arbeitskopie,make install)
-	@$(call hint_row,Ohne Installation,PROJECT_TOOLS=$${WORKSPACE_SQ}/src)
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Im Alltag$(RESET)"
-	@$(call hint_row,Vor dem Commit,make check)
-	@$(call hint_row,Einzelne Tests,make test-python ARGS='-k changelog')
-	@$(call hint_row,Nach make tag-*,git push --follow-tags)
-	@$(call hint_row,Alle Werkzeuge,projecttools --help)
-	@echo
+	@{ printf '## %s\n' 'Links'; \
+	   printf '%s\t%s\n' 'Repository' '$(REPO_URL)' 'Letzter Release' '$(RELEASE_TAG)'; \
+	   printf '## %s\n' 'Installieren'; \
+	   printf '%s\t%s\n' \
+		'Release per pipx' "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))" \
+		'Diese Arbeitskopie' 'make install' \
+		'Ohne Installation' "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"; \
+	   printf '## %s\n' 'Im Alltag'; \
+	   printf '%s\t%s\n' \
+		'Vor dem Commit' 'make check' \
+		'Einzelne Tests' "make test-python ARGS='-k changelog'" \
+		'Nach make tag-*' 'git push --follow-tags' \
+		'Alle Werkzeuge' 'projecttools --help'; \
+	 } | if [[ -r "$${BASH_LIBS}/make.lib.sh" ]]; then \
+		source "$${BASH_LIBS}/make.lib.sh" && showMakeHints; \
+	 else \
+		$(PLAIN_HINTS); \
+	 fi
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
@@ -164,10 +152,11 @@ precheck:
 setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, pre-commit-Hook
 	@git config core.hooksPath .githooks
 	@lib="$${BASH_LIBS:-$$($(VENV)/bin/bashlib-path 2>/dev/null)}"; \
+	$(STATUS); \
 	if [[ -r "$$lib/tools.lib.sh" ]]; then \
-		echo -e "  $(GREEN)✓$(RESET) BashLib: $$lib"; \
+		status ✓ "BashLib: $$lib" OK; \
 	else \
-		echo -e "  $(YELLOW)⚠$(RESET) BashLib nicht gefunden — nur Maintainer-Targets und Bash-Tests brauchen sie"; \
+		status ⚠ "BashLib nicht gefunden — help und hints schlicht; version, tags, tag-* und die Bash-Tests brauchen sie" WARN; \
 	fi
 
 # Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die
@@ -179,22 +168,21 @@ export PACKAGE_CMDS := $(shell awk -F' *= *' '/^\[/ { s = $$0; next } s == "[pro
 # Neue Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
 .PHONY: install
 install: ## Befehle aus dieser Arbeitskopie auf dem Rechner (pipx, editierbar)
-	@command -v pipx >/dev/null || { \
-		echo -e "  $(RED)✗$(RESET) pipx fehlt: $(YELLOW)https://pipx.pypa.io$(RESET)" >&2; exit 1; }
-	@if output=$$(pipx install -e --force "$${WORKSPACE}" 2>&1); then \
-		echo -e "  $(GREEN)✓$(RESET) $${PACKAGE_CMDS// /, } aus $${WORKSPACE}"; \
+	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io" ERR >&2; exit 1; }
+	@$(STATUS); if output=$$(pipx install -e --force "$${WORKSPACE}" 2>&1); then \
+		status ✓ "$${PACKAGE_CMDS// /, } aus $${WORKSPACE}" OK; \
 	else \
 		printf '%s\n' "$$output" >&2; \
-		echo -e "  $(RED)✗$(RESET) pipx install fehlgeschlagen" >&2; exit 1; \
+		status ✗ "pipx install fehlgeschlagen" ERR >&2; exit 1; \
 	fi
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: $(VENV_REQUIREMENTS)
-	@command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { echo -e "  $(RED)✗$(RESET) $${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
+	@$(STATUS); command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { status ✗ "$${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
 	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
-	@$(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
-		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml aus dem lokalen BashLib-Repo" >&2; \
+	@$(STATUS); $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
+		status ✗ "Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml aus dem lokalen BashLib-Repo" ERR >&2; \
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
@@ -202,8 +190,8 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 # Prüf-Targets richten nichts ein; setup ist der einzige Weg (worktree_setup).
 .PHONY: require-setup
 require-setup:
-	@$(MAKE) --no-print-directory -q $(VENV)/.installed 2>/dev/null || { \
-		echo -e "  $(RED)✗$(RESET) Nicht eingerichtet oder veraltet: $(YELLOW)make setup$(RESET)" >&2; \
+	@$(STATUS); $(MAKE) --no-print-directory -q $(VENV)/.installed 2>/dev/null || { \
+		status ✗ "Nicht eingerichtet oder veraltet: make setup" ERR >&2; \
 		exit 1; }
 
 # ─── Status ──────────────────────────────────────────────────────────────────
@@ -254,14 +242,14 @@ lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* | xargs shellcheck
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
-	@echo -e "  $(GREEN)✓$(RESET) Lint sauber"
+	@$(STATUS); status ✓ "Lint sauber" OK
 
 # Löscht nur Erzeugtes (Caches, Reste von Paket-Builds); .venv bleibt.
 .PHONY: clean
 clean: ## Caches und Build-Reste löschen; .venv bleibt
 	@find src tests -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf {} +
 	@rm -rf .pytest_cache .ruff_cache build
-	@echo -e "  $(GREEN)✓$(RESET) aufgeräumt"
+	@$(STATUS); status ✓ "aufgeräumt" OK
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
