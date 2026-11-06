@@ -73,6 +73,11 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
 export HELP_FILES = $(value MAKEFILE_LIST)
 
+# Kopfzeilen ohne Theme: ohne BashLib und mit einer BashLib vor showMakeHeader
+# (vor v0.7.0), deren showMakeHelp --project noch nicht kennt.
+PLAIN_HEADER = echo; echo "Please use \`make <target>' where <target> is one of"; echo; \
+	echo "Project: $${PROJECT_NAME}"
+
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
 # docs/development.md. showMakeHelp (make.lib.sh) gibt mit --project die
 # Kopfzeilen im Theme aus und füllt {major}, {minor} und
@@ -85,11 +90,12 @@ help: ## Alle verfügbaren Befehle anzeigen
 		source "$${BASH_LIBS}/make.lib.sh"; \
 		bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
 			&& printf '%s=%s → %s' "$$1" "$$ver" "$$next" || printf '%s=der nächsten Version' "$$1"; }; \
-		showMakeHelp --project "$${PROJECT_NAME}" \
+		if declare -F showMakeHeader >/dev/null; then set -- --project "$${PROJECT_NAME}"; \
+		else $(PLAIN_HEADER); set --; fi; \
+		showMakeHelp "$$@" \
 			--set "$$(bump major)" --set "$$(bump minor)" --set "$$(bump patch)" $${HELP_FILES}; \
 	else \
-		echo; echo "Please use \`make <target>' where <target> is one of"; echo; \
-		echo "Project: $${PROJECT_NAME}"; \
+		$(PLAIN_HEADER); \
 		$(PLAIN_HELP); \
 	fi
 

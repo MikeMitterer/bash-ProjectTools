@@ -714,6 +714,21 @@ testHilfeUndHintsUeberMakeLib() {
     assertOutputContains "$(printf 'Diese Arbeitskopie\tmake install')" "hints: Zeilen als Beschriftung<TAB>Wert"
     command rm -rf -- "${lib}"
 
+    # BashLib mit make.lib.sh, aber ohne showMakeHeader und --project (v0.6.0):
+    # help faellt auf die schlichte Kopfzeile zurueck statt zu scheitern.
+    mkdir -p "${lib}"
+    command cp -- "${BASH_LIBS}"/*.lib.sh "${lib}/"
+    # shellcheck disable=SC2016  # Der Rumpf gilt erst in der Stub-BashLib
+    printf '\nunset -f showMakeHeader\nshowMakeHelp() { [[ $1 == --project ]] && { echo "showMakeHelp: --project ist nicht lesbar" >&2; return 1; }; echo "OLD-HELP $*"; }\n' \
+        >> "${lib}/make.lib.sh"
+    MAKE_ENV=(BASH_LIBS="${lib}")
+    runMake help
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "help mit make.lib.sh ohne --project: Exit 0"
+    assertOutputContains "OLD-HELP --set major=" "help ohne --project: showMakeHelp ohne --project"
+    assertEquals "1" "$(grep -c 'Please use `make <target>' <<< "${output}")" "help ohne --project: schlichte Kopfzeile"
+    command rm -rf -- "${lib}"
+
     MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
     runMake help
     assertEquals "1" "$(grep -c 'Please use `make <target>' <<< "${output}")" "help mit BashLib: Kopfzeile genau einmal"
