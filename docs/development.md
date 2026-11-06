@@ -68,7 +68,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 
 | Befehl | Zweck |
 |---|---|
-| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher |
+| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`semVerNext` aus BashLib, ohne BashLib „der nächsten Version“) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
 | `make hints` | Repo-Link, Installationsbefehle und Tipps |
 | `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren; die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
@@ -79,8 +79,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make docs-check` | Nur die Doku-Prüfung |
 | `make status` | Git-Status und offene Blocker-Issues (braucht BashLib) |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make version` | Version aus `pyproject.toml` und letzten Tag zeigen (braucht BashLib) |
-| `make tags` | Die letzten zehn Tags mit Nachricht |
+| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` (braucht BashLib) |
+| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht (braucht BashLib) |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release über [`release`](tools/release.md), nur auf master: Version erhöhen, taggen, `CHANGELOG.md` committen, develop vorspulen, ohne Push; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab) |
 

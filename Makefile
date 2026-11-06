@@ -76,20 +76,23 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 export HELP_FILES = $(value MAKEFILE_LIST)
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
-# docs/development.md. Platzhalter {name} füllt HELP_VALUES (awk), die Version
-# liest help mit readProjectVersion.
+# docs/development.md. Die Platzhalter {major}, {minor} und {patch} der tag-*
+# füllt semVerNext aus BashLib mit „<jetzt> → <danach>“, ohne BashLib ein
+# lesbarer Ersatz; kurz gehalten, damit tag-minor auch bei 99.99.99 → 99.100.0
+# in 100 Zeichen passt.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
 	@echo
 	@echo "Please use \`make <$(THEME_COLOR_GROUP)target$(RESET)>' where <target> is one of"
 	@echo
 	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
-	@set -o pipefail; \
-	 VER=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null); \
+	@set -o pipefail; source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null; \
+	 bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
+	   && printf '%s → %s' "$$ver" "$$next" || printf 'der nächsten Version'; }; \
 	 grep -hE '^(##@|[a-zA-Z0-9_-]+:.*?##[RD]? )' $${HELP_FILES} | \
-	  awk -v ver="$$VER" 'BEGIN {FS = ":.*##[RD]? "; $(HELP_VALUES)}; \
+	  awk -v major="$$(bump major)" -v minor="$$(bump minor)" -v patch="$$(bump patch)" 'BEGIN {FS = ":.*##[RD]? "}; \
 	    { desc = $$2; sub(/ — Maintainer$$/, " $(MAINTAINER_MARK)", desc); \
-	      for (k in value) gsub("\\{" k "\\}", value[k], desc) }; \
+	      gsub(/\{major\}/, major, desc); gsub(/\{minor\}/, minor, desc); gsub(/\{patch\}/, patch, desc) }; \
 	    /^##@/ { printf "\n$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)%s$(RESET)\n", substr($$0, 4); next }; \
 	    /##D /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_DANGER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
 	    /##R /  { printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_SERVER)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc; next }; \
@@ -146,7 +149,7 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
 # Ohne `##`: nicht in der Hilfe, läuft aber als Abhängigkeit von status,
-# version und tag-*.
+# version, tags und tag-*.
 .PHONY: precheck
 precheck:
 	$(require_bash_libs)
@@ -263,40 +266,27 @@ clean: ## Caches und Build-Reste löschen; .venv bleibt
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
 # Nach versioning-conventions (templates/versioning.mk): Die Version steht in
-# pyproject.toml; lesen und erhöhen nur über BashLib (readProjectVersion,
-# semVerBump). Den Ablauf eines Releases beschreibt docs/development.md.
+# pyproject.toml; lesen, anzeigen und erhöhen nur über BashLib
+# (showProjectVersion, showReleaseTags, semVerNext, semVerBump). Den Ablauf
+# eines Releases beschreibt docs/development.md.
 
 ##@ Versionierung
 
 .PHONY: version
-version: precheck ## Version in pyproject.toml und letzter Tag — Maintainer
+version: precheck ## Version in pyproject.toml und letzter Release-Tag — Maintainer
 	@echo
-	@VER=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null); \
-	 [[ -z "$$VER" ]] && VER='nicht gesetzt'; \
-	 TAG=$$(git describe --tags --abbrev=0 2>/dev/null || echo 'kein Tag'); \
-	 echo "    $(YELLOW)version$(RESET)      = $(BLUE)$$VER$(RESET)"; \
-	 echo "    $(YELLOW)git tag$(RESET)      = $(BLUE)$$TAG$(RESET)"
+	@source "$${BASH_LIBS}/tools.lib.sh" && showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: ## Die letzten 10 Tags mit Nachricht
+tags: precheck ## Die letzten 10 Release-Tags mit Nachricht — Maintainer
 	@echo
-	@git tag --sort=-version:refname -n1 | head -10 | \
-	  awk '{printf "    $(BLUE)%-28s$(RESET) $(GREEN)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
+	@source "$${BASH_LIBS}/tools.lib.sh" && showReleaseTags 10
 	@echo
 
 .PHONY: changelog
 changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
 	@"$${PROJECT_TOOLS}/bash/changelog.sh" --generate
-
-# Platzhalter {major}, {minor} und {patch} der Hilfe: „<jetzt> → <danach>“ aus der
-# Version, die help mit readProjectVersion liest; gerechnet wie semVerBump.
-# Kurz gehalten, damit tag-minor auch bei 99.99.99 → 99.100.0 in 100 Zeichen passt.
-HELP_VALUES += if (ver ~ /^[0-9]+\.[0-9]+\.[0-9]+$$/ && split(ver, v, ".") == 3) { \
-	  value["major"] = ver " → " (v[1] + 1) ".0.0"; \
-	  value["minor"] = ver " → " v[1] "." (v[2] + 1) ".0"; \
-	  value["patch"] = ver " → " v[1] "." v[2] "." (v[3] + 1) } \
-	else { value["major"] = value["minor"] = value["patch"] = "der nächsten Version" };
 
 .PHONY: tag-major tag-minor tag-patch
 tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
