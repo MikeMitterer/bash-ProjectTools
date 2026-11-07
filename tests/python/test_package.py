@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -266,10 +267,21 @@ def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
 
 
 def test_docs_check_without_deno_fails_clearly(installed: Path, tmp_path: Path) -> None:
-    """Ohne deno im PATH und ohne deno-Paket: klare Meldung, Exit-Code ungleich 0."""
+    """Ohne deno im PATH und ohne deno-Paket: klare Meldung, Exit-Code ungleich 0.
+
+    Der PATH behält nur die Bash 5 aus dem PATH des Laufs; /bin/bash ist auf macOS 3.2.
+    """
     (tmp_path / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
+    bash_dir = tmp_path / "bash5"
+    bash_dir.mkdir()
+    (bash_dir / "bash").symlink_to(shutil.which("bash") or "bash")
     result = run(
-        installed, "docs-check", "--run", cwd=tmp_path, PATH="/usr/bin:/bin", BASH_LIBS=BASH_LIBS
+        installed,
+        "docs-check",
+        "--run",
+        cwd=tmp_path,
+        PATH=f"{bash_dir}:/usr/bin:/bin",
+        BASH_LIBS=BASH_LIBS,
     )
     assert result.returncode != 0
     assert "Deno nicht gefunden" in result.stderr
