@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from projecttools.ui.colors import Theme
+
 TOOL = Path(__file__).resolve().parents[2] / "src/python/changelog.py"
 
 
@@ -139,7 +141,7 @@ class ChangelogTests(unittest.TestCase):
             self.assertIn("Examples:", result.stdout)
         result = self.run_tool("--generate", "--output", "missing/CHANGELOG.md")
         self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.root / "cache").exists())
+        self.assertFalse((self.root / "cache" / "projecttools").exists())
 
     def test_no_tags_fails_without_writing(self) -> None:
         self.commit("feat: Initial")
@@ -231,7 +233,7 @@ class ChangelogTests(unittest.TestCase):
         marker.write_text("unchanged")
         self.assertEqual(self.run_tool("-g").returncode, 0)
         self.assertEqual(self.run_tool("-g").returncode, 0)
-        self.assertFalse((self.root / "cache").exists())
+        self.assertFalse((self.root / "cache" / "projecttools").exists())
         self.assertEqual(marker.read_text(), "unchanged")
 
     def terminal(self, *args: str) -> tuple[int, str]:
@@ -266,15 +268,17 @@ class ChangelogTests(unittest.TestCase):
         self.git("tag", "v0.1.0")
         status, help_output = self.terminal("-h")
         self.assertEqual(status, 0, help_output)
-        self.assertIn("\x1b[38;5;33m-g | --generate", help_output)
-        self.assertIn("\x1b[38;5;11mOUTPUT", help_output)
-        self.assertIn("\x1b[38;5;10mpython3", help_output)
+        # Farben aus dem Theme von clitheme; wie usageLine die ganze Beschriftung in TARGET.
+        role = Theme().values
+        self.assertIn(f"{role['THEME_COLOR_TARGET']}-g | --generate", help_output)
+        self.assertIn(f"{role['THEME_COLOR_TARGET']}-o | --output OUTPUT", help_output)
+        self.assertIn(f"{role['THEME_COLOR_SUCCESS']}python3", help_output)
         status, output = self.terminal("-g")
         self.assertEqual(status, 0, output)
-        self.assertIn("\x1b[38;5;10m✓", output)
+        self.assertIn(f"{role['THEME_COLOR_SUCCESS']}✓", output)
         status, output = self.terminal("--unknown")
         self.assertEqual(status, 2)
-        self.assertIn("\x1b[38;5;196m✗", output)
+        self.assertIn(f"{role['THEME_COLOR_DANGER']}✗", output)
         self.assertNotIn("Traceback", output)
         self.env["NO_COLOR"] = "1"
         self.assertNotIn("\x1b[", self.terminal("-g")[1])
@@ -304,4 +308,4 @@ class ChangelogTests(unittest.TestCase):
         self.assertIn("python3 changelog.py --dry-run", output)
         self.assertNotIn("--publish", output)
         self.assertNotRegex(output, re.compile(r"\x1b\["))
-        self.assertFalse((self.root / "cache").exists())
+        self.assertFalse((self.root / "cache" / "projecttools").exists())
