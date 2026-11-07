@@ -59,7 +59,7 @@ die übrigen Bash-Skripte brauchen sie.
 
 ## Schnellstart
 
-Voraussetzungen: Bash, Git, Python 3.14 oder neuer und
+Voraussetzungen: Bash 5 (unter macOS aus Homebrew), Git, Python 3.14 oder neuer und
 [pipx](https://pipx.pypa.io/); dazu je Werkzeug, was sein Dokument nennt.
 
 **Installieren** mit festem Release-Tag. Tags folgen dem Schema

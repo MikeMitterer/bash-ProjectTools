@@ -4,3 +4,4 @@
 docs/tools/repo-status.md|src/bash/repo-status.sh|4c3cbf509bc59dc36109b715437086613b4e8272|2026-11-03
 docs/tools/dev-ports.md|src/bash/dev-ports.sh|4c3cbf509bc59dc36109b715437086613b4e8272|2026-11-03
 docs/development.md|Makefile,requirements-dev.txt,scripts|33f54c0535fbb5b96ad36d6924735f02375019e4|2026-11-06
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|6cdf694cfb9f6955c64f4cbbb6a34b97a0a727ff|2026-11-07
