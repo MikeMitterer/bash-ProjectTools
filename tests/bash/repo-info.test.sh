@@ -4,8 +4,7 @@
 #
 # Integrationstests in Wegwerf-Repos: SSH-, HTTPS- und fehlender Remote,
 # Zugangsdaten in der Adresse, ein naeherer deploy-Tag neben dem v-Tag und
-# boesartige Werte, die in Makefile-Rezepten nichts ausfuehren duerfen. Laeuft
-# auch ohne BashLib.
+# boesartige Werte, die in Makefile-Rezepten nichts ausfuehren duerfen.
 #
 # Verwendung:
 #   ./tests/bash/repo-info.test.sh --run
@@ -95,10 +94,10 @@ teardownRepo() {
     fixture=""
 }
 
-# Startet repo-info im Repo ohne BashLib; stdout in ${output}, Exit in ${rc}.
+# Startet repo-info im Repo mit BashLib; stdout in ${output}, Exit in ${rc}.
 runInfo() {
     rc=0
-    output="$(cd "${repo}" && env -u BASH_LIBS BASH_LIBS=/kein/bashlib "${SCRIPT_UNDER_TEST}" "$@" 2>/dev/null)" || rc=$?
+    output="$(cd "${repo}" && BASH_LIBS="${BASH_LIBS}" "${SCRIPT_UNDER_TEST}" "$@" 2>/dev/null)" || rc=$?
 }
 
 setRemote() {
