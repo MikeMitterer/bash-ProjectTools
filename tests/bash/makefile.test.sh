@@ -385,6 +385,8 @@ testKeineEigeneLogik() {
     if sed -n '/^\(help\|info\|hints\):/,/^$/p' "${makefile}" | grep -qE 'awk|printf|sed'; then
         found+="awk/printf/sed in help/info/hints "
     fi
+    # Version und Release-Tags kommen aus make.lib.sh, nicht ueber tools.lib.sh (T-43).
+    grep -qF 'BASH_LIBS}/tools.lib.sh' "${makefile}" && found+="tools.lib.sh statt make.lib.sh "
     assertEquals "" "${found% }" "Makefile: keine eigene Ausgabe- oder Versionslogik"
 }
 

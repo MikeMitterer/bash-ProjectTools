@@ -7,8 +7,7 @@ Die Farben kommen heute aus zwei Quellen:
 - **Makefile und Bash-Skripte:** Das Makefile kennt kein eigenes Theme.
   `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib
   aus (`make.lib.sh`, `cli.lib.sh`). BashLib holt Farben und Abstände von
-  clitheme (`CLI_THEME`). Ohne clitheme ist die Ausgabe farblos. BashLib ist
-  Voraussetzung.
+  clitheme (`CLI_THEME`). BashLib und clitheme sind Voraussetzung.
 - **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
   `dockerhub-readme`) verwenden `src/python/projecttools/ui/colors.py` mit eigener Palette und den
   Themes `classic` (Standard), `ocean`, `earth`, `night`, `mono`, `sunset`,
