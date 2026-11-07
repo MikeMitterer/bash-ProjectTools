@@ -8,8 +8,9 @@ eine interne Kennung soll nicht mehr in der Nutzerdoku stehen. Eine Regel in
 `docs-check.sh` prüft alle Nutzerdokumente bei jedem Lauf, etwa als Teil von
 `make test`.
 
-Voraussetzung: Deno 2; als pipx-Paket installiert (Befehl `docs-check`, siehe
-[README](../../README.de.md#schnellstart)) bringt ProjectTools Deno mit. Fehlt
+Voraussetzung: Deno 2 und BashLib; als pipx-Paket installiert (Befehl
+`docs-check`, siehe [README](../../README.de.md#schnellstart)) bringt
+ProjectTools beide mit. Fehlt
 Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. Farben und
 Abstände kommen von clitheme (`clitheme export --json`), das Voraussetzung ist;
 die Zeilen sehen aus wie die der Bash-Werkzeuge im selben Theme. Über den
@@ -166,7 +167,7 @@ KNOWN_VARIABLES=(
 
 # Make-Targets, die kein Makefile im Projekt enthält, je optional mit "|<grund>".
 KNOWN_MAKE_TARGETS=(
-    "dev-up|aus MakeLib, über .libs/MakeLib eingebunden"
+    "dev-up|aus MakeLib"
 )
 
 # Optional: Code, dessen gelesene Umgebungsvariablen dokumentiert sein müssen.
@@ -262,14 +263,14 @@ vollständige Prüfung.
 
 **Bekannte Variablen (`KNOWN_VARIABLES`):** Eine Variable in
 Code-Formatierung, die in keiner versionierten Datei vorkommt, ergibt einen
-Hinweis. Stammt sie aus einer eingebundenen, nicht versionierten Bibliothek
-(etwa unter `.libs/`) oder ist sie ein allgemeiner Standard wie `NO_COLOR`,
+Hinweis. Stammt sie aus einer eingebundenen Bibliothek außerhalb des Repos
+oder ist sie ein allgemeiner Standard wie `NO_COLOR`,
 gehört sie hierher, damit derselbe Hinweis nicht bei jedem Lauf wiederkommt.
 
 **Bekannte Make-Targets (`KNOWN_MAKE_TARGETS`):** `make ZIEL` in der Doku
 muss im Makefile des Verzeichnisses stehen, in dem der Befehl läuft. Ein
-Target aus einer eingebundenen, nicht versionierten Bibliothek (etwa MakeLib
-unter `.libs/`) findet die Prüfung dort nicht. Steht es hier, gilt es in jedem
+Target aus einer eingebundenen Bibliothek außerhalb des Repos (etwa MakeLib)
+findet die Prüfung dort nicht. Steht es hier, gilt es in jedem
 Verzeichnis mit Makefile als vorhanden; alle anderen fehlenden Targets meldet
 die Prüfung weiter. Je Eintrag `"TARGET|grund"`, etwa
 `"dev-up|aus MakeLib"`.

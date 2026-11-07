@@ -22,7 +22,7 @@ direkte Aufruf aus einer Arbeitskopie über `PROJECT_TOOLS`.
 |---|---|---|
 | BashLib | Wiederverwendbare Bash-Funktionen | `source` über `BASH_LIBS` |
 | BashTools | Werkzeuge unabhängig von Projekten | Deploy nach `/usr/local/bin` |
-| **ProjectTools** | Projektbezogene Entwicklungs-Skripte | `pipx install` mit Version; sonst direkt über `PROJECT_TOOLS` oder den Symlink `.libs/ProjectTools` |
+| **ProjectTools** | Projektbezogene Entwicklungs-Skripte | `pipx install` mit Version; sonst direkt über `PROJECT_TOOLS` |
 
 ## Übersicht
 
@@ -52,8 +52,8 @@ diesen Skripten.
 | [`py-run.sh`](docs/tools/py-run.md) | — (nur über `PROJECT_TOOLS`) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
 
 Die Bash-Skripte liegen unter `src/bash/`, die Python-Werkzeuge unter
-`src/python/`. `dev-ports.sh` und `docs-check.sh` laufen auch ohne BashLib,
-die übrigen Bash-Skripte brauchen sie.
+`src/python/`. `repo-info.sh` läuft auch ohne BashLib, die übrigen Bash-Skripte brauchen
+sie.
 
 [↑ Übersicht](#übersicht)
 
@@ -80,8 +80,8 @@ projecttools --version
 
 Danach stehen die Befehle aus der [Werkzeug-Tabelle](#werkzeuge) im PATH, dazu
 `projecttools`, das ohne Argument alle Befehle auflistet, je Befehl eine
-Zeile. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `.libs/` und
-`PROJECT_TOOLS` braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
+Zeile. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `PROJECT_TOOLS`
+braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib.
 
 **Aktualisieren:** `pipx install --force` mit dem neuen vollen Tag aufrufen.
@@ -90,12 +90,11 @@ Wer an ProjectTools arbeitet, installiert die Arbeitskopie mit `make install`
 im Checkout (`pipx install -e`); Änderungen an den Skripten wirken dann ohne
 Neuinstallation.
 
-**Ohne Installation** zeigt `PROJECT_TOOLS` auf `src/` dieses Repos. Ein
-Projekt legt zusätzlich den Symlink `.libs/ProjectTools` an und setzt im
-Makefile:
+**Ohne Installation** zeigt `PROJECT_TOOLS` aus der Umgebung auf `src/`
+einer Arbeitskopie dieses Repos:
 
-```makefile
-PROJECT_TOOLS ?= $(WORKSPACE)/.libs/ProjectTools/src
+```bash
+export PROJECT_TOOLS=/path/to/ProjectTools/src
 ```
 
 Ein Skript braucht im Projekt-Root einmal seine Config und läuft dann direkt.
@@ -108,8 +107,7 @@ Am Beispiel des Repo-Status:
 
 Installiert heißen dieselben Aufrufe `repo-status --example` und
 `repo-status --show`. Wie die Skripte in Make-Targets eingebunden werden,
-steht im jeweiligen Werkzeug-Dokument. Die Projektkopie von `setup-libs.sh`,
-die `.libs/ProjectTools` anlegt, ist durch die Installation abgelöst.
+steht im jeweiligen Werkzeug-Dokument.
 
 [↑ Übersicht](#übersicht)
 

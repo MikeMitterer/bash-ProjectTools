@@ -6,8 +6,8 @@
 # aus der lokalen Datei gelesen und ausschließlich an Docker Hub gesendet.
 #
 # Verwendung (öffentlicher Bash-Einstieg richtet die Werkzeugumgebung ein):
-#   .libs/ProjectTools/src/bash/dockerhub-readme.sh --preview --ref master
-#   .libs/ProjectTools/src/bash/dockerhub-readme.sh --publish --ref master -r user/repo
+#   "${PROJECT_TOOLS}/bash/dockerhub-readme.sh" --preview --ref master
+#   "${PROJECT_TOOLS}/bash/dockerhub-readme.sh" --publish --ref master -r user/repo
 #   make push
 # ------------------------------------------------------------------------------
 """Lokaler Veröffentlichungsweg für die Docker-Hub-Repository-Übersicht."""

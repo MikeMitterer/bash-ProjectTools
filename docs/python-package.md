@@ -12,7 +12,7 @@ Für Python-Skripte in anderen Projekten das Paket in deren eigener venv
 installieren:
 
 ```bash
-.venv/bin/python -m pip install -e ./.libs/ProjectTools
+.venv/bin/python -m pip install -e /pfad/zu/ProjectTools
 ```
 
 Das zieht BashLib und Deno als Abhängigkeiten mit; wer nur die Python-Module

@@ -41,7 +41,7 @@
 
 set -uo pipefail
 
-BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)}"
+BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
 if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
 
