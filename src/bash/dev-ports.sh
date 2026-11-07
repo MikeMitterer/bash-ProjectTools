@@ -221,14 +221,14 @@ processCommand() {
     echo "${_PROGRAM##*/}${_COMMAND#"${_PROGRAM}"}"
 }
 
-# Prueft, ob ein Prozess dem aufrufenden Benutzer gehoert.
+# Gibt die UID eines Prozesses aus; leer, wenn er beendet ist oder gerade endet.
+# ps sieht auch Prozesse anderer Benutzer (kill -0 kann sie nicht von beendeten
+# unterscheiden).
 #
 # Params:
 #   $1 - PID
-isOwnProcess() {
-    local _UID
-    _UID="$(ps -o uid= -p "$1" 2>/dev/null | tr -d ' ' || true)"
-    [[ -n "${_UID}" && "${_UID}" == "$(id -u)" ]]
+processUid() {
+    ps -o uid= -p "$1" 2>/dev/null | tr -d ' ' || true
 }
 
 # Prueft, ob ein Verzeichnis im Projekt liegt.
@@ -464,11 +464,17 @@ releasePort() {
     echo -e "  ${YELLOW}●${NC} ${_PORT} belegt"
     local _TARGETS=()
     local _SKIPPED=0
-    local _PID _CWD
+    local _PID _CWD _UID
     for _PID in "${_PIDS[@]}"; do
         _CWD="$(processCwd "${_PID}")"
         describeProcess "${_PID}" "${_CWD}"
-        if ! isOwnProcess "${_PID}"; then
+        # Ein gleichzeitiger Aufruf kann den Prozess seit listenerPids beendet
+        # haben; ps meldet dann keine UID. Das ist kein fremder Benutzer. Die UID
+        # wird genau einmal gelesen, sonst bliebe zwischen zwei ps-Aufrufen ein Fenster.
+        _UID="$(processUid "${_PID}")"
+        if [[ -z "${_UID}" ]]; then
+            echo -e "        ${GREEN}✓${NC} inzwischen beendet"
+        elif [[ "${_UID}" != "$(id -u)" ]]; then
             echo -e "        ${RED}✗${NC} gehoert einem anderen Benutzer — nicht beendet"
             _SKIPPED=1
         elif ! isInsideProject "${_CWD}" && [[ "${ANY_DIR}" != true ]]; then
@@ -485,6 +491,11 @@ releasePort() {
     done
 
     if [[ ${#_TARGETS[@]} -eq 0 ]]; then
+        # Nichts zu beenden: frei, wenn nichts uebersprungen wurde und keiner mehr lauscht.
+        if [[ "${_SKIPPED}" -eq 0 && -z "$(listenerPids "${_PORT}")" ]]; then
+            echo -e "      ${GREEN}✓${NC} ${_PORT} frei"
+            return 0
+        fi
         return 1
     fi
     # Ein uvicorn-Reloader und sein Worker lauschen beide; der Worker steht

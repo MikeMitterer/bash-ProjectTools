@@ -34,7 +34,9 @@ dev-ports.sh --kill --port 8000                # nur ein Port, ohne Config
 ```
 
 `--kill` lässt sich beliebig oft aufrufen, auch gleichzeitig. Ist nichts mehr
-zu tun, meldet es die Ports als frei und endet mit Exit-Code 0.
+zu tun, meldet es die Ports als frei und endet mit Exit-Code 0. Hat ein
+gleichzeitiger Aufruf einen Prozess schon beendet, steht dort „inzwischen
+beendet“; Prozesse anderer Benutzer bleiben weiterhin unberührt.
 
 [↑ Übersicht](#übersicht)
 
