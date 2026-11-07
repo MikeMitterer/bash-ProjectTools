@@ -167,21 +167,6 @@ isValidPort() {
     [[ "$1" =~ ^[0-9]+$ ]] && (( 10#$1 >= 1 && 10#$1 <= 65535 ))
 }
 
-# Liest stdin zeilenweise in das Array mit dem uebergebenen Namen — Ersatz fuer
-# "mapfile -t", das es erst ab Bash 4 gibt (macOS: /bin/bash 3.2). Leere
-# Eingabe ergibt ein leeres Array.
-#
-# Params:
-#   $1 - Name des Ziel-Arrays (nur interne, feste Namen — wird per eval gesetzt)
-readLinesInto() {
-    local -r _ARRAY="$1"
-    local _LINE
-    eval "${_ARRAY}=()"
-    while IFS= read -r _LINE || [[ -n "${_LINE}" ]]; do
-        eval "${_ARRAY}+=(\"\${_LINE}\")"
-    done
-}
-
 # Gibt die PIDs aller Prozesse aus, die auf dem Port lauschen (eine je Zeile).
 #
 # Params:
@@ -328,7 +313,7 @@ showPorts() {
     showOvermind
     for _PORT in "${PORTS[@]}"; do
         local _PIDS=()
-        readLinesInto _PIDS < <(listenerPids "${_PORT}")
+        mapfile -t _PIDS < <(listenerPids "${_PORT}")
         if [[ ${#_PIDS[@]} -eq 0 ]]; then
             printThemeStatus "✓" "${_PORT} frei" OK
             continue
@@ -386,7 +371,7 @@ PY
 # Zeigt overmind-Reste dieses Projekts.
 showOvermind() {
     local _PIDS=()
-    readLinesInto _PIDS < <(overmindPids)
+    mapfile -t _PIDS < <(overmindPids)
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
         printThemeStatus "✓" "overmind laeuft nicht" OK
     else
@@ -408,7 +393,7 @@ showOvermind() {
 #   0 wenn nichts mehr laeuft, 1 sonst
 releaseOvermind() {
     local _PIDS=()
-    readLinesInto _PIDS < <(overmindPids)
+    mapfile -t _PIDS < <(overmindPids)
     local _TARGETS=()
     local _PID
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
@@ -418,10 +403,10 @@ releaseOvermind() {
         for _PID in "${_PIDS[@]}"; do
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
             local _DESCENDANTS=()
-            readLinesInto _DESCENDANTS < <(descendantPids "${_PID}")
+            mapfile -t _DESCENDANTS < <(descendantPids "${_PID}")
             _TARGETS+=(${_DESCENDANTS[@]+"${_DESCENDANTS[@]}"} "${_PID}")
         done
-        readLinesInto _TARGETS < <(printf '%s\n' "${_TARGETS[@]}" | awk '!SEEN[$0]++')
+        mapfile -t _TARGETS < <(printf '%s\n' "${_TARGETS[@]}" | awk '!SEEN[$0]++')
     fi
 
     if [[ "${DRY_RUN}" == true ]]; then
@@ -456,7 +441,7 @@ releaseOvermind() {
 releasePort() {
     local -r _PORT="$1"
     local _PIDS=()
-    readLinesInto _PIDS < <(listenerPids "${_PORT}")
+    mapfile -t _PIDS < <(listenerPids "${_PORT}")
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
         printThemeStatus "✓" "${_PORT} ist frei" OK
         return 0
@@ -483,7 +468,7 @@ releasePort() {
             _SKIPPED=1
         else
             local _DESCENDANTS=()
-            readLinesInto _DESCENDANTS < <(descendantPids "${_PID}")
+            mapfile -t _DESCENDANTS < <(descendantPids "${_PID}")
             _TARGETS+=(${_DESCENDANTS[@]+"${_DESCENDANTS[@]}"} "${_PID}")
             if [[ ${#_DESCENDANTS[@]} -gt 0 ]]; then
                 printNestedStatus 6 "ℹ" "mit ${#_DESCENDANTS[@]} Kindprozess(en): ${_DESCENDANTS[*]}" HINT
@@ -501,7 +486,7 @@ releasePort() {
     fi
     # Ein uvicorn-Reloader und sein Worker lauschen beide; der Worker steht
     # dann als Lauscher und als Kind in der Liste.
-    readLinesInto _TARGETS < <(printf '%s\n' "${_TARGETS[@]}" | awk '!SEEN[$0]++')
+    mapfile -t _TARGETS < <(printf '%s\n' "${_TARGETS[@]}" | awk '!SEEN[$0]++')
     if [[ "${DRY_RUN}" == true ]]; then
         printNestedStatus 4 "ℹ" "Dry-Run — wuerde beenden: ${_TARGETS[*]}" HINT
         return "${_SKIPPED}"
