@@ -101,8 +101,8 @@ def run_command(arguments: list[str]) -> bool:
 def minimum_python() -> tuple[int, int]:
     """Mindestversion aus requires-python, der einzigen Quelle.
 
-    In der Arbeitskopie und über .libs-Links liegt pyproject.toml zwei Ebenen
-    über diesem Skript, im installierten Paket steht der Wert in den Paketdaten.
+    In der Arbeitskopie liegt pyproject.toml zwei Ebenen über diesem Skript,
+    im installierten Paket steht der Wert in den Paketdaten.
     """
     pyproject = ROOT.parents[1] / "pyproject.toml"
     if pyproject.is_file():

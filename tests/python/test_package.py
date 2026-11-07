@@ -1,7 +1,7 @@
 """ProjectTools als pip-Paket: Befehle, Version, Paketdaten und Editable-Install.
 
 Installiert in temporäre venvs ohne Abhängigkeiten (--no-deps); BashLib kommt
-dabei aus BASH_LIBS bzw. dem DevBash-Baum, deno aus dem PATH. Braucht
+dabei aus BASH_LIBS bzw. bashlib-path der .venv, deno aus dem PATH. Braucht
 Python 3.14 oder neuer und Zugriff auf setuptools über den Paketindex oder den pip-Cache.
 """
 
@@ -33,7 +33,10 @@ COMMANDS = [
     "repo-info",
     "tag-version",
 ]
-BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
+BASH_LIBS = (
+    os.environ.get("BASH_LIBS")
+    or subprocess.check_output([str(ROOT / ".venv/bin/bashlib-path")], text=True).strip()
+)
 
 
 def pip(venv: Path, *arguments: str) -> None:
@@ -152,6 +155,8 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/python/locales/de/LC_MESSAGES/dockerhub_readme.mo",
         "projecttools/tools/python/locales/de/LC_MESSAGES/py_run.mo",
         "projecttools/tools/deno/docs-check.ts",
+        "projecttools/tools/deno/clitheme/mod.ts",
+        "projecttools/tools/deno/clitheme/deno.json",
         "projecttools/tools/python/changelog.py",
         "projecttools/tools/python/locales/de/LC_MESSAGES/changelog.mo",
     ]:
@@ -255,7 +260,7 @@ def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "README.md").write_text("# Demo\n\nText.\n", encoding="utf-8")
     (tmp_path / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
-    result = run(installed, "docs-check", "--run", cwd=tmp_path)
+    result = run(installed, "docs-check", "--run", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "keine Probleme" in result.stdout
 
@@ -263,7 +268,9 @@ def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
 def test_docs_check_without_deno_fails_clearly(installed: Path, tmp_path: Path) -> None:
     """Ohne deno im PATH und ohne deno-Paket: klare Meldung, Exit-Code ungleich 0."""
     (tmp_path / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
-    result = run(installed, "docs-check", "--run", cwd=tmp_path, PATH="/usr/bin:/bin")
+    result = run(
+        installed, "docs-check", "--run", cwd=tmp_path, PATH="/usr/bin:/bin", BASH_LIBS=BASH_LIBS
+    )
     assert result.returncode != 0
     assert "Deno nicht gefunden" in result.stderr
     assert "pipx" in result.stderr

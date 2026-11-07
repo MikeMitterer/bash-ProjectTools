@@ -22,7 +22,7 @@ from a working copy via `PROJECT_TOOLS` remains possible.
 |---|---|---|
 | BashLib | Reusable Bash functions | `source` via `BASH_LIBS` |
 | BashTools | Tools independent of projects | Deploy to `/usr/local/bin` |
-| **ProjectTools** | Project-related development scripts | `pipx install` with a version; otherwise directly via `PROJECT_TOOLS` or the symlink `.libs/ProjectTools` |
+| **ProjectTools** | Project-related development scripts | `pipx install` with a version; otherwise directly via `PROJECT_TOOLS` |
 
 ## Contents
 
@@ -52,8 +52,7 @@ scripts.
 | [`py-run.sh`](docs/tools/py-run.md) | — (only via `PROJECT_TOOLS`) | Start Python tools, with their own venv if needed | — |
 
 The Bash scripts live in `src/bash/`, the Python tools in `src/python/`.
-`dev-ports.sh` and `docs-check.sh` also run without BashLib; the other Bash
-scripts need it.
+`repo-info.sh` also runs without BashLib; the other Bash scripts need it.
 
 [↑ Contents](#contents)
 
@@ -80,8 +79,8 @@ projecttools --version
 
 Afterwards the commands from the [tool table](#tools) are on the PATH, plus
 `projecttools`, which without arguments lists all commands, one line each.
-The package brings BashLib and Deno as dependencies; it needs neither
-`.libs/` nor `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
+The package brings BashLib and Deno as dependencies; it does not need
+`PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib.
 
 **Update:** run `pipx install --force` with the new full tag. `pipx upgrade`
@@ -90,12 +89,11 @@ ProjectTools itself, install the working copy with `make install` in the
 checkout (`pipx install -e`); changes to the scripts then take effect without
 reinstalling.
 
-**Without installation**, `PROJECT_TOOLS` points to `src/` of this repo. A
-project also creates the symlink `.libs/ProjectTools` and sets in its
-Makefile:
+**Without installation**, `PROJECT_TOOLS` from the environment points to
+`src/` of a working copy of this repo:
 
-```makefile
-PROJECT_TOOLS ?= $(WORKSPACE)/.libs/ProjectTools/src
+```bash
+export PROJECT_TOOLS=/path/to/ProjectTools/src
 ```
 
 A script needs its config in the project root once and then runs directly.
@@ -108,8 +106,7 @@ Using the repo status as an example:
 
 Installed, the same calls are `repo-status --example` and
 `repo-status --show`. How the scripts are wired into Make targets is
-described in each tool document. The project copy of `setup-libs.sh`, which
-creates `.libs/ProjectTools`, is superseded by the installation.
+described in each tool document.
 
 [↑ Contents](#contents)
 

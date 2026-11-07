@@ -14,16 +14,15 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   stehen nur in `pyproject.toml`, die Befehle in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
 - **Ohne Installation** — Konsum direkt via `PROJECT_TOOLS`-Env-Variable
-  (`~/.ci.machine.bashrc` → `.../ProjectTools/src`) bzw. `.libs/ProjectTools`-Symlink
-  in den Projekten
+  (`~/.ci.machine.bashrc` → `.../ProjectTools/src`)
 
 ## Konventionen
 
 - Config-Naming: `.$(basename "$0" .sh).conf` im CWD, Override `--config` —
   Details im `code-conventions`-Skill (Abschnitt „Config-Datei — Name folgt dem Script-Namen")
-- BashLib-Einbindung via `BASH_LIBS`; Fallback **logisch** aufgelöst
-  (`$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)`, kein `pwd -P`) — funktioniert
-  direkt im DevBash-Baum und über Projekt-Symlinks
+- BashLib-Einbindung via `BASH_LIBS`, sonst `bashlib-path` (BashLib per pipx):
+  `BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"`; kein Pfad relativ
+  zum Skript und keine `.libs`-Links
 - Kein Argument → `--help`; shellcheck-clean; kebab-case-Dateinamen
 
 ## Tools
@@ -47,6 +46,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   Tests: `tests/bash/tag-version.test.sh --run`
 - `src/bash/docs-check.sh` — Nutzerdokumente gegen das Projekt prüfen (Config:
   `.docs-check.conf.sh`, alle Schlüssel in [docs/tools/docs-check.md](docs/tools/docs-check.md#format-docs-checkconfsh)). Die Prüfung liegt in
-  `src/deno/docs-check.ts` und liest nie Dateien mit Zugangsdaten. Tests:
-  `deno test --allow-read --allow-write --allow-run=git,deno tests/deno/docs-check.test.ts`
+  `src/deno/docs-check.ts` und liest nie Dateien mit Zugangsdaten; die Ausgabe läuft über das
+  auslagerbare Package `src/deno/clitheme/` (Theme von clitheme). Tests:
+  `deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts`
   und `tests/bash/docs-check.test.sh --run`

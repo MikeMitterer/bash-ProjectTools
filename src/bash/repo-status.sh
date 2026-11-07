@@ -24,12 +24,12 @@
 
 set -euo pipefail
 
-# Logische Pfadaufloesung beibehalten (kein pwd -P) — der Fallback muss auch
-# ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
-BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)}"
+# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
+BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
-if [[ "${__COLORS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/colors.lib.sh";  fi
-if [[ "${__TOOLS_LIB__:=""}"   == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";   fi
+# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
+# clitheme ein (printThemeStatus, printThemeValue, usageLine, themeStyle, …).
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 # Er gilt nur fuer Hilfe und Tipps, die Config folgt immer dem Script-Namen.
@@ -72,10 +72,9 @@ usage() {
     usageLine "-c | --config " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
     usageLine "-e | --example" "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
     usageLine "-h | --help   " "Diese Hilfe anzeigen"
-    echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Status anzeigen:    ${GREEN}${APPNAME} --show${NC}"
-    echo -e "    Config anlegen:     ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
+    printThemeHeading "Hints"
+    printThemeValue "Status anzeigen" "${APPNAME} --show"
+    printThemeValue "Config anlegen" "${APPNAME} --example > ${CONFIG_DISPLAY}"
     echo
 }
 
@@ -171,7 +170,7 @@ loadConfig() {
 #   $1 - Pfad zum Repo
 #
 # Returns:
-#   Formatierter Status-String (coloriert)
+#   Status-String mit Theme-Farben als Escape-Text (nur an themeStyle geben)
 getLocalStatus() {
     local repo_path="$1"
 
@@ -181,9 +180,9 @@ getLocalStatus() {
     if [[ -n "${dirty_files}" ]]; then
         local file_count
         file_count=$(echo "${dirty_files}" | wc -l | tr -d ' ')
-        echo -e "${RED}✗ ${file_count} unkommitiert${NC}"
+        themeInline "${THEME_COLOR_DANGER}" "✗ ${file_count} unkommitiert" ""
     else
-        echo -e "${GREEN}✓ clean${NC}"
+        themeInline "${THEME_COLOR_SUCCESS}" "✓ clean" ""
     fi
 }
 
@@ -193,7 +192,7 @@ getLocalStatus() {
 #   $1 - Pfad zum Repo
 #
 # Returns:
-#   Formatierter Status-String (coloriert), leer wenn kein Remote
+#   Status-String mit Theme-Farben als Escape-Text (nur an themeStyle geben)
 getRemoteStatus() {
     local repo_path="$1"
 
@@ -202,19 +201,19 @@ getRemoteStatus() {
     behind=$(git -C "${repo_path}" rev-list --count "HEAD..@{upstream}" 2>/dev/null || true)
 
     if [[ -z "${ahead}" ]]; then
-        echo -e "${YELLOW}kein Remote${NC}"
+        themeInline "${THEME_COLOR_WARNING}" "kein Remote" ""
         return
     fi
 
     if [[ "${ahead}" == "0" && "${behind}" == "0" ]]; then
-        echo -e "${GREEN}✓ aktuell${NC}"
+        themeInline "${THEME_COLOR_SUCCESS}" "✓ aktuell" ""
         return
     fi
 
     local status_parts=()
-    [[ "${ahead}"  != "0" ]] && status_parts+=("${YELLOW}↑ ${ahead} ahead${NC}")
-    [[ "${behind}" != "0" ]] && status_parts+=("${RED}↓ ${behind} behind${NC}")
-    echo -e "${status_parts[*]}"
+    [[ "${ahead}"  != "0" ]] && status_parts+=("$(themeInline "${THEME_COLOR_WARNING}" "↑ ${ahead} ahead" "")")
+    [[ "${behind}" != "0" ]] && status_parts+=("$(themeInline "${THEME_COLOR_DANGER}" "↓ ${behind} behind" "")")
+    printf '%s' "${status_parts[*]}"
 }
 
 # Gibt die Tabellen-Kopfzeile aus.
@@ -223,14 +222,15 @@ printHeader() {
     separator_name="$(repeat '-' "${COL_WIDTH_NAME}")"
     separator_local="$(repeat '-' "${COL_WIDTH_LOCAL}")"
 
-    local fmt_header fmt_separator
-    fmt_header="    ${YELLOW}%-*s  %-*s  %s${NC}\n"
+    local header fmt_separator
+    header="$(printf '%-*s  %-*s  %s' \
+        "${COL_WIDTH_NAME}" "Repo" "${COL_WIDTH_LOCAL}" "Lokal" "Remote")"
     fmt_separator="    %-*s  %-*s  %s\n"
 
     echo ""
-    # shellcheck disable=SC2059
-    printf "${fmt_header}" \
-        "${COL_WIDTH_NAME}" "Repo" "${COL_WIDTH_LOCAL}" "Lokal" "Remote"
+    printf '    '
+    themeStyle "${header}" "${THEME_COLOR_GROUP}"
+    printf '\n'
     # shellcheck disable=SC2059
     printf "${fmt_separator}" \
         "${COL_WIDTH_NAME}" "${separator_name}" \
@@ -278,9 +278,15 @@ printRepoRow() {
     local repo_name="$1"
     local repo_path="$2"
 
+    # Name auf Spaltenbreite auffuellen, dann escapen: die Theme-Helfer geben mit %b aus
+    local name_column
+    name_column="$(themeEscape "$(printf '%-*s' "${COL_WIDTH_NAME}" "${repo_name}")")"
+
     if ! isCheckout "${repo_path}"; then
-        printf "    ${BLUE}%-${COL_WIDTH_NAME}s${NC}  ${YELLOW}%s${NC}\n" \
-            "${repo_name}" "nicht ausgecheckt"
+        printf '    '
+        themeStyle "${name_column}  $(themeInline "${THEME_COLOR_WARNING}" "nicht ausgecheckt" "")" \
+            "${THEME_COLOR_TARGET}"
+        printf '\n'
         return
     fi
 
@@ -295,8 +301,10 @@ printRepoRow() {
     pad_len=$(( COL_WIDTH_LOCAL - ${#visible_text} ))
     padding="$(repeat ' ' "${pad_len}")"
 
-    printf "    ${BLUE}%-${COL_WIDTH_NAME}s${NC}  %b%s  %b\n" \
-        "${repo_name}" "${local_status}" "${padding}" "${remote_status}"
+    # Name in der Rolle TARGET; die Status-Teile bringen ihre Farbe selbst mit
+    printf '    '
+    themeStyle "${name_column}  ${local_status}${padding}  ${remote_status}" "${THEME_COLOR_TARGET}"
+    printf '\n'
 }
 
 # Gibt die Status-Tabelle aller konfigurierten Repos aus.
@@ -338,23 +346,28 @@ printIssues() {
         return
     fi
 
-    echo -e "  ${YELLOW}Offene Issues (blocker / high-priority)${NC}"
+    printThemeHeading "Offene Issues (blocker / high-priority)"
     echo ""
 
     while IFS= read -r issue; do
-        local number title labels_str label_color
+        local number title labels_str label_color number_column label_column
         number=$(echo "${issue}" | jq -r '.number')
         title=$(echo "${issue}"  | jq -r '.title')
         labels_str=$(echo "${issue}" | jq -r '[.labels[].name] | join(", ")')
 
         if echo "${labels_str}" | grep -q "blocker"; then
-            label_color="${RED}"
+            label_color="${THEME_COLOR_DANGER}"
         else
-            label_color="${YELLOW}"
+            label_color="${THEME_COLOR_WARNING}"
         fi
 
-        printf "    ${BLUE}#%-4s${NC}  %b%-12s${NC}  %s\n" \
-            "${number}" "${label_color}" "[${labels_str}]" "${title}"
+        # Werte von gh erst auffuellen, dann escapen (Ausgabe mit %b)
+        number_column="$(themeEscape "$(printf '#%-4s' "${number}")")"
+        label_column="$(themeEscape "$(printf '%-12s' "[${labels_str}]")")"
+        printf '    '
+        themeStyle "${number_column}  $(themeInline "${label_color}" "${label_column}" "")  $(themeEscape "${title}")" \
+            "${THEME_COLOR_TARGET}"
+        printf '\n'
     done < <(echo "${issues}" | jq -c '.')
 
     echo ""
@@ -378,7 +391,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -c|--config)
             if [[ $# -lt 2 ]]; then
-                echo -e "${RED}Fehler: --config braucht einen Dateinamen${NC}" >&2
+                printThemeStatus "✗" "--config braucht einen Dateinamen" ERR >&2
                 exit 1
             fi
             config_file="$2"
@@ -393,7 +406,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            echo -e "${RED}Unbekannte Option: $1${NC}" >&2
+            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
             usage
             exit 1
             ;;
@@ -408,8 +421,8 @@ fi
 
 if ! loadConfig "${config_file}"; then
     {
-        echo -e "${RED}Fehler:${NC} Config '${config_file}' nicht gefunden oder ohne Repo-Eintraege."
-        echo -e "Vorlage anlegen: ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
+        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden oder ohne Repo-Eintraege; Vorlage anlegen:" ERR
+        printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
     } >&2
     exit 1
 fi

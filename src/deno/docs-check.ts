@@ -77,10 +77,13 @@
  * Kategorie, Zeilen, was nicht stimmt und was zu tun ist. Kategorien:
  * „Problem“ (Exit-Code 1), „Hinweis“ (ein Mensch entscheidet, kein Fehler), „Ungeprüft“
  * (Befehle eines Ökosystems, das das Skript nicht kennt), „Info“ (nur mit
- * --verbose). --config-name nennt die Config in der Kopfzeile.
+ * --verbose). --config-name nennt die Config in der Kopfzeile. Farben und
+ * Abstände kommen von clitheme (Package ./clitheme, wie BashLib cli.lib.sh).
  *
- * Tests: deno test --allow-read --allow-write --allow-run=git,deno tests/deno/docs-check.test.ts
+ * Tests: deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts
  */
+
+import { type Role, Theme } from "./clitheme/mod.ts";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -1580,9 +1583,10 @@ const KIND_LABELS: Record<ChangeCandidate["kind"], string> = {
 };
 
 /** Gibt den Bericht für Menschen aus. */
-function printChangeReport(report: ChangeReport, paint: (code: string, text: string) => string) {
+function printChangeReport(report: ChangeReport, theme: Theme) {
+  const paint: Paint = (role, text) => theme.style(text, role);
   console.log(
-    paint("1", `Doku-Abgleich ${report.base}..${report.head}`) +
+    theme.heading(`Doku-Abgleich ${report.base}..${report.head}`) +
       `: ${count(report.codeFiles.length, "Codedatei", "Codedateien")} geändert, ` +
       `${count(report.changedDocs.length, "Dokument", "Dokumente")} geändert` +
       (report.changedDocs.length ? ` (${report.changedDocs.join(", ")})` : ""),
@@ -1596,18 +1600,22 @@ function printChangeReport(report: ChangeReport, paint: (code: string, text: str
   for (const status of order) {
     const group = report.candidates.filter((candidate) => candidate.status === status);
     if (!group.length) continue;
-    console.log(`\n${paint(status === "open" ? "33" : "1", titles[status])}\n`);
+    console.log(theme.heading(titles[status]));
     for (const candidate of group) {
       const where = candidate.hits.slice(0, 4).map((hit) =>
         `${hit.file}:${hit.line}${hit.changed ? " (geändert)" : ""}`
       ).join(", ") +
         (candidate.hits.length > 4 ? ` (+${candidate.hits.length - 4})` : "");
       console.log(
-        `  ${KIND_LABELS[candidate.kind].padEnd(14)} ${candidate.name.slice(0, 70)}` +
+        `${theme.values.THEME_INDENT_GROUP}${
+          paint(status === "open" ? "WARNING" : "DESC", KIND_LABELS[candidate.kind].padEnd(14))
+        } ${candidate.name.slice(0, 70)}` +
           `  ← ${candidate.sources.slice(0, 2).join(", ")}`,
       );
       if (where) {
-        console.log(`  ${" ".repeat(14)} Doku: ${where}`);
+        console.log(
+          paint("HINT", `${theme.values.THEME_INDENT_GROUP}${" ".repeat(14)} Doku: ${where}`),
+        );
       }
     }
   }
@@ -1923,8 +1931,9 @@ export function acknowledge(
   results: DependencyResult[],
   paths: string[],
   existing: Ack[],
-  paint: (code: string, text: string) => string = (_code, text) => text,
+  paint: Paint = (_role, text) => text,
   now = Date.now(),
+  indent = "  ",
 ): number {
   const wanted = paths.map(normalize);
   const matches = (path: string, dependent: string) =>
@@ -1961,7 +1970,7 @@ export function acknowledge(
   }
   for (const result of accepted) {
     console.log(
-      `  ${paint("32", "✓")} ${result.dependency.dependent}   quittiert für Stand ${
+      `${indent}${paint("SUCCESS", "✓")} ${result.dependency.dependent}   quittiert für Stand ${
         result.base!.commit!.slice(0, 7)
       } von ${result.dependency.base}`,
     );
@@ -1970,10 +1979,12 @@ export function acknowledge(
     const why = result.dependency.maxLagDays === 0
       ? "gehört in denselben Commit wie die Basis; neu erzeugen oder anpassen statt quittieren"
       : "Basis ist uncommittet; erst committen, dann quittieren";
-    console.log(`  ${paint("31", "✗")} ${result.dependency.dependent}   ${paint("31", why)}`);
+    console.log(
+      `${indent}${paint("DANGER", "✗")} ${result.dependency.dependent}   ${paint("DANGER", why)}`,
+    );
   }
   for (const path of unmatched) {
-    console.log(`  ${paint("33", "?")} ${path}   nichts zu quittieren`);
+    console.log(`${indent}${paint("WARNING", "?")} ${path}   nichts zu quittieren`);
   }
   if (!candidates.length && !wanted.length) console.log("Nichts zu quittieren.");
   if (accepted.length) {
@@ -2346,11 +2357,8 @@ const LABELS: Record<Finding["level"], string> = {
   info: "Info",
 };
 
-/** ANSI-Farben nur im Terminal und ohne NO_COLOR. */
-function painter(): (code: string, text: string) => string {
-  const enabled = Deno.stdout.isTerminal() && !Deno.env.get("NO_COLOR");
-  return (code, text) => (enabled ? `\x1b[${code}m${text}\x1b[0m` : text);
-}
+/** Text in einer Rolle des Themes von clitheme. */
+type Paint = (role: Role, text: string) => string;
 
 /** Zahl mit passender Einzahl oder Mehrzahl. */
 function count(value: number, one: string, many: string): string {
@@ -2378,7 +2386,11 @@ function main(args: string[]): number {
     );
     return 2;
   }
-  const paint = painter();
+  const theme = Theme.load();
+  const paint: Paint = (role, text) => theme.style(text, role);
+  const rowIndent = theme.values.THEME_INDENT_GROUP;
+  const notice = theme.notice();
+  if (notice) console.error(notice);
   if (options.changes) {
     if (!options.inputs.length) {
       console.error(
@@ -2402,7 +2414,7 @@ function main(args: string[]): number {
       options.uiCatalogs,
     );
     if (options.json) console.log(JSON.stringify(report, null, 2));
-    else printChangeReport(report, paint);
+    else printChangeReport(report, theme);
     return 0;
   }
   const project = loadProject(options.root);
@@ -2413,7 +2425,7 @@ function main(args: string[]): number {
         .results,
       ...checkDependencies(project.root, options.dependencies, acks),
     ];
-    return acknowledge(project.root, results, options.ack, acks, paint);
+    return acknowledge(project.root, results, options.ack, acks, paint, Date.now(), rowIndent);
   }
   // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem Pfad gelesen.
   // Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
@@ -2451,10 +2463,11 @@ function main(args: string[]): number {
   const checksDocuments = options.inputs.length > 0 || options.linksOnlyInputs.length > 0;
   if (checksDocuments) {
     console.log(
-      paint("1", `Dokumentprüfung: ${count(results.length, "Dokument", "Dokumente")}${source}`),
+      theme.heading(`Dokumentprüfung: ${count(results.length, "Dokument", "Dokumente")}${source}`),
     );
-    if (options.excludes.length) console.log(`Ausgenommen: ${options.excludes.join(", ")}`);
-    console.log();
+    if (options.excludes.length) {
+      console.log(paint("HINT", `${rowIndent}Ausgenommen: ${options.excludes.join(", ")}`));
+    }
   }
   const width = Math.max(
     0,
@@ -2462,25 +2475,27 @@ function main(args: string[]): number {
     ...missing.map(({ input }) => input.length),
   );
   for (const { input, reason } of missing) {
-    console.log(`  ${paint("31", "✗")} ${input.padEnd(width)}   ${paint("31", reason)}`);
+    console.log(
+      `${rowIndent}${paint("DANGER", "✗")} ${input.padEnd(width)}   ${paint("DANGER", reason)}`,
+    );
   }
   for (const { name, findings } of results) {
     const failed = findings.some((finding) => finding.level === "problem");
     const open = findings.some((finding) =>
       finding.level === "check" || finding.level === "unchecked"
     );
-    const mark = failed ? paint("31", "✗") : open ? paint("33", "?") : paint("32", "✓");
-    console.log(`  ${mark} ${name.padEnd(width)}   ${tally(findings)}`);
+    const mark = failed
+      ? paint("DANGER", "✗")
+      : open
+      ? paint("WARNING", "?")
+      : paint("SUCCESS", "✓");
+    console.log(`${rowIndent}${mark} ${name.padEnd(width)}   ${tally(findings)}`);
   }
 
   // Pflichtdateien: je Eintrag die gefundenen Dateien oder warum keine zählt.
   const requiredResults = checkRequired(project, options.required);
   if (requiredResults.length) {
-    console.log(
-      `${checksDocuments ? "\n" : ""}${
-        paint("1", `Pflichtdateien: ${requiredResults.length}${source}`)
-      }\n`,
-    );
+    console.log(theme.heading(`Pflichtdateien: ${requiredResults.length}${source}`));
     const entryWidth = Math.max(...requiredResults.map((result) => result.required.entry.length));
     for (const { required, found, failure } of requiredResults) {
       const name = required.entry.padEnd(entryWidth);
@@ -2489,11 +2504,11 @@ function main(args: string[]): number {
         const exact = found.length === 1 && found[0] === required.entry.replace(/^\.\//, "");
         const shown = exact ? "vorhanden" : found.slice(0, 3).join(", ") +
           (found.length > 3 ? ` (+${found.length - 3} weitere)` : "");
-        console.log(`  ${paint("32", "✓")} ${name}   ${shown}`);
+        console.log(`${rowIndent}${paint("SUCCESS", "✓")} ${name}   ${shown}`);
         continue;
       }
       console.log(
-        `  ${paint("31", "✗")} ${name}   ${paint("31", failure)}${
+        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${paint("DANGER", failure)}${
           required.reason ? ` · Grund: ${required.reason}` : ""
         }`,
       );
@@ -2502,7 +2517,7 @@ function main(args: string[]): number {
         : failure.includes("Überschrift")
         ? "Eine Überschrift ergänzen, z. B. „# Titel“."
         : "Inhalt ergänzen.";
-      console.log(`${" ".repeat(entryWidth + 7)}→ ${advice}`);
+      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + entryWidth)}→ ${advice}`));
     }
   }
 
@@ -2524,10 +2539,13 @@ function main(args: string[]): number {
     const { dependency, missing, base, dependent, behind, acked, due, overdue } = result;
     const name = label.padEnd(width);
     const reason = dependency.reason ? ` · ${dependency.reason}` : "";
-    const advise = (text: string) => console.log(`${" ".repeat(width + 7)}→ ${text}`);
+    const advise = (text: string) =>
+      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + width)}→ ${text}`));
     if (missing !== undefined) {
       console.log(
-        `  ${paint("31", "✗")} ${name}   ${paint("31", `${missing} fehlt oder ist nicht in git`)}`,
+        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
+          paint("DANGER", `${missing} fehlt oder ist nicht in git`)
+        }`,
       );
       advise(
         `Datei anlegen und committen oder Eintrag in ${
@@ -2537,14 +2555,16 @@ function main(args: string[]): number {
       return;
     }
     if (acked) {
-      console.log(`  ${paint("32", "✓")} ${name}   quittiert am ${acked.date}${reason}`);
+      console.log(
+        `${rowIndent}${paint("SUCCESS", "✓")} ${name}   quittiert am ${acked.date}${reason}`,
+      );
       return;
     }
     if (!behind) {
       console.log(
-        `  ${paint("32", "✓")} ${name}   ${screenshot ? "aktuell" : "nachgezogen"} (${
-          changeLabel(dependent!)
-        })${reason}`,
+        `${rowIndent}${paint("SUCCESS", "✓")} ${name}   ${
+          screenshot ? "aktuell" : "nachgezogen"
+        } (${changeLabel(dependent!)})${reason}`,
       );
       return;
     }
@@ -2557,9 +2577,11 @@ function main(args: string[]): number {
       ? ` · ${overdue ? "überfällig, " : ""}Frist ${new Date(due!).toISOString().slice(0, 10)}`
       : " · gehört in denselben Commit";
     const problem = dependencyProblem(result);
-    const color = problem ? "31" : "33";
+    const color = problem ? "DANGER" : "WARNING";
     console.log(
-      `  ${paint(color, problem ? "✗" : "?")} ${name}   ${paint(color, state + deadline)}${reason}`,
+      `${rowIndent}${paint(color, problem ? "✗" : "?")} ${name}   ${
+        paint(color, state + deadline)
+      }${reason}`,
     );
     const changes = base!.pending
       ? `git diff HEAD -- ${dependency.base.replaceAll(",", " ")}`
@@ -2579,14 +2601,7 @@ function main(args: string[]): number {
 
   const shotCount = screenshots.results.length + screenshots.unaged.length;
   if (options.screenshots.length) {
-    console.log(
-      `\n${
-        paint(
-          "1",
-          `Screenshots: ${shotCount}${source}, verglichen mit dem UI-Code`,
-        )
-      }\n`,
-    );
+    console.log(theme.heading(`Screenshots: ${shotCount}${source}, verglichen mit dem UI-Code`));
     const shotWidth = Math.max(
       0,
       ...screenshots.results.map((result) => result.dependency.dependent.length),
@@ -2596,23 +2611,33 @@ function main(args: string[]): number {
     );
     for (const entry of screenshots.missing) {
       console.log(
-        `  ${paint("31", "✗")} ${entry.images.padEnd(shotWidth)}   ${
-          paint("31", "trifft kein Bild")
+        `${rowIndent}${paint("DANGER", "✗")} ${entry.images.padEnd(shotWidth)}   ${
+          paint("DANGER", "trifft kein Bild")
         }`,
       );
       console.log(
-        `${" ".repeat(shotWidth + 7)}→ Eintrag in SCREENSHOTS korrigieren oder entfernen.`,
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + shotWidth)
+          }→ Eintrag in SCREENSHOTS korrigieren oder entfernen.`,
+        ),
       );
     }
     for (const exclude of screenshots.missingExcludes) {
       console.log(
-        `  ${paint("31", "✗")} ${exclude.padEnd(shotWidth)}   ${
-          paint("31", "fehlt oder ist nicht in git")
+        `${rowIndent}${paint("DANGER", "✗")} ${exclude.padEnd(shotWidth)}   ${
+          paint("DANGER", "fehlt oder ist nicht in git")
         }`,
       );
       console.log(
-        `${" ".repeat(shotWidth + 7)}→ Bild anlegen und committen oder Eintrag in ` +
-          "SCREENSHOTS_EXCLUDE korrigieren.",
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + shotWidth)
+          }→ Bild anlegen und committen oder Eintrag in ` +
+            "SCREENSHOTS_EXCLUDE korrigieren.",
+        ),
       );
     }
     for (const result of screenshots.results) {
@@ -2621,13 +2646,15 @@ function main(args: string[]): number {
     for (const { path, entry } of screenshots.unaged) {
       const reason = entry.reason ? ` · ${entry.reason}` : "";
       console.log(
-        `  ${paint("32", "✓")} ${path.padEnd(shotWidth)}   vorhanden (ohne Altersprüfung)${reason}`,
+        `${rowIndent}${paint("SUCCESS", "✓")} ${
+          path.padEnd(shotWidth)
+        }   vorhanden (ohne Altersprüfung)${reason}`,
       );
     }
   }
 
   if (dependencies.length) {
-    console.log(`\n${paint("1", `Abhängige Dokumente: ${dependencies.length}${source}`)}\n`);
+    console.log(theme.heading(`Abhängige Dokumente: ${dependencies.length}${source}`));
     const pairs = dependencies.map(({ dependency }) =>
       `${dependency.base} → ${dependency.dependent}`
     );
@@ -2640,7 +2667,7 @@ function main(args: string[]): number {
     checkTranslation(project, translation)
   );
   if (translations.length) {
-    console.log(`\n${paint("1", `Sprachfassungen: ${translations.length}${source}`)}\n`);
+    console.log(theme.heading(`Sprachfassungen: ${translations.length}${source}`));
     const pairs = translations.map(({ translation }) =>
       `${translation.original} ↔ ${translation.translation}`
     );
@@ -2648,23 +2675,24 @@ function main(args: string[]): number {
     translations.forEach(({ translation, missing, findings }, index) => {
       const name = pairs[index].padEnd(pairWidth);
       const reason = translation.reason ? ` · ${translation.reason}` : "";
-      const advise = (text: string) => console.log(`${" ".repeat(pairWidth + 7)}→ ${text}`);
+      const advise = (text: string) =>
+        console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + pairWidth)}→ ${text}`));
       if (missing) {
         console.log(
-          `  ${paint("31", "✗")} ${name}   ${
-            paint("31", `${missing} fehlt oder ist nicht in git`)
+          `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
+            paint("DANGER", `${missing} fehlt oder ist nicht in git`)
           }`,
         );
         advise("Datei anlegen und committen oder Eintrag in TRANSLATIONS korrigieren.");
         return;
       }
       if (!findings.length) {
-        console.log(`  ${paint("32", "✓")} ${name}   gleich gegliedert${reason}`);
+        console.log(`${rowIndent}${paint("SUCCESS", "✓")} ${name}   gleich gegliedert${reason}`);
         return;
       }
       console.log(
-        `  ${paint("31", "✗")} ${name}   ${
-          paint("31", count(findings.length, "Abweichung", "Abweichungen"))
+        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
+          paint("DANGER", count(findings.length, "Abweichung", "Abweichungen"))
         }${reason}`,
       );
       for (const finding of findings) advise(finding.message);
@@ -2688,12 +2716,7 @@ function main(args: string[]): number {
   );
   if (options.codeVariables.length) {
     console.log(
-      `\n${
-        paint(
-          "1",
-          `Umgebungsvariablen im Code: ${codeVariables.results.length}${source}`,
-        )
-      }\n`,
+      theme.heading(`Umgebungsvariablen im Code: ${codeVariables.results.length}${source}`),
     );
     const nameWidth = Math.max(
       0,
@@ -2703,68 +2726,88 @@ function main(args: string[]): number {
     );
     for (const entry of codeVariables.missing) {
       console.log(
-        `  ${paint("31", "✗")} ${entry.padEnd(nameWidth)}   ${
-          paint("31", "trifft keine Codedatei")
+        `${rowIndent}${paint("DANGER", "✗")} ${entry.padEnd(nameWidth)}   ${
+          paint("DANGER", "trifft keine Codedatei")
         }`,
       );
       console.log(
-        `${" ".repeat(nameWidth + 7)}→ Eintrag in CODE_VARIABLES korrigieren oder entfernen.`,
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + nameWidth)
+          }→ Eintrag in CODE_VARIABLES korrigieren oder entfernen.`,
+        ),
       );
     }
     for (const { name, readIn, documentedIn, internal } of codeVariables.results) {
       if (documentedIn.length) {
         const shown = documentedIn.slice(0, 3).join(", ") +
           (documentedIn.length > 3 ? ` (+${documentedIn.length - 3} weitere)` : "");
-        console.log(`  ${paint("32", "✓")} ${name.padEnd(nameWidth)}   dokumentiert in ${shown}`);
+        console.log(
+          `${rowIndent}${paint("SUCCESS", "✓")} ${
+            name.padEnd(nameWidth)
+          }   dokumentiert in ${shown}`,
+        );
       } else if (internal !== undefined) {
         console.log(
-          `  ${paint("32", "✓")} ${name.padEnd(nameWidth)}   intern${
+          `${rowIndent}${paint("SUCCESS", "✓")} ${name.padEnd(nameWidth)}   intern${
             internal ? `: ${internal}` : ""
           }`,
         );
       } else {
         console.log(
-          `  ${paint("31", "✗")} ${name.padEnd(nameWidth)}   ${
-            paint("31", "in keinem Dokument genannt")
+          `${rowIndent}${paint("DANGER", "✗")} ${name.padEnd(nameWidth)}   ${
+            paint("DANGER", "in keinem Dokument genannt")
           } · gelesen in ${readIn.slice(0, 2).join(", ")}`,
         );
         console.log(
-          `${
-            " ".repeat(nameWidth + 7)
-          }→ In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.`,
+          paint(
+            "HINT",
+            `${
+              " ".repeat(rowIndent.length + 5 + nameWidth)
+            }→ In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.`,
+          ),
         );
       }
     }
     for (const name of codeVariables.staleInternal) {
       console.log(
-        `  ${paint("33", "?")} ${name.padEnd(nameWidth)}   ${
-          paint("33", "steht in INTERNAL_VARIABLES, der Code liest sie nicht mehr")
+        `${rowIndent}${paint("WARNING", "?")} ${name.padEnd(nameWidth)}   ${
+          paint("WARNING", "steht in INTERNAL_VARIABLES, der Code liest sie nicht mehr")
         }`,
       );
-      console.log(`${" ".repeat(nameWidth + 7)}→ Eintrag aus INTERNAL_VARIABLES entfernen.`);
+      console.log(
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + nameWidth)
+          }→ Eintrag aus INTERNAL_VARIABLES entfernen.`,
+        ),
+      );
     }
   }
 
   // Einzelheiten je Dokument mit Befunden.
-  const colors: Record<Finding["level"], string> = {
-    problem: "31",
-    check: "33",
-    unchecked: "36",
-    info: "90",
+  const colors: Record<Finding["level"], Role> = {
+    problem: "DANGER",
+    check: "WARNING",
+    unchecked: "ACCENT",
+    info: "HINT",
   };
   const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length));
-  const indent = " ".repeat(labelWidth + 4);
+  // Unter dem Text: Einrückung + Kategorie + zwei Leerzeichen.
+  const indent = " ".repeat(rowIndent.length + labelWidth + 2);
   for (const { name, findings } of results) {
     if (!findings.length) continue;
-    console.log(`\n${paint("1", name)}`);
+    console.log(theme.heading(name));
     for (const { lines, level, message, advice } of findings) {
       const where = lines.length
         ? `${lines.length === 1 ? "Zeile" : "Zeilen"} ${lines.join(", ")} · `
         : "";
       console.log(
-        `  ${paint(colors[level], LABELS[level].padEnd(labelWidth))}  ${where}${message}`,
+        `${rowIndent}${paint(colors[level], LABELS[level].padEnd(labelWidth))}  ${where}${message}`,
       );
-      console.log(`${indent}→ ${advice}`);
+      console.log(paint("HINT", `${indent}→ ${advice}`));
     }
   }
 
@@ -2792,8 +2835,8 @@ function main(args: string[]): number {
     all.filter((finding) => finding.level === "check" || finding.level === "unchecked").length +
     codeVariables.staleInternal.length + followers.filter(dependencyOpen).length;
   const verdict = problems
-    ? paint("31", count(problems, "Problem", "Probleme"))
-    : paint("32", "keine Probleme");
+    ? paint("DANGER", count(problems, "Problem", "Probleme"))
+    : paint("SUCCESS", "keine Probleme");
   const checkedText = checked.length > 1
     ? `${checked.slice(0, -1).join(", ")} und ${checked[checked.length - 1]}`
     : checked[0];

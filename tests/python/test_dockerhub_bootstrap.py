@@ -29,7 +29,7 @@ def test_hilfe_und_argumentfehler_installieren_nichts(tmp_path: Path, arguments:
     assert result.returncode == (2 if arguments == ["--unknown"] else 0)
     assert "Traceback" not in result.stderr
     assert not (tmp_path / ".venv").exists()
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 def test_python_hilfe_funktioniert_ohne_installierte_pakete() -> None:
@@ -180,7 +180,7 @@ def test_fehlende_eingaben_stoppen_vor_venv_und_upload(tmp_path: Path, failure: 
     assert ("README" if failure.startswith("readme") else "Token-Datei") in result.stderr
     assert "Traceback" not in result.stderr
     assert not (tmp_path / ".venv").exists()
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 def test_symlink_auf_fremde_venv_wird_nicht_verwendet(tmp_path: Path) -> None:

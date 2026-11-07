@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from projecttools.ui.colors import Theme
 
 SCRIPT = Path(__file__).resolve().parents[2] / "src/bash/dockerhub-readme.sh"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -95,5 +96,5 @@ def test_terminal_error_is_red_without_traceback(tmp_path: Path) -> None:
         ["--preview", "--ref", "master", "--project-dir", str(tmp_path)], environment
     )
     assert status == 1 and "✗" in output and "README" in output
-    assert "\x1b[38;5;196m" in output or "\x1b[31m" in output
+    assert Theme().values["THEME_COLOR_DANGER"] in output
     assert "Traceback" not in output

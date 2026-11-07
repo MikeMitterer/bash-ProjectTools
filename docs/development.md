@@ -24,8 +24,8 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. `.libs/` und ein Klon daneben zählen für das Makefile nicht |
-| clitheme | Optional. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos |
+| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Eine per pipx installierte BashLib geht damit der gepinnten Fassung in der `.venv` vor und muss selbst aktuell gehalten werden |
+| clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
@@ -86,8 +86,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make docs-check` | Nur die Doku-Prüfung |
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` |
-| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht |
+| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
+| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
@@ -146,18 +146,14 @@ Was die Suiten besonders prüfen:
   temporären Git-Repositories und echten temporären venvs.
   **`test_package.py`** baut das pip-Paket, installiert es ohne
   Abhängigkeiten normal und editierbar und ruft die Befehle auf; BashLib kommt
-  dabei aus `BASH_LIBS` oder dem DevBash-Baum, Deno aus dem PATH.
+  dabei aus `BASH_LIBS` oder `bashlib-path` der `.venv`, Deno aus dem PATH.
 
 Für Python-Tests ohne Netz vorher Wheels herunterladen und
 `PIP_NO_INDEX=1 PIP_FIND_LINKS=<wheel-ordner>` setzen.
 
-Der Vergleich der CLI-Themes über alle drei Repos braucht die Pfade zu MakeLib
-und BashLib:
-
-```bash
-THEME_MAKE_LIB=/path/to/MakeLib BASH_LIBS=/path/to/BashLib/src \
-  .venv/bin/python -m pytest tests/python/test_cli_themes.py
-```
+`tests/python/test_cli_themes.py` vergleicht die Python-Ausgabe Byte für Byte
+mit BashLib `cli.lib.sh` im selben Theme; es braucht clitheme und BashLib
+(`BASH_LIBS` oder `bashlib-path` der `.venv`).
 
 Die deutschen gettext-Kataloge liegen unter `src/python/locales/de/`. Nach
 Textänderungen die `.mo`-Datei neu übersetzen:
@@ -212,6 +208,7 @@ erneut bumpen.
 | `src/bash/` | Bash-Skripte; `changelog.sh` und `dockerhub-readme.sh` sind Links auf `py-run.py` |
 | `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` samt Befehlen (`projecttools/cli.py`) |
 | `src/deno/` | Die Prüfung von `docs-check` |
+| `src/deno/clitheme/` | Deno-Package für die Ausgabe im Theme von clitheme (`clitheme export --json`), eigenständig und auslagerbar, mit eigenen Tests |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |
 | `scripts/` | `test-bash.sh` für das Makefile |
 | `docs/` | Diese Seite, die Werkzeug-Dokumente unter `docs/tools/` und weitere Anleitungen |
