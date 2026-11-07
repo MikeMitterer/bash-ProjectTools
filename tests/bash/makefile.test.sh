@@ -181,6 +181,9 @@ testRequireSetup() {
     assertOutputContains "make setup" "require-setup: nennt make setup"
     assertOutputContains "pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@v" \
         "require-setup: nennt pipx install der BashLib mit Tag"
+    # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
+    assertEquals "no" "$([[ "${output}" == *"tools.lib.sh"* ]] && echo yes || echo no)" \
+        "require-setup: ohne BashLib keine rohen Fehler von repo-info"
 }
 
 # pyproject.toml gehoert zu den Abhaengigkeiten der Einrichtung: BashLib und

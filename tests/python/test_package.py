@@ -466,7 +466,7 @@ def test_tag_version_from_package(package: Path, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("option", ["--url", "--release-tag"])
 def test_repo_info_matches_script(package: Path, option: str, tmp_path: Path) -> None:
-    """repo-info gibt als Befehl dieselben Werte aus wie per Pfad, auch ohne BashLib."""
+    """repo-info gibt als Befehl dieselben Werte aus wie per Pfad."""
     for arguments in [
         ["init", "-q", "-b", "master", str(tmp_path)],
         ["-C", str(tmp_path), "config", "user.name", "Test"],
@@ -478,7 +478,7 @@ def test_repo_info_matches_script(package: Path, option: str, tmp_path: Path) ->
     ]:
         subprocess.run(["git", *arguments], check=True)
     script = script_by_path("repo-info", option, cwd=tmp_path)
-    result = run(package, "repo-info", option, cwd=tmp_path, BASH_LIBS="/kein/bashlib")
+    result = run(package, "repo-info", option, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode == script.returncode == 0, result.stdout + result.stderr
     expected = {"--url": "https://github.com/owner/repo\n", "--release-tag": "v1.2.3\n"}
     assert result.stdout == script.stdout == expected[option]

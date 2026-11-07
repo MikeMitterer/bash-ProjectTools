@@ -7,8 +7,8 @@ Release-Tag aus, etwa für `make hints`. Ein Makefile setzt die Werte in seine
 Hinweise, ohne die Ableitung selbst zu kennen. Jede Ausgabe enthält nur
 erlaubte Zeichen, auch der Ersatz, wenn ein Wert fehlt.
 
-Voraussetzung: Git. BashLib ist optional; ohne sie läuft das Skript mit
-schlichter Hilfe. Als pipx-Paket installiert heißt der Befehl `repo-info`
+Voraussetzung: Git und BashLib, wie für die übrigen Bash-Skripte. Als
+pipx-Paket installiert heißt der Befehl `repo-info`
 (siehe [README](../../README.de.md#schnellstart)).
 
 ## Übersicht
