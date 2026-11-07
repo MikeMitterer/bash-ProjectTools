@@ -257,7 +257,7 @@ def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "README.md").write_text("# Demo\n\nText.\n", encoding="utf-8")
     (tmp_path / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
-    result = run(installed, "docs-check", "--run", cwd=tmp_path)
+    result = run(installed, "docs-check", "--run", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "keine Probleme" in result.stdout
 
@@ -265,7 +265,9 @@ def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
 def test_docs_check_without_deno_fails_clearly(installed: Path, tmp_path: Path) -> None:
     """Ohne deno im PATH und ohne deno-Paket: klare Meldung, Exit-Code ungleich 0."""
     (tmp_path / ".docs-check.conf.sh").write_text('DOCS=("README.md")\n', encoding="utf-8")
-    result = run(installed, "docs-check", "--run", cwd=tmp_path, PATH="/usr/bin:/bin")
+    result = run(
+        installed, "docs-check", "--run", cwd=tmp_path, PATH="/usr/bin:/bin", BASH_LIBS=BASH_LIBS
+    )
     assert result.returncode != 0
     assert "Deno nicht gefunden" in result.stderr
     assert "pipx" in result.stderr

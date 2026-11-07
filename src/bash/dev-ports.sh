@@ -41,27 +41,9 @@ set -euo pipefail
 # ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
 BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" 2>/dev/null && pwd || true)}"
 
-# ProjectTools ist oeffentlich, BashLib nicht. Damit `make dev-down` auch in
-# einem frischen Klon funktioniert, laeuft das Script ohne BashLib weiter —
-# dann mit einfachen Farben statt des gemeinsamen Themes.
-if [[ -r "${BASH_LIBS}/colors.lib.sh" && -r "${BASH_LIBS}/tools.lib.sh" ]]; then
-    if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
-    if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
-else
-    RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-    BLUE='\033[0;34m'; LIGHT_BLUE='\033[1;34m'; CYAN='\033[0;36m'; NC='\033[0m'
-
-    # Ersatz fuer usageLine aus BashLib: Option und Beschreibung in Spalten.
-    #
-    # Params:
-    #   $1 - Option(en), z.B. "-s | --status"
-    #   $2 - Beschreibung
-    usageLine() {
-        local _OPTIONS="$1"
-        _OPTIONS="${_OPTIONS%"${_OPTIONS##*[![:space:]]}"}"
-        printf '       %-22s %b\n' "${_OPTIONS}" "$2"
-    }
-fi
+# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
+# clitheme ein (printThemeStatus, printThemeValue, usageLine, …).
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 # Er gilt nur fuer Hilfe und Tipps, die Config folgt immer dem Script-Namen.
@@ -102,29 +84,38 @@ TIMEOUT=5
 usage() {
     echo
     echo "Usage: ${APPNAME} [ options ]"
-    echo
-    echo -e "\t${BLUE}# Anzeigen -------------------------------------------------------------${NC}"
+    printThemeHeading "Anzeigen"
     usageLine "-s | --status          " "Zeigen, ob und von wem die Ports belegt sind"
-    echo
-    echo -e "\t${BLUE}# Freigeben ------------------------------------------------------------${NC}"
+    printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
     usageLine "-p | --port N          " "Nur diesen Port (mehrfach moeglich, statt Config)"
     usageLine "-a | --any-dir         " "Auch Prozesse ausserhalb des aktuellen Projekts beenden"
-    usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: ${YELLOW}${TIMEOUT}${NC})"
-    echo
-    echo -e "\t${BLUE}# Config / Help --------------------------------------------------------${NC}"
-    usageLine "-c | --config DATEI    " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
+    usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
+    printThemeHeading "Config / Help"
+    usageLine "-c | --config DATEI    " "Alternative Config-Datei (Default: $(themeEscape "${CONFIG_DISPLAY}"))"
     usageLine "-e | --example         " "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
+    printThemeHeading "Hints"
+    printThemeValue "Belegung zeigen" "${APPNAME} --status"
+    printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
+    printThemeValue "Ports freigeben" "${APPNAME} --kill"
+    printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
+    printThemeValue "Config anlegen" "${APPNAME} --example > $(themeEscape "${CONFIG_DISPLAY}")"
     echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Belegung zeigen:     ${GREEN}${APPNAME} --status${NC}"
-    echo -e "    Erst ansehen:        ${GREEN}${APPNAME} --kill --dry-run${NC}"
-    echo -e "    Ports freigeben:     ${GREEN}${APPNAME} --kill${NC}"
-    echo -e "    Einzelner Port:      ${GREEN}${APPNAME} --kill --port 8000${NC}"
-    echo -e "    Config anlegen:      ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
-    echo
+}
+
+# Statuszeile unter einem Port oder Prozess: um $1 Leerzeichen weiter
+# eingerueckt als die Statuszeilen der Ports, damit die Gliederung bleibt.
+#
+# Params:
+#   $1 - zusaetzliche Einrueckung (Leerzeichen)
+#   $2 - Symbol
+#   $3 - Text
+#   $4 - Rolle (OK, WARN, ERR, HINT, …)
+printNestedStatus() {
+    printf '%*s' "$1" ''
+    printThemeStatus "$2" "$3" "$4"
 }
 
 # Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus.
@@ -293,7 +284,7 @@ terminate() {
         _WAITED=$(( _WAITED + 1 ))
     done
     if anyAlive "$@"; then
-        echo -e "      ${YELLOW}⚠${NC} nach ${TIMEOUT}s noch aktiv — SIGKILL"
+        printNestedStatus 4 "⚠" "nach ${TIMEOUT}s noch aktiv — SIGKILL" WARN
         signalAll KILL "$@"
         sleep "${POLL_INTERVAL}"
     fi
@@ -308,7 +299,8 @@ terminate() {
 describeProcess() {
     local -r _PID="$1"
     local -r _CWD="$2"
-    local _WHERE="${YELLOW}ausserhalb des Projekts${NC}: ${_CWD:-unbekannt}"
+    # Leer heisst: ausserhalb des Projekts (in der Rolle WARNING)
+    local _WHERE=""
     if [[ "${_CWD}" == "${PROJECT_DIR}" ]]; then
         _WHERE="im Projekt (Root)"
     elif isInsideProject "${_CWD}"; then
@@ -316,23 +308,33 @@ describeProcess() {
     fi
     local _USER
     _USER="$(ps -o user= -p "${_PID}" 2>/dev/null | tr -d ' ' || true)"
-    echo -e "      PID ${BLUE}${_PID}${NC}  ${_USER:-?}  $(processCommand "${_PID}" | cut -c1-90)"
-    echo -e "        ${_WHERE}"
+    # Einrueckung wie die Statuszeilen darunter (printNestedStatus 4 bzw. 6)
+    printf '%s    PID ' "${THEME_INDENT_GROUP}"
+    themeStyle "${_PID}" "${THEME_COLOR_VALUE}"
+    printf '  %s  %s\n' "${_USER:-?}" "$(processCommand "${_PID}" | cut -c1-90)"
+    printf '%s      ' "${THEME_INDENT_GROUP}"
+    if [[ -n "${_WHERE}" ]]; then
+        printf '%s\n' "${_WHERE}"
+    else
+        themeStyle "ausserhalb des Projekts" "${THEME_COLOR_WARNING}"
+        printf ': %s\n' "${_CWD:-unbekannt}"
+    fi
 }
 
 # Zeigt, ob und von wem die Ports belegt sind.
 showPorts() {
     local _PORT _PID
-    echo -e "${CYAN}▶ Ports in ${PROJECT_DIR}${NC}"
+    themeStyle "▶ Ports in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    echo
     showOvermind
     for _PORT in "${PORTS[@]}"; do
         local _PIDS=()
         readLinesInto _PIDS < <(listenerPids "${_PORT}")
         if [[ ${#_PIDS[@]} -eq 0 ]]; then
-            echo -e "  ${GREEN}✓${NC} ${_PORT} frei"
+            printThemeStatus "✓" "${_PORT} frei" OK
             continue
         fi
-        echo -e "  ${YELLOW}●${NC} ${_PORT} belegt"
+        printThemeStatus "●" "${_PORT} belegt" WARN
         for _PID in "${_PIDS[@]}"; do
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
         done
@@ -387,16 +389,16 @@ showOvermind() {
     local _PIDS=()
     readLinesInto _PIDS < <(overmindPids)
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
-        echo -e "  ${GREEN}✓${NC} overmind laeuft nicht"
+        printThemeStatus "✓" "overmind laeuft nicht" OK
     else
-        echo -e "  ${YELLOW}●${NC} overmind laeuft"
+        printThemeStatus "●" "overmind laeuft" WARN
         local _PID
         for _PID in "${_PIDS[@]}"; do
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
         done
     fi
     if isStaleOvermindSocket; then
-        echo -e "  ${YELLOW}⚠${NC} verwaiste ${OVERMIND_SOCKET##*/} — blockiert den naechsten Start"
+        printThemeStatus "⚠" "verwaiste ${OVERMIND_SOCKET##*/} — blockiert den naechsten Start" WARN
     fi
 }
 
@@ -411,9 +413,9 @@ releaseOvermind() {
     local _TARGETS=()
     local _PID
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
-        echo -e "  ${GREEN}✓${NC} overmind laeuft nicht"
+        printThemeStatus "✓" "overmind laeuft nicht" OK
     else
-        echo -e "  ${YELLOW}●${NC} overmind laeuft"
+        printThemeStatus "●" "overmind laeuft" WARN
         for _PID in "${_PIDS[@]}"; do
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
             local _DESCENDANTS=()
@@ -424,8 +426,8 @@ releaseOvermind() {
     fi
 
     if [[ "${DRY_RUN}" == true ]]; then
-        [[ ${#_TARGETS[@]} -gt 0 ]] && echo -e "      ${BLUE}ℹ${NC} Dry-Run — wuerde beenden: ${_TARGETS[*]}"
-        isStaleOvermindSocket && echo -e "      ${BLUE}ℹ${NC} Dry-Run — wuerde ${OVERMIND_SOCKET##*/} entfernen"
+        [[ ${#_TARGETS[@]} -gt 0 ]] && printNestedStatus 4 "ℹ" "Dry-Run — wuerde beenden: ${_TARGETS[*]}" HINT
+        isStaleOvermindSocket && printNestedStatus 4 "ℹ" "Dry-Run — wuerde ${OVERMIND_SOCKET##*/} entfernen" HINT
         return 0
     fi
 
@@ -434,13 +436,13 @@ releaseOvermind() {
     fi
     if isStaleOvermindSocket; then
         rm -f "${OVERMIND_SOCKET}"
-        echo -e "      ${GREEN}✓${NC} verwaiste ${OVERMIND_SOCKET##*/} entfernt"
+        printNestedStatus 4 "✓" "verwaiste ${OVERMIND_SOCKET##*/} entfernt" OK
     fi
     if [[ ${#_TARGETS[@]} -gt 0 ]] && anyAlive "${_TARGETS[@]}"; then
-        echo -e "      ${RED}✗${NC} overmind laeuft weiterhin"
+        printNestedStatus 4 "✗" "overmind laeuft weiterhin" ERR
         return 1
     fi
-    [[ ${#_TARGETS[@]} -gt 0 ]] && echo -e "      ${GREEN}✓${NC} overmind beendet"
+    [[ ${#_TARGETS[@]} -gt 0 ]] && printNestedStatus 4 "✓" "overmind beendet" OK
     return 0
 }
 
@@ -457,11 +459,11 @@ releasePort() {
     local _PIDS=()
     readLinesInto _PIDS < <(listenerPids "${_PORT}")
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
-        echo -e "  ${GREEN}✓${NC} ${_PORT} ist frei"
+        printThemeStatus "✓" "${_PORT} ist frei" OK
         return 0
     fi
 
-    echo -e "  ${YELLOW}●${NC} ${_PORT} belegt"
+    printThemeStatus "●" "${_PORT} belegt" WARN
     local _TARGETS=()
     local _SKIPPED=0
     local _PID _CWD _UID
@@ -473,19 +475,19 @@ releasePort() {
         # wird genau einmal gelesen, sonst bliebe zwischen zwei ps-Aufrufen ein Fenster.
         _UID="$(processUid "${_PID}")"
         if [[ -z "${_UID}" ]]; then
-            echo -e "        ${GREEN}✓${NC} inzwischen beendet"
+            printNestedStatus 6 "✓" "inzwischen beendet" OK
         elif [[ "${_UID}" != "$(id -u)" ]]; then
-            echo -e "        ${RED}✗${NC} gehoert einem anderen Benutzer — nicht beendet"
+            printNestedStatus 6 "✗" "gehoert einem anderen Benutzer — nicht beendet" ERR
             _SKIPPED=1
         elif ! isInsideProject "${_CWD}" && [[ "${ANY_DIR}" != true ]]; then
-            echo -e "        ${RED}✗${NC} nicht beendet — ${GREEN}--any-dir${NC} erlaubt es"
+            printNestedStatus 6 "✗" "nicht beendet — $(themeAccent --any-dir "${THEME_COLOR_DANGER}") erlaubt es" ERR
             _SKIPPED=1
         else
             local _DESCENDANTS=()
             readLinesInto _DESCENDANTS < <(descendantPids "${_PID}")
             _TARGETS+=(${_DESCENDANTS[@]+"${_DESCENDANTS[@]}"} "${_PID}")
             if [[ ${#_DESCENDANTS[@]} -gt 0 ]]; then
-                echo -e "        ${BLUE}ℹ${NC} mit ${#_DESCENDANTS[@]} Kindprozess(en): ${_DESCENDANTS[*]}"
+                printNestedStatus 6 "ℹ" "mit ${#_DESCENDANTS[@]} Kindprozess(en): ${_DESCENDANTS[*]}" HINT
             fi
         fi
     done
@@ -493,7 +495,7 @@ releasePort() {
     if [[ ${#_TARGETS[@]} -eq 0 ]]; then
         # Nichts zu beenden: frei, wenn nichts uebersprungen wurde und keiner mehr lauscht.
         if [[ "${_SKIPPED}" -eq 0 && -z "$(listenerPids "${_PORT}")" ]]; then
-            echo -e "      ${GREEN}✓${NC} ${_PORT} frei"
+            printNestedStatus 4 "✓" "${_PORT} frei" OK
             return 0
         fi
         return 1
@@ -502,17 +504,17 @@ releasePort() {
     # dann als Lauscher und als Kind in der Liste.
     readLinesInto _TARGETS < <(printf '%s\n' "${_TARGETS[@]}" | awk '!SEEN[$0]++')
     if [[ "${DRY_RUN}" == true ]]; then
-        echo -e "      ${BLUE}ℹ${NC} Dry-Run — wuerde beenden: ${_TARGETS[*]}"
+        printNestedStatus 4 "ℹ" "Dry-Run — wuerde beenden: ${_TARGETS[*]}" HINT
         return "${_SKIPPED}"
     fi
 
     terminate "${_TARGETS[@]}" || true
 
     if [[ -z "$(listenerPids "${_PORT}")" ]]; then
-        echo -e "      ${GREEN}✓${NC} ${_PORT} frei"
+        printNestedStatus 4 "✓" "${_PORT} frei" OK
         return 0
     fi
-    echo -e "      ${RED}✗${NC} ${_PORT} weiterhin belegt"
+    printNestedStatus 4 "✗" "${_PORT} weiterhin belegt" ERR
     return 1
 }
 
@@ -523,15 +525,20 @@ releasePort() {
 releaseAll() {
     local _FAILED=0
     local _PORT
-    echo -e "${CYAN}▶ Ports freigeben in ${PROJECT_DIR}${NC}"
+    themeStyle "▶ Ports freigeben in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    echo
     # Zuerst overmind: Sonst koennte er beendete Apps neu starten.
     releaseOvermind || _FAILED=1
     for _PORT in "${PORTS[@]}"; do
         releasePort "${_PORT}" || _FAILED=1
     done
     if [[ "${_FAILED}" -ne 0 ]]; then
-        echo -e "\n${RED}Nicht alle Ports sind frei.${NC}" >&2
-        echo -e "${YELLOW}Tipp:${NC} ${GREEN}${APPNAME} --status${NC} zeigt, wer sie belegt.\n" >&2
+        {
+            echo
+            printThemeStatus "✗" "Nicht alle Ports sind frei; wer sie belegt, zeigt:" ERR
+            printThemeHint "${APPNAME} --status"
+            echo
+        } >&2
     fi
     return "${_FAILED}"
 }
@@ -541,7 +548,11 @@ requireTools() {
     local _TOOL
     for _TOOL in lsof pgrep ps; do
         if ! command -v "${_TOOL}" >/dev/null 2>&1; then
-            echo -e "\n${RED}Fehler:${NC} ${_TOOL} ist nicht installiert.\n" >&2
+            {
+                echo
+                printThemeStatus "✗" "${_TOOL} ist nicht installiert." ERR
+                echo
+            } >&2
             exit 1
         fi
     done
@@ -555,14 +566,22 @@ resolvePorts() {
     fi
     local _RC=0
     loadConfig || _RC=$?
+    local -r _CONFIG="$(themeEscape "${CONFIG_DISPLAY}")"
+    local _MESSAGE
     case "${_RC}" in
         0) return 0 ;;
-        2) echo -e "\n${RED}Fehler:${NC} ${CONFIG_DISPLAY} nicht gefunden in ${PROJECT_DIR}." >&2 ;;
-        3) echo -e "\n${RED}Fehler:${NC} ${CONFIG_DISPLAY} nennt keine Ports (PORTS ist leer)." >&2 ;;
-        4) echo -e "\n${RED}Fehler:${NC} ${CONFIG_DISPLAY} enthaelt einen ungueltigen Port: ${PORTS[*]}" >&2 ;;
-        *) echo -e "\n${RED}Fehler:${NC} ${CONFIG_DISPLAY} laesst sich nicht laden (rc=${_RC})." >&2 ;;
+        2) _MESSAGE="${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}")." ;;
+        3) _MESSAGE="${_CONFIG} nennt keine Ports (PORTS ist leer)." ;;
+        4) _MESSAGE="${_CONFIG} enthaelt einen ungueltigen Port: $(themeEscape "${PORTS[*]}")" ;;
+        *) _MESSAGE="${_CONFIG} laesst sich nicht laden (rc=${_RC})." ;;
     esac
-    echo -e "${YELLOW}Tipp:${NC} ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC} oder ${GREEN}--port N${NC}\n" >&2
+    # Naechster Schritt in eigener Zeile; --port N ersetzt die Config
+    {
+        echo
+        printThemeStatus "✗" "${_MESSAGE} Config anlegen oder $(themeAccent "--port N" "${THEME_COLOR_DANGER}") angeben:" ERR
+        printThemeHint "${APPNAME} --example > ${_CONFIG}"
+        echo
+    } >&2
     exit 1
 }
 
@@ -576,7 +595,7 @@ parseArgs() {
             -a|--any-dir) ANY_DIR=true ;;
             -p|--port)
                 if [[ $# -lt 2 ]] || ! isValidPort "$2"; then
-                    echo -e "${RED}--port braucht eine Portnummer (1–65535)${NC}" >&2
+                    printThemeStatus "✗" "--port braucht eine Portnummer (1–65535)" ERR >&2
                     exit 1
                 fi
                 CLI_PORTS+=("$2")
@@ -584,7 +603,7 @@ parseArgs() {
                 ;;
             -t|--timeout)
                 if [[ $# -lt 2 || ! "$2" =~ ^[0-9]+$ ]]; then
-                    echo -e "${RED}--timeout braucht eine Zahl in Sekunden${NC}" >&2
+                    printThemeStatus "✗" "--timeout braucht eine Zahl in Sekunden" ERR >&2
                     exit 1
                 fi
                 TIMEOUT="$2"
@@ -592,7 +611,7 @@ parseArgs() {
                 ;;
             -c|--config)
                 if [[ $# -lt 2 ]]; then
-                    echo -e "${RED}--config braucht einen Dateinamen${NC}" >&2
+                    printThemeStatus "✗" "--config braucht einen Dateinamen" ERR >&2
                     exit 1
                 fi
                 CONFIG_NAME="$2"
@@ -601,7 +620,7 @@ parseArgs() {
                 ;;
             -e|--example) printConfigExample; exit 0 ;;
             -h|--help)    usage; exit 0 ;;
-            *) echo -e "${RED}Unbekannte Option: $1${NC}" >&2; usage; exit 1 ;;
+            *) printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2; usage; exit 1 ;;
         esac
         shift
     done
@@ -614,12 +633,12 @@ main() {
     fi
     parseArgs "$@"
     if [[ -z "${ACTION}" ]]; then
-        echo -e "${RED}Keine Aktion — ${GREEN}--status${RED} oder ${GREEN}--kill${RED} angeben${NC}" >&2
+        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
         usage
         exit 1
     fi
     if [[ "${DRY_RUN}" == true && "${ACTION}" != "kill" ]]; then
-        echo -e "${RED}--dry-run gilt nur mit --kill${NC}" >&2
+        printThemeStatus "✗" "--dry-run gilt nur mit --kill" ERR >&2
         exit 1
     fi
     requireTools

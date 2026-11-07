@@ -8,9 +8,8 @@ erreicht sie dann nicht mehr, und der nächste `make dev-up` scheitert mit
 „address in use“. `dev-ports.sh` zeigt, wer die Ports belegt, und beendet
 diese Prozesse samt Kindprozessen.
 
-Voraussetzung: `lsof`. BashLib ist optional; ohne sie läuft das Skript mit
-einfachen Farben. So funktioniert `make dev-down` auch in einem frischen Klon
-eines öffentlichen Projekts. Als pipx-Paket installiert heißt der Befehl
+Voraussetzung: `lsof` und BashLib; Farben und Abstände kommen über BashLib
+aus dem Theme von clitheme. Als pipx-Paket installiert heißt der Befehl
 `dev-ports` (siehe [README](../../README.de.md#schnellstart)); Hilfe und Tipps
 nennen dann diesen Namen.
 

@@ -52,8 +52,8 @@ diesen Skripten.
 | [`py-run.sh`](docs/tools/py-run.md) | — (nur über `PROJECT_TOOLS`) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
 
 Die Bash-Skripte liegen unter `src/bash/`, die Python-Werkzeuge unter
-`src/python/`. `dev-ports.sh` und `docs-check.sh` laufen auch ohne BashLib,
-die übrigen Bash-Skripte brauchen sie.
+`src/python/`. `repo-info.sh` läuft auch ohne BashLib, die übrigen Bash-Skripte brauchen
+sie.
 
 [↑ Übersicht](#übersicht)
 

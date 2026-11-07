@@ -8,8 +8,9 @@ eine interne Kennung soll nicht mehr in der Nutzerdoku stehen. Eine Regel in
 `docs-check.sh` prüft alle Nutzerdokumente bei jedem Lauf, etwa als Teil von
 `make test`.
 
-Voraussetzung: Deno 2; als pipx-Paket installiert (Befehl `docs-check`, siehe
-[README](../../README.de.md#schnellstart)) bringt ProjectTools Deno mit. Fehlt
+Voraussetzung: Deno 2 und BashLib; als pipx-Paket installiert (Befehl
+`docs-check`, siehe [README](../../README.de.md#schnellstart)) bringt
+ProjectTools beide mit. Fehlt
 Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. Farben und
 Abstände kommen von clitheme (`clitheme export --json`), das Voraussetzung ist;
 die Zeilen sehen aus wie die der Bash-Werkzeuge im selben Theme. Über den
