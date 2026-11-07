@@ -84,8 +84,8 @@ MAX_ALERTS=""
 KNOWN_VARIABLES=(
     "NPM_ARGS|Make-Variable im Beispiel-Makefile eines Verbrauchers"
     "DEBUG_SQL|Beispiel im Config-Format von docs-check"
-    "THEME_COLOR_SUCCESS|aus MakeLib colours.mk und BashLib colors.lib.sh"
-    "THEME_COLOR_WARNING|aus MakeLib colours.mk und BashLib colors.lib.sh"
+    "THEME_COLOR_SUCCESS|liest colors.py zusammengesetzt (THEME_COLOR_<Rolle>), docs-check sieht es nicht"
+    "THEME_COLOR_WARNING|liest colors.py zusammengesetzt (THEME_COLOR_<Rolle>), docs-check sieht es nicht"
     "CLI_THEME|liest clitheme (über BashLib cli.lib.sh), nicht dieses Repo"
 )
 
@@ -105,6 +105,7 @@ KNOWN_MAKE_TARGETS=(
 # Dokument aus DOCS stehen; sonst ist das ein Problem. Tests zählen nicht.
 CODE_VARIABLES=(
     "src"
+    "scripts"
 )
 
 # Vom Code gelesen, aber bewusst nicht dokumentiert, je mit "|<grund>".
@@ -185,8 +186,9 @@ DEPENDS_HINT=(
     "src/python/dockerhub-readme.py|docs/tools/dockerhub-readme.md|30|Werkzeug-Dokument"
     "src/python/changelog.py|docs/tools/changelog.md|30|Werkzeug-Dokument"
     "src/python/py-run.py,src/bash/py-run.sh|docs/tools/py-run.md|30|Werkzeug-Dokument"
-    "src/python/projecttools/ui/colors.py|docs/cli-themes.md|30|Theme-Beschreibung"
-    "Makefile,requirements-dev.txt,scripts|docs/development.md|30|Befehle und Einrichten"
+    "src/python/projecttools/ui/colors.py,Makefile,scripts/make-output.sh|docs/cli-themes.md|30|Theme-Beschreibung (Python-Hilfe und Make-Ausgabe)"
+    "Makefile,requirements-dev.txt,pyproject.toml,scripts|docs/development.md|30|Befehle, Einrichten und Voraussetzungen"
+    "pyproject.toml,src/python/projecttools/cli.py|docs/python-package.md|30|Paket, Befehle und Abhängigkeiten"
     "docs/README.template.md|README.md|30|README folgt der Projektvorlage"
     "docs/README.template.md|README.de.md|30|README folgt der Projektvorlage"
 )
