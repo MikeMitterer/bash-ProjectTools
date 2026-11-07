@@ -79,7 +79,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
 | `make hints` | Repo-Link, Installationsbefehle (auch für BashLib) und Tipps |
-| `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren; die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
+| `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren (`installEditablePackage` aus BashLib `make.lib.sh`); die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make lint` | Shellcheck, `deno lint` und Ruff |

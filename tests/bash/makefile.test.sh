@@ -353,11 +353,12 @@ testTagPatchVerknuepftDieSchritte() {
     command rm -rf -- "${project}/.git" "${remote}"
 }
 
-# install installiert diese Arbeitskopie editierbar mit pipx und nennt die
-# Befehle aus [project.scripts]. Ein pipx-Stub protokolliert den Aufruf; eine
+# install ist an installEditablePackage aus BashLib angebunden: pipx install -e
+# --force mit dem Pfad der Arbeitskopie, Exit-Code von pipx. Meldungen und den
+# Fall ohne pipx prueft BashLib. Ein pipx-Stub protokolliert den Aufruf; eine
 # echte Installation laeuft hier nicht.
 testInstallMitPipx() {
-    local bin="${fixture}/stubbin" log="${fixture}/pipx.log" project="${fixture}/project" cmds
+    local bin="${fixture}/stubbin" log="${fixture}/pipx.log" project="${fixture}/project"
     mkdir -p "${bin}"
     # shellcheck disable=SC2016  # $@ und PIPX_RC expandiert erst der Stub
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\necho "pipx-ausgabe"\nexit "${PIPX_RC:-0}"\n' "${log}" \
@@ -368,19 +369,11 @@ testInstallMitPipx() {
     assertEquals "0" "${rc}" "install: Exit 0, wenn pipx gelingt"
     assertEquals "install|-e|--force|${project}" "$(paste -sd'|' "${log}" 2>/dev/null)" \
         "install: pipx install -e --force <Arbeitskopie>"
-    cmds="$(awk -F' *= *' '/^\[/ { s = $0; next } s == "[project.scripts]" && NF > 1 { print $1 }' \
-        "${project}/pyproject.toml" | paste -sd, - | sed 's/,/, /g')"
-    assertOutputContains "${cmds} aus ${project}" "install: nennt alle Befehle aus pyproject.toml samt Pfad"
 
     MAKE_ENV=(PIPX_RC=3)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
     MAKE_ENV=()
     assertFailed "install: Exit ungleich 0, wenn pipx scheitert"
-    assertOutputContains "pipx-ausgabe" "install: zeigt die Ausgabe von pipx"
-
-    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake install
-    assertFailed "install: ohne pipx Abbruch"
-    assertOutputContains "https://pipx.pypa.io" "install: nennt den Weg zu pipx"
     command rm -rf -- "${bin}" "${log}"
 }
 
@@ -395,7 +388,7 @@ testCleanEntferntBuildReste() {
 
 # Das Makefile hat keine eigene Ausgabe- oder Versionslogik: kein MakeLib, kein
 # Theme, kein awk/printf-Rezept fuer help, info und hints, keine von BashLib
-# v0.8 entfernten Funktionen, keine eigene Versionsrechnung.
+# v0.8 entfernten Funktionen, keine eigene Versions- oder pipx-Logik.
 testKeineEigeneLogik() {
     local makefile="${fixture}/project/Makefile" pattern found=""
     for pattern in 'DEV_MAKE' 'colours.mk' 'hint_row' 'THEME_[A-Z_]+' 'MAINTAINER_MARK' \
@@ -408,6 +401,8 @@ testKeineEigeneLogik() {
     fi
     # Version und Release-Tags kommen aus make.lib.sh, nicht ueber tools.lib.sh (T-43).
     grep -qF 'BASH_LIBS}/tools.lib.sh' "${makefile}" && found+="tools.lib.sh statt make.lib.sh "
+    # make install laeuft ueber installEditablePackage aus make.lib.sh (T-59).
+    grep -qE -- 'PACKAGE_CMDS|pipx install -e' "${makefile}" && found+="eigene pipx-Logik in install "
     assertEquals "" "${found% }" "Makefile: keine eigene Ausgabe- oder Versionslogik"
 }
 

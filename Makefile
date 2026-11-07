@@ -42,6 +42,10 @@ STATUS = status() { \
 BASHLIB_MISSING = status ✗ "BashLib fehlt: per pipx installieren oder BASH_LIBS setzen, dann make setup" ERR; \
 	printf '       %s\n' "$${BASHLIB_INSTALL}"
 
+# Bricht ab, wenn make.lib.sh fehlt; vor make setup kann BashLib noch fehlen.
+# Im Rezept: @$(STATUS); $(REQUIRE_MAKE_LIB)
+REQUIRE_MAKE_LIB = [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { $(BASHLIB_MISSING); exit 1; } >&2
+
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
 # außen, darum nur über die Umgebung in Rezepten (siehe Kopf).
@@ -131,22 +135,14 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 		$(BASHLIB_MISSING); \
 	fi
 
-# Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die
-# Meldung von install; nur Namen aus erlaubten Zeichen.
-export PACKAGE_CMDS := $(shell awk -F' *= *' '/^\[/ { s = $$0; next } s == "[project.scripts]" && NF > 1 { print $$1 }' pyproject.toml 2>/dev/null | grep -xE '[A-Za-z0-9._-]+')
-
-# Installiert diese Arbeitskopie editierbar mit pipx: Die Befehle zeigen danach
-# auf src/ dieses Checkouts und ersetzen eine Installation per Release-Tag.
-# Neue Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
+# Installiert diese Arbeitskopie editierbar mit pipx (installEditablePackage aus
+# BashLib make.lib.sh): Die Befehle zeigen danach auf src/ dieses Checkouts und
+# ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim
+# Installieren an; danach erneut aufrufen.
 .PHONY: install
 install: ## Befehle aus dieser Arbeitskopie auf dem Rechner (pipx, editierbar)
-	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io" ERR >&2; exit 1; }
-	@$(STATUS); if output=$$(pipx install -e --force "$${WORKSPACE}" 2>&1); then \
-		status ✓ "$${PACKAGE_CMDS// /, } aus $${WORKSPACE}" OK; \
-	else \
-		printf '%s\n' "$$output" >&2; \
-		status ✗ "pipx install fehlgeschlagen" ERR >&2; exit 1; \
-	fi
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
+	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
@@ -164,7 +160,7 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 # vor make setup kann BashLib noch fehlen.
 .PHONY: require-setup
 require-setup:
-	@$(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { $(BASHLIB_MISSING); exit 1; } >&2
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(VENV)/.installed
 
 # ─── Status ──────────────────────────────────────────────────────────────────
