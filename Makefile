@@ -33,14 +33,6 @@ STATUS = status() { \
 	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
-# Prüft vor Maintainer-Targets, ob BashLib vorhanden ist.
-define require_bash_libs
-	@test -r "$${BASH_LIBS}/version.lib.sh" || { $(STATUS); { \
-		status ✗ "Nur für Maintainer: benötigt BashLib (BASH_LIBS)." ERR; \
-		echo "    make setup installiert sie in die .venv, oder BASH_LIBS auf deren src setzen."; } >&2; \
-		exit 1; }
-endef
-
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
 # außen, darum nur über die Umgebung in Rezepten (siehe Kopf).
@@ -111,14 +103,6 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 	@printMakeValue   "Alle Werkzeuge"    "projecttools --help"
 	@echo
 
-# ─── Precheck ────────────────────────────────────────────────────────────────
-
-# Ohne `##`: nicht in der Hilfe, läuft aber als Abhängigkeit von status,
-# version, tags und tag-*.
-.PHONY: precheck
-precheck:
-	$(require_bash_libs)
-
 # ─── Setup ───────────────────────────────────────────────────────────────────
 
 ##@ Setup
@@ -176,7 +160,7 @@ require-setup:
 ##@ Status
 
 .PHONY: status
-status: precheck ## Git-Stand des Repos und offene Blocker-Issues — Maintainer
+status: ## Git-Stand des Repos und offene Blocker-Issues — Maintainer
 	@bash "$${PROJECT_TOOLS}/bash/repo-status.sh" --show
 
 # ─── Tests ───────────────────────────────────────────────────────────────────
@@ -233,13 +217,13 @@ clean: ## Caches und Build-Reste löschen; .venv bleibt
 ##@ Versionierung
 
 .PHONY: version
-version: precheck ## Version in pyproject.toml und letzter Release-Tag — Maintainer
+version: ## Version in pyproject.toml und letzter Release-Tag — Maintainer
 	@echo
 	@source "$${BASH_LIBS}/tools.lib.sh" && showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: precheck ## Die letzten 10 Release-Tags mit Nachricht — Maintainer
+tags: ## Die letzten 10 Release-Tags mit Nachricht — Maintainer
 	@echo
 	@source "$${BASH_LIBS}/tools.lib.sh" && showReleaseTags 10
 	@echo
@@ -262,7 +246,7 @@ export CHANGELOG_LANGUAGE
 # Version und Tag (docs/tools/tag-version.md), dann der Changelog-Commit, zuletzt
 # develop vorspulen; jeder Commit nach dem Vorspulen blockierte develop wieder.
 # Veröffentlicht wird mit git push --follow-tags.
-tag-major tag-minor tag-patch: precheck
+tag-major tag-minor tag-patch:
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${PROJECT_TOOLS}/bash/changelog.sh" --commit
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" --fast-forward

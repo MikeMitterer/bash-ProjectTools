@@ -187,7 +187,7 @@ Vorspulen:
 CHANGELOG_LANGUAGE ?= en
 export CHANGELOG_LANGUAGE
 
-tag-major tag-minor tag-patch: precheck
+tag-major tag-minor tag-patch:
 	@tag-version "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit
 	@tag-version --fast-forward

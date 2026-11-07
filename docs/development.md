@@ -76,10 +76,10 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make lint` | Shellcheck, `deno lint` und Ruff |
 | `make docs-check` | Nur die Doku-Prüfung |
-| `make status` | Git-Status und offene Blocker-Issues (braucht BashLib) |
+| `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` (braucht BashLib) |
-| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht (braucht BashLib) |
+| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` |
+| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
@@ -126,10 +126,9 @@ Was die Suiten besonders prüfen:
 - **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
   Umgebung und prüft nur, was das Makefile selbst zusagt: `help`, `info` und
   `hints`, Herkunft von `BASH_LIBS`, `require-setup` samt veralteter
-  Stempeldatei, die
-  Reihenfolge der Schritte von `tag-patch` mit Bare-Remote, ein Pfad mit
-  `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote, `install` und
-  `clean`. Wie BashLib ausgibt, prüft BashLib; was `tag-version`, `changelog`
+  Stempeldatei, die Reihenfolge der Schritte von `tag-patch` mit Bare-Remote,
+  ein Pfad mit `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote,
+  `install` und `clean`. Wie BashLib ausgibt, prüft BashLib; was `tag-version`, `changelog`
   und `repo-info` tun, prüfen deren Suiten. BashLib ist Voraussetzung; einen
   Fall ohne BashLib prüft die Suite nicht.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
