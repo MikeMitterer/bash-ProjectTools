@@ -51,8 +51,7 @@ set -euo pipefail
 # ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
 BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)}"
 
-if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
-if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
@@ -94,13 +93,12 @@ usage() {
     echo "    changelog --commit laeuft zwischen Bump und --fast-forward (make tag-*)."
     echo "    Release-Branch und Stufe: Optionen vor ${CONFIG_DISPLAY} (RELEASE_BRANCH,"
     echo "    STAGE_BRANCH) vor der Erkennung; gibt es main und master, entscheidet origin/HEAD."
-    echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Config anlegen:   ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
-    echo -e "    Neue Funktion:    ${GREEN}${APPNAME} minor --message \"Kurztext\"${NC}"
-    echo -e "    Changelog:        ${GREEN}changelog --commit${NC}"
-    echo -e "    Stufe vorspulen:  ${GREEN}${APPNAME} --fast-forward${NC}"
-    echo -e "    Veroeffentlichen: ${GREEN}git push --follow-tags origin master develop${NC}"
+    printThemeHeading "Hints"
+    printThemeValue "Config anlegen" "${APPNAME} --example > ${CONFIG_DISPLAY}"
+    printThemeValue "Neue Funktion" "${APPNAME} minor --message \"Kurztext\""
+    printThemeValue "Changelog" "changelog --commit"
+    printThemeValue "Stufe vorspulen" "${APPNAME} --fast-forward"
+    printThemeValue "Veroeffentlichen" "git push --follow-tags origin master develop"
     echo
 }
 

@@ -37,7 +37,8 @@ set -euo pipefail
 # ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
 BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" && pwd)}"
 
-if [[ "${__COLORS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/colors.lib.sh";  fi
+# tools.lib.sh bindet cli.lib.sh mit dem Theme von clitheme ein
+# (printThemeStatus, printThemeValue, usageLine, ...).
 if [[ "${__TOOLS_LIB__:=""}"   == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";   fi
 if [[ "${__APPS_LIB__:=""}"    == "" ]]; then . "${BASH_LIBS}/apps.lib.sh";    fi
 
@@ -73,25 +74,21 @@ PACKAGES=()
 usage() {
     echo
     echo "Usage: ${APPNAME} [ options ]"
-    echo
-    echo -e "\t${BLUE}# Anzeigen -------------------------------------------------------------${NC}"
-    usageLine "-s | --status " "Quelle jedes Pakets anzeigen — ${YELLOW}lokal${NC} oder ${YELLOW}Registry${NC}"
-    echo
-    echo -e "\t${BLUE}# Umschalten -----------------------------------------------------------${NC}"
+    printThemeHeading "Anzeigen"
+    usageLine "-s | --status " "Quelle jedes Pakets anzeigen — $(themeAccent lokal) oder $(themeAccent Registry)"
+    printThemeHeading "Umschalten"
     usageLine "-l | --link   " "Paket auf das lokale Repo umstellen (Symlink)"
     usageLine "-u | --unlink " "Paket zurueck auf die Registry-Fassung"
     usageLine "-a | --all    " "Mit --link/--unlink: alle konfigurierten Pakete"
-    echo
-    echo -e "\t${BLUE}# Config / Help --------------------------------------------------------${NC}"
+    printThemeHeading "Config / Help"
     usageLine "-c | --config " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
     usageLine "-e | --example" "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
     usageLine "-h | --help   " "Diese Hilfe anzeigen"
-    echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Status:           ${GREEN}${APPNAME} --status${NC}"
-    echo -e "    Lokal verlinken:  ${GREEN}${APPNAME} --link @mmit/ux-foundation${NC}"
-    echo -e "    Alle zurueck:     ${GREEN}${APPNAME} --unlink --all${NC}"
-    echo -e "    Config anlegen:   ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
+    printThemeHeading "Hints"
+    printThemeValue "Status" "${APPNAME} --status"
+    printThemeValue "Lokal verlinken" "${APPNAME} --link @mmit/ux-foundation"
+    printThemeValue "Alle zurueck" "${APPNAME} --unlink --all"
+    printThemeValue "Config anlegen" "${APPNAME} --example > ${CONFIG_DISPLAY}"
     echo
 }
 
@@ -310,7 +307,7 @@ clearViteCache() {
     local cache="${PACKAGE_ROOT}/node_modules/.vite"
     [[ -d "${cache}" ]] || return 0
     command rm -rf "${cache}"
-    echo -e "  ${BLUE}ℹ${NC} Vite-Cache geleert"
+    printThemeStatus "ℹ" "Vite-Cache geleert" HINT
 }
 
 # Stellt ein Paket auf das lokale Repo um.
@@ -332,12 +329,12 @@ linkPackage() {
     state="$(packageState "${name}")"
 
     if [[ ! -d "${repo_dir}" ]]; then
-        echo -e "  ${RED}✗${NC} ${name}: lokales Repo fehlt — ${repo_dir}" >&2
+        printThemeStatus "✗" "$(themeEscape "${name}"): lokales Repo fehlt — $(themeEscape "${repo_dir}")" ERR >&2
         return 1
     fi
 
     if [[ "${state}" == "link" ]]; then
-        echo -e "  ${BLUE}ℹ${NC} ${name}: bereits lokal verlinkt"
+        printThemeStatus "ℹ" "$(themeEscape "${name}"): bereits lokal verlinkt" HINT
         return 0
     fi
 
@@ -349,13 +346,13 @@ linkPackage() {
         movePathSafely "${path}" "${backup}" || rc=$?
         case ${rc} in
             0) ;;
-            3) echo -e "  ${RED}✗${NC} ${name}: altes Backup im Weg — ${backup}" >&2; return 1 ;;
-            *) echo -e "  ${RED}✗${NC} ${name}: Sicherung fehlgeschlagen (rc=${rc})" >&2; return 1 ;;
+            3) printThemeStatus "✗" "$(themeEscape "${name}"): altes Backup im Weg — $(themeEscape "${backup}")" ERR >&2; return 1 ;;
+            *) printThemeStatus "✗" "$(themeEscape "${name}"): Sicherung fehlgeschlagen (rc=${rc})" ERR >&2; return 1 ;;
         esac
     fi
 
     command ln -s "${repo_dir}" "${path}"
-    echo -e "  ${GREEN}✓${NC} ${name} ${BLUE}→${NC} ${repo_dir}"
+    printThemeStatus "✓" "$(themeEscape "${name}") → $(themeEscape "${repo_dir}")" OK
 }
 
 # Stellt ein Paket zurueck auf die Registry-Fassung.
@@ -372,7 +369,7 @@ unlinkPackage() {
     backup="${path}${BACKUP_SUFFIX}"
 
     if [[ ! -L "${path}" ]]; then
-        echo -e "  ${BLUE}ℹ${NC} ${name}: nicht verlinkt, nichts zu tun"
+        printThemeStatus "ℹ" "$(themeEscape "${name}"): nicht verlinkt, nichts zu tun" HINT
         return 0
     fi
 
@@ -382,7 +379,7 @@ unlinkPackage() {
     local rc=0
     removeSymlink "${path}" || rc=$?
     if [[ ${rc} -ne 0 ]]; then
-        echo -e "  ${RED}✗${NC} ${name}: Symlink liess sich nicht entfernen (rc=${rc})" >&2
+        printThemeStatus "✗" "$(themeEscape "${name}"): Symlink liess sich nicht entfernen (rc=${rc})" ERR >&2
         return 1
     fi
 
@@ -390,25 +387,46 @@ unlinkPackage() {
         rc=0
         movePathSafely "${backup}" "${path}" || rc=$?
         if [[ ${rc} -ne 0 ]]; then
-            echo -e "  ${RED}✗${NC} ${name}: Sicherung liess sich nicht zurueckholen (rc=${rc})" >&2
+            printThemeStatus "✗" "$(themeEscape "${name}"): Sicherung liess sich nicht zurueckholen (rc=${rc})" ERR >&2
             return 1
         fi
-        echo -e "  ${GREEN}✓${NC} ${name} ${BLUE}→${NC} Registry $(packageVersion "${name}") (aus Sicherung)"
+        printThemeStatus "✓" "$(themeEscape "${name}") → Registry $(themeEscape "$(packageVersion "${name}")") (aus Sicherung)" OK
         return 0
     fi
 
-    echo -e "  ${YELLOW}⚠${NC} ${name}: keine Sicherung — hole es ueber npm"
+    printThemeStatus "⚠" "$(themeEscape "${name}"): keine Sicherung — hole es ueber npm" WARN
     ( cd "${PACKAGE_ROOT}" && npm install --silent "${name}" >/dev/null 2>&1 ) || {
-        echo -e "  ${RED}✗${NC} ${name}: npm install fehlgeschlagen — bitte von Hand nachziehen" >&2
+        printThemeStatus "✗" "$(themeEscape "${name}"): npm install fehlgeschlagen — bitte von Hand nachziehen" ERR >&2
         return 1
     }
-    echo -e "  ${GREEN}✓${NC} ${name} ${BLUE}→${NC} Registry $(packageVersion "${name}")"
+    printThemeStatus "✓" "$(themeEscape "${name}") → Registry $(themeEscape "$(packageVersion "${name}")")" OK
+}
+
+# Eine Zeile der Statusliste: Paketname in fester Spalte, Quelle, Detail.
+#
+# Die Spalte bleibt COL_WIDTH_NAME breit — printThemeRow bricht Paketnamen ueber
+# der Theme-Breite um. Name und Detail sind Werte von aussen, daher themeEscape.
+#
+# Params:
+#   $1 - Farbe des Paketnamens (THEME_COLOR_...)
+#   $2 - Paketname
+#   $3 - Quelle, auf gleiche Breite aufgefuellt
+#   $4 - Farbe des Details (THEME_COLOR_...)
+#   $5 - Detail (Ziel, Version oder Hinweis)
+printStatusRow() {
+    local name_col
+    name_col="$(printf "%-${COL_WIDTH_NAME}s" "$2")"
+
+    printf '%s' "${THEME_INDENT_GROUP}"
+    themeStyle "$(themeEscape "${name_col}")" "$1"
+    printf ' %s ' "$3"
+    themeStyle "$(themeEscape "$5")" "$4"
+    printf '\n'
 }
 
 # Zeigt zu jedem konfigurierten Paket die aktuelle Quelle.
 printStatus() {
-    echo
-    echo -e "  ${LIGHT_BLUE}Pakete in ${YELLOW}${PACKAGE_ROOT}${LIGHT_BLUE}${NC}"
+    printThemeHeading "Pakete in $(themeAccent "$(themeEscape "${PACKAGE_ROOT}")" "${THEME_COLOR_GROUP}")"
     echo
 
     local entry name repo_dir state target
@@ -420,16 +438,16 @@ printStatus() {
         case "${state}" in
             link)
                 target="$(readlink "$(packagePath "${name}")")"
-                printf "  ${GREEN}%-${COL_WIDTH_NAME}s${NC} %s ${BLUE}%s${NC}\n" \
-                       "${name}" "lokal    " "${target}"
+                printStatusRow "${THEME_COLOR_SUCCESS}" "${name}" "lokal    " \
+                               "${THEME_COLOR_VALUE}" "${target}"
                 ;;
             npm)
-                printf "  ${CYAN}%-${COL_WIDTH_NAME}s${NC} %s ${YELLOW}%s${NC}\n" \
-                       "${name}" "Registry " "$(packageVersion "${name}")"
+                printStatusRow "${THEME_COLOR_TARGET}" "${name}" "Registry " \
+                               "${THEME_COLOR_ACCENT}" "$(packageVersion "${name}")"
                 ;;
             *)
-                printf "  ${RED}%-${COL_WIDTH_NAME}s${NC} %s ${YELLOW}%s${NC}\n" \
-                       "${name}" "fehlt    " "npm install faellig — erwartet: ${repo_dir}"
+                printStatusRow "${THEME_COLOR_DANGER}" "${name}" "fehlt    " \
+                               "${THEME_COLOR_WARNING}" "npm install faellig — erwartet: ${repo_dir}"
                 ;;
         esac
     done
@@ -463,7 +481,7 @@ applyAction() {
     done
 
     if [[ ${handled} -eq 0 ]]; then
-        echo -e "  ${RED}✗${NC} '${wanted}' steht nicht in ${CONFIG_DISPLAY}" >&2
+        printThemeStatus "✗" "'$(themeEscape "${wanted}")' steht nicht in ${CONFIG_DISPLAY}" ERR >&2
         echo
         return 1
     fi
@@ -502,7 +520,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -c|--config)
             if [[ $# -lt 2 ]]; then
-                echo -e "${RED}Fehler: --config braucht einen Dateinamen${NC}" >&2
+                printThemeStatus "✗" "--config braucht einen Dateinamen" ERR >&2
                 exit 1
             fi
             config_file="$2"
@@ -517,7 +535,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            echo -e "${RED}Unbekannte Option: $1${NC}" >&2
+            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
             usage
             exit 1
             ;;
@@ -532,16 +550,16 @@ fi
 
 if ! loadConfig "${config_file}"; then
     {
-        echo -e "${RED}Fehler:${NC} Config '${config_file}' nicht gefunden oder ohne PACKAGES-Eintraege."
-        echo -e "Vorlage anlegen: ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
+        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden oder ohne PACKAGES-Eintraege; Vorlage anlegen:" ERR
+        printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
     } >&2
     exit 1
 fi
 
 if [[ ! -d "${PACKAGE_ROOT}/node_modules" ]]; then
     {
-        echo -e "${RED}Fehler:${NC} '${PACKAGE_ROOT}/node_modules' fehlt — erst ${GREEN}npm install${NC}."
-        echo -e "PACKAGE_ROOT steht in ${CONFIG_DISPLAY}."
+        printThemeStatus "✗" "'$(themeEscape "${PACKAGE_ROOT}")/node_modules' fehlt (PACKAGE_ROOT steht in ${CONFIG_DISPLAY}); erst:" ERR
+        printThemeHint "npm install"
     } >&2
     exit 1
 fi
@@ -554,8 +572,7 @@ fi
 # Umschalten braucht ein Ziel — entweder ein Paket oder ausdruecklich alle.
 if [[ -z "${target_package}" && ${use_all} -eq 0 ]]; then
     {
-        echo -e "${RED}Fehler:${NC} --${action} braucht einen Paketnamen oder ${GREEN}--all${NC}."
-        echo -e "Verfuegbar laut ${CONFIG_DISPLAY}:"
+        printThemeStatus "✗" "--${action} braucht einen Paketnamen oder --all; verfuegbar laut ${CONFIG_DISPLAY}:" ERR
         printf '    %s\n' "${PACKAGES[@]%%=*}"
     } >&2
     exit 1
