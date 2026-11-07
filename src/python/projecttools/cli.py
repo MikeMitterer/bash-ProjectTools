@@ -1,5 +1,5 @@
 """Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish, pkg-link, repo-info und version-bump.
+dev-ports, dockerhub-readme, npm-publish, pkg-link, repo-info und tag-version.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -27,7 +27,7 @@ COMMANDS = {
     "npm-publish": "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
     "pkg-link": "npm-Paket zwischen lokalem Repo und Registry umschalten",
     "repo-info": "Repo-Adresse (https) und letzten Release-Tag ausgeben",
-    "version-bump": "Version auf master heben und taggen, develop vorspulen",
+    "tag-version": "Version auf master heben und taggen, develop vorspulen",
 }
 
 
@@ -116,8 +116,8 @@ def repo_info() -> int:
     return _run_bash("repo-info")
 
 
-def version_bump() -> int:
-    return _run_bash("version-bump")
+def tag_version() -> int:
+    return _run_bash("tag-version")
 
 
 def dockerhub_readme() -> int:

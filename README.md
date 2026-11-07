@@ -46,7 +46,7 @@ scripts.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | Publish an npm package: log in, check, upload, verify | — |
-| [`version-bump.sh`](docs/tools/version-bump.md) | `version-bump` | Raise the version on the release branch (main or master) and tag it; `--fast-forward` then fast-forwards the stage (develop); nothing is pushed | `.version-bump.conf.sh` (optional) |
+| [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Raise the version on the release branch (main or master) and tag it; `--fast-forward` then fast-forwards the stage (develop); nothing is pushed | `.tag-version.conf.sh` (optional) |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Transfer the container README with absolute GitHub links to Docker Hub | Options |
 | [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` from release tags and Conventional Commits | Options |
 | [`py-run.sh`](docs/tools/py-run.md) | — (only via `PROJECT_TOOLS`) | Start Python tools, with their own venv if needed | — |

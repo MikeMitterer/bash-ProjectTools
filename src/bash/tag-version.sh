@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #------------------------------------------------------------------------------
-# version-bump.sh — Version auf dem Release-Branch heben und lokal taggen;
+# tag-version.sh — Version auf dem Release-Branch heben und lokal taggen;
 # mit --fast-forward danach die Stufe davor auf den Release-Branch vorspulen
 #
 # Mit dem agent-lessons-Board laufen Tickets ueber develop (Review) nach master
@@ -9,33 +9,33 @@
 # changelog laesst das Release aus. Jeder Commit auf master nach dem Tag (etwa
 # changelog --commit) blockiert das naechste Fast-Forward von develop; deshalb
 # ist das Vorspulen ein eigener Aufruf, der zuletzt laeuft. CHANGELOG.md
-# schreibt version-bump nicht; das erledigt make tag-* zwischen beiden Aufrufen:
+# schreibt tag-version nicht; das erledigt make tag-* zwischen beiden Aufrufen:
 #
-#   version-bump minor --message "Kurztext"
+#   tag-version minor --message "Kurztext"
 #   changelog --commit
-#   version-bump --fast-forward
+#   tag-version --fast-forward
 #
 # Vor jeder Aenderung wird geprueft: HEAD steht auf dem Release-Branch, die
 # Stufe ist nicht weiter, und die BashLib taggt nur lokal (ab v0.3.0). Bump und
 # Tag kommen aus semVerBump (BashLib).
 #
-# Release-Branch und Stufe: Optionen vor .version-bump.conf.sh (RELEASE_BRANCH,
+# Release-Branch und Stufe: Optionen vor .tag-version.conf.sh (RELEASE_BRANCH,
 # STAGE_BRANCH) vor der Erkennung. Erkannt wird main oder master, je nachdem,
 # welcher Branch existiert; gibt es beide, entscheidet origin/HEAD. Die Stufe
 # ist develop, wenn es den Branch gibt; --stage none bzw. STAGE_BRANCH=""
 # schaltet sie ab.
 #
 # Verwendung:
-#   version-bump.sh (major|minor|patch) [--message MSG] [--branch NAME] [--stage NAME]
-#   version-bump.sh --fast-forward [--branch NAME] [--stage NAME]
-#   version-bump.sh --example > .version-bump.conf.sh   # Starter-Config anlegen
+#   tag-version.sh (major|minor|patch) [--message MSG] [--branch NAME] [--stage NAME]
+#   tag-version.sh --fast-forward [--branch NAME] [--stage NAME]
+#   tag-version.sh --example > .tag-version.conf.sh   # Starter-Config anlegen
 #
 # Optionen:
 #   -m | --message MSG     Nachricht des annotierten Tags (Kurztext im Changelog)
 #   -f | --fast-forward    Nur die Stufe auf den Release-Branch vorspulen
 #   -b | --branch NAME     Release-Branch (Default: erkannt, main oder master)
 #   -s | --stage NAME      Stufe davor, none = keine (Default: develop, wenn vorhanden)
-#   -c | --config FILE     Andere Config (Default: ./.version-bump.conf.sh)
+#   -c | --config FILE     Andere Config (Default: ./.tag-version.conf.sh)
 #   -e | --example         Gueltige Config mit den erkannten Werten auf stdout
 #   -h | --help            Diese Hilfe anzeigen
 #
@@ -297,13 +297,13 @@ if [[ ${example} -eq 1 ]]; then
     stage_quoted="$(printf '%q' "${stage}")"
     cat <<EOF
 #!/usr/bin/env bash
-# Config fuer version-bump.sh (ProjectTools) — wird gesourced, kein Custom-Parser.
-# .sh-Endung fuers IDE-Highlighting. Format-Doku: ProjectTools/docs/tools/version-bump.md
+# Config fuer tag-version.sh (ProjectTools) — wird gesourced, kein Custom-Parser.
+# .sh-Endung fuers IDE-Highlighting. Format-Doku: ProjectTools/docs/tools/tag-version.md
 # Anlegen/aktualisieren:  ${APPNAME} --example > ${CONFIG_DISPLAY}
-# shellcheck disable=SC2034  # von version-bump.sh gesourct
+# shellcheck disable=SC2034  # von tag-version.sh gesourct
 
 # Release-Branch, auf dem Version und Tag entstehen. Ohne Eintrag erkennt
-# version-bump main oder master; gibt es beide, entscheidet origin/HEAD.
+# tag-version main oder master; gibt es beide, entscheidet origin/HEAD.
 RELEASE_BRANCH=${release_quoted}
 
 # Stufe davor, die --fast-forward auf den Release-Branch vorspult.
@@ -370,7 +370,7 @@ trap 'command rm -f -- "${errors}"' EXIT
 old="$(readProjectVersion)"
 before="$(git rev-parse HEAD)"
 tag="$(semVerBump "${part}" auto "" "${message}" 2>"${errors}")" || {
-    # Eigener Code: semVerBump nutzt 3–5 selbst, mit anderer Bedeutung als version-bump.
+    # Eigener Code: semVerBump nutzt 3–5 selbst, mit anderer Bedeutung als tag-version.
     status=$?
     cat "${errors}" >&2
     if [[ "$(git rev-parse HEAD)" == "${before}" ]]; then

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #------------------------------------------------------------------------------
-# version-bump.test.sh — Tests fuer src/bash/version-bump.sh
+# tag-version.test.sh — Tests fuer src/bash/tag-version.sh
 #
 # Integrationstests in Wegwerf-Repos wie beim agent-lessons-Board: Ticket-Branch
 # mit Merge-Commit nach develop, develop per Fast-Forward nach master. Jedes
 # Repo hat ein Bare-Remote; nach jedem Lauf darf dort nichts angekommen sein.
 #
 # Verwendung:
-#   ./tests/bash/version-bump.test.sh --run
-#   ./tests/bash/version-bump.test.sh --help
+#   ./tests/bash/tag-version.test.sh --run
+#   ./tests/bash/tag-version.test.sh --help
 #
 # Optionen:
 #   -r | --run    Alle Tests ausfuehren
@@ -24,7 +24,7 @@ if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
 APPNAME="$(basename "$0")"
 readonly APPNAME
 
-SCRIPT_UNDER_TEST="$(cd "$(dirname "$0")/../../src/bash" && pwd)/version-bump.sh"
+SCRIPT_UNDER_TEST="$(cd "$(dirname "$0")/../../src/bash" && pwd)/tag-version.sh"
 readonly SCRIPT_UNDER_TEST
 
 tests_run=0
@@ -102,7 +102,7 @@ git_in() {
 #   $1 - Release-Branch (Standard master)
 setupRepo() {
     local -r main="${1:-master}"
-    fixture="$(mktemp -d "${TMPDIR:-/tmp}/version-bump-test.XXXXXX")"
+    fixture="$(mktemp -d "${TMPDIR:-/tmp}/tag-version-test.XXXXXX")"
     fixture="$(cd "${fixture}" && pwd -P)"
     repo="${fixture}/project"
     git init -q --bare "${fixture}/remote.git"
@@ -145,7 +145,7 @@ commitChangelog() {
     git_in commit -q -m "docs(changelog): update release history"
 }
 
-# Startet version-bump im Repo; stdout in ${output}, stderr in ${errors}, Exit in ${rc}.
+# Startet tag-version im Repo; stdout in ${output}, stderr in ${errors}, Exit in ${rc}.
 # BUMP_LIBS ersetzt BASH_LIBS; BUMP_ENV (Array NAME=WERT) setzt weitere Umgebung.
 runBump() {
     local -r err="${fixture}/stderr"
@@ -164,7 +164,7 @@ assertUnchanged() {
     assertEquals "" "${output}" "${what}: Meldung nur auf stderr"
 }
 
-# version-bump hebt nur Version und Tag; den Changelog schreibt es nicht, und
+# tag-version hebt nur Version und Tag; den Changelog schreibt es nicht, und
 # develop spult erst --fast-forward vor (in make tag-* steht changelog --commit
 # dazwischen).
 testBumpAufMaster() {
@@ -202,7 +202,7 @@ testAbbruchAufTicketBranch() {
     runBump minor
     assertEquals "3" "${rc}" "Ticket-Branch: Exit 3"
     assertContains "Release nur auf master, nicht auf t-1-neue-funktion" "${errors}" "Ticket-Branch: nennt die Lage"
-    assertContains "git switch master && version-bump.sh minor" "${errors}" "Ticket-Branch: naechster Schritt"
+    assertContains "git switch master && tag-version.sh minor" "${errors}" "Ticket-Branch: naechster Schritt"
     assertUnchanged "${head}" "Ticket-Branch"
     teardownRepo
 }
@@ -285,7 +285,7 @@ testPushendeBashLib() {
     BUMP_LIBS="${lib}" runBump patch
     assertEquals "5" "${rc}" "pushende BashLib: Exit 5"
     assertContains "pusht beim Taggen" "${errors}" "pushende BashLib: nennt den Grund"
-    assertContains "BASH_LIBS=/pfad/zu/BashLib/src version-bump.sh patch" "${errors}" "pushende BashLib: naechster Schritt"
+    assertContains "BASH_LIBS=/pfad/zu/BashLib/src tag-version.sh patch" "${errors}" "pushende BashLib: naechster Schritt"
     assertEquals "no" "$([[ -e "${fixture}/PUSHED" ]] && echo yes || echo no)" "pushende BashLib: semVerBump nicht aufgerufen"
     assertUnchanged "${head}" "pushende BashLib"
     teardownRepo
@@ -301,8 +301,8 @@ failingBashLib() {
     printf '%s' "${lib}"
 }
 
-# Scheitert semVerBump mit einem Code, den version-bump selbst vergibt (3 =
-# falscher Branch), endet version-bump mit seinem eigenen Code 6 und nennt den Status.
+# Scheitert semVerBump mit einem Code, den tag-version selbst vergibt (3 =
+# falscher Branch), endet tag-version mit seinem eigenen Code 6 und nennt den Status.
 testSemVerBumpScheitertVorher() {
     setupRepo
     local -r head="$(git_in rev-parse HEAD)"
@@ -332,8 +332,8 @@ testAufruf() {
     setupRepo
     runBump
     assertEquals "0" "${rc}" "ohne Argument: Exit 0"
-    assertContains "Usage: version-bump.sh (major|minor|patch) [ options ]" "${output}" "ohne Argument: Hilfe"
-    assertContains "version-bump.sh --fast-forward" "${output}" "ohne Argument: Hilfe nennt --fast-forward"
+    assertContains "Usage: tag-version.sh (major|minor|patch) [ options ]" "${output}" "ohne Argument: Hilfe"
+    assertContains "tag-version.sh --fast-forward" "${output}" "ohne Argument: Hilfe nennt --fast-forward"
     runBump --help
     assertEquals "0" "${rc}" "--help: Exit 0"
     local args
@@ -342,7 +342,7 @@ testAufruf() {
         # shellcheck disable=SC2086  # Woerter sind die Argumente
         runBump ${args}
         assertEquals "2" "${rc}" "Aufruf '${args}': Exit 2"
-        assertContains "version-bump.sh --help" "${errors}" "Aufruf '${args}': verweist auf die Hilfe"
+        assertContains "tag-version.sh --help" "${errors}" "Aufruf '${args}': verweist auf die Hilfe"
     done
     teardownRepo
 }
@@ -395,13 +395,13 @@ testOriginHeadDevelopBleibtStufe() {
     teardownRepo
 }
 
-# Reihenfolge: Optionen vor .version-bump.conf.sh vor der Erkennung.
+# Reihenfolge: Optionen vor .tag-version.conf.sh vor der Erkennung.
 testConfigUndOptionen() {
     setupRepo
     git_in branch -q trunk
     git_in branch -q next
-    printf 'RELEASE_BRANCH="trunk"\nSTAGE_BRANCH="next"\n' > "${repo}/.version-bump.conf.sh"
-    printf '.version-bump.conf.sh\n' >> "${repo}/.git/info/exclude"
+    printf 'RELEASE_BRANCH="trunk"\nSTAGE_BRANCH="next"\n' > "${repo}/.tag-version.conf.sh"
+    printf '.tag-version.conf.sh\n' >> "${repo}/.git/info/exclude"
     runBump patch
     assertEquals "3" "${rc}" "Config: master ist nicht RELEASE_BRANCH"
     assertContains "Release nur auf trunk" "${errors}" "Config: RELEASE_BRANCH aus der Config"
@@ -450,11 +450,11 @@ testUngueltigerBranchName() {
     runBump patch --branch 'a..b'
     assertEquals "2" "${rc}" "--branch a..b: Exit 2"
     assertContains "a..b" "${errors}" "--branch a..b: nennt den Namen"
-    printf 'STAGE_BRANCH="-x"\n' > "${repo}/.version-bump.conf.sh"
+    printf 'STAGE_BRANCH="-x"\n' > "${repo}/.tag-version.conf.sh"
     runBump patch
     assertEquals "1" "${rc}" "Config STAGE_BRANCH=-x: Exit 1"
-    assertContains ".version-bump.conf.sh" "${errors}" "Config: nennt die Datei"
-    command rm -f -- "${repo}/.version-bump.conf.sh"
+    assertContains ".tag-version.conf.sh" "${errors}" "Config: nennt die Datei"
+    command rm -f -- "${repo}/.tag-version.conf.sh"
     assertUnchanged "${head}" "ungueltiger Name"
     teardownRepo
 }
@@ -466,10 +466,23 @@ testExample() {
     assertEquals "0" "${rc}" "--example: Exit 0"
     assertContains 'RELEASE_BRANCH=master' "${output}" "--example: erkannter Release-Branch"
     assertContains 'STAGE_BRANCH=develop' "${output}" "--example: erkannte Stufe"
-    printf '%s\n' "${output}" > "${repo}/.version-bump.conf.sh"
-    assertEquals "0" "$(bash -n "${repo}/.version-bump.conf.sh" && echo 0)" "--example: gueltiges Bash"
+    printf '%s\n' "${output}" > "${repo}/.tag-version.conf.sh"
+    assertEquals "0" "$(bash -n "${repo}/.tag-version.conf.sh" && echo 0)" "--example: gueltiges Bash"
     runBump patch
     assertEquals "0" "${rc}" "--example: Config laeuft ${errors:+(${errors})}"
+    teardownRepo
+}
+
+# Die Config vor der Umbenennung (T-50) liest tag-version nicht mehr; es
+# erkennt dann selbst und taggt auf master statt auf dem dort genannten trunk.
+testAlteConfigNichtGelesen() {
+    setupRepo
+    git_in branch -q trunk
+    printf 'RELEASE_BRANCH="trunk"\n' > "${repo}/.version-bump.conf.sh"
+    printf '.version-bump.conf.sh\n' >> "${repo}/.git/info/exclude"
+    runBump patch
+    assertEquals "0" "${rc}" "alte Config: nicht gelesen, Bump auf master ${errors:+(${errors})}"
+    assertNotContains "trunk" "${errors}" "alte Config: RELEASE_BRANCH trunk zaehlt nicht"
     teardownRepo
 }
 
@@ -488,7 +501,7 @@ testUmgebungIstKeineConfig() {
     BUMP_ENV=()
     assertEquals "4" "${rc}" "Umgebung: STAGE_BRANCH= schaltet die Stufe nicht ab (Exit 4)"
     assertContains "develop ist weiter als master" "${errors}" "Umgebung: RELEASE_BRANCH=foo zaehlt nicht"
-    assertNotContains ".version-bump.conf.sh" "${errors}" "Umgebung: keine Config-Datei genannt"
+    assertNotContains ".tag-version.conf.sh" "${errors}" "Umgebung: keine Config-Datei genannt"
     assertUnchanged "${head}" "Umgebung"
     teardownRepo
 }
@@ -513,7 +526,7 @@ testExampleQuotetNamen() {
 
 runAll() {
     echo
-    echo -e "${LIGHT_BLUE}version-bump${NC}"
+    echo -e "${LIGHT_BLUE}tag-version${NC}"
     echo
 
     testBumpAufMaster
@@ -533,6 +546,7 @@ runAll() {
     testStufeAbschalten
     testUngueltigerBranchName
     testExample
+    testAlteConfigNichtGelesen
     testUmgebungIstKeineConfig
     testExampleQuotetNamen
 

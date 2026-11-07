@@ -496,8 +496,8 @@ testSetupOhneIndexKlar() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# tag-* bumpt und taggt (version-bump), committet CHANGELOG.md (changelog
-# --commit) und spult develop zuletzt vor (version-bump --fast-forward), alles
+# tag-* bumpt und taggt (tag-version), committet CHANGELOG.md (changelog
+# --commit) und spult develop zuletzt vor (tag-version --fast-forward), alles
 # nur lokal, auch mit push.followTags; veroeffentlicht wird von Hand mit
 # git push --follow-tags.
 testTagPatchPushtNicht() {
