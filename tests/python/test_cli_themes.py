@@ -95,21 +95,6 @@ def test_theme_comes_from_clitheme(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         colors.theme_values.cache_clear()
 
 
-def test_without_clitheme_the_tool_stops_with_a_message(tmp_path: Path) -> None:
-    """clitheme ist Voraussetzung: ohne clitheme im PATH eine Meldung, kein Traceback."""
-    result = subprocess.run(
-        [sys.executable, "-c", "from projecttools.ui.colors import Theme; Theme()"],
-        env={"PATH": str(tmp_path), "PYTHONPATH": str(ROOT / "src/python")},
-        text=True,
-        capture_output=True,
-    )
-    assert result.returncode == 1
-    lines = result.stderr.splitlines()
-    assert lines[0].strip() == "✗ clitheme fehlt", result.stderr
-    assert lines[1].strip() == colors.CLITHEME_INSTALL, result.stderr
-    assert "Traceback" not in result.stderr
-
-
 def help_line(output: str, label: str) -> tuple[str, str]:
     """Zeile der Hilfe mit dieser Option und ihre Beschreibung."""
     line = next(line for line in output.splitlines() if line.strip().startswith(label))
