@@ -9,9 +9,10 @@
 # Ein echtes `make setup` (venv + pip) laeuft hier nicht; die Stempeldatei
 # wird fuer require-setup von Hand gelegt.
 #
-# Geprueft wird nur, was das Makefile selbst zusagt. Wie BashLib (make.lib.sh,
-# version.lib.sh) ausgibt, prueft BashLib; was tag-version, changelog und
-# repo-info tun, pruefen deren Suiten (T-51).
+# Geprueft wird nur, was das Makefile selbst zusagt: Einrichtungsvertrag,
+# Reihenfolge der tag-*-Schritte, Werte von aussen werden nie ausgefuehrt,
+# install, clean. help, info und hints sind Aufrufe von make.lib.sh; ihre
+# Ausgabe prueft BashLib, nicht diese Suite (T-51, T-54).
 #
 # Verwendung:
 #   ./tests/bash/makefile.test.sh --run
@@ -97,25 +98,6 @@ assertOutputContains() {
     if [[ "${output}" == *"$1"* ]]; then report 0 "$2"; else report 1 "$2 ${YELLOW}(fehlt: '$1')${NC}"; fi
 }
 
-# Prueft, ob die letzte Ausgabe eine Zeile „BESCHRIFTUNG  WERT“ hat, wie
-# printMakeValue sie ausgibt (Einrueckung und Abstand beliebig).
-#
-# Params:
-#   $1 - Beschriftung
-#   $2 - Wert
-#   $3 - Beschreibung
-assertValueLine() {
-    local line rest found="no"
-    while IFS= read -r line; do
-        line="${line#"${line%%[![:space:]]*}"}"
-        [[ "${line}" == "$1 "* ]] || continue
-        rest="${line#"$1"}"
-        rest="${rest#"${rest%%[![:space:]]*}"}"
-        [[ "${rest}" == "$2" ]] && found="yes"
-    done <<< "${output}"
-    if [[ "${found}" == yes ]]; then report 0 "$3"; else report 1 "$3 ${YELLOW}(keine Zeile '$1  $2')${NC}"; fi
-}
-
 # Prueft, ob ein Exit-Code ungleich 0 ist.
 #
 # Params:
@@ -164,93 +146,6 @@ teardownFixture() {
     fi
 }
 
-# help, info und hints geben ueber make.lib.sh aus: Exit 0, Kopfzeile mit
-# Projektname, alle Targets, [Maintainer], tag-* mit Version, keine Zeile ueber
-# 100 Zeichen.
-testAnzeige() {
-    local listed
-    runMake help
-    assertEquals "0" "${rc}" "help: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
-    assertOutputContains "Project: project" "help: Kopfzeile mit Projektname"
-    for listed in check version tags tag-major tag-minor tag-patch; do
-        if grep -qE "^[[:space:]]+${listed}[[:space:]]" <<< "${output}"; then
-            report 0 "help: ${listed} gelistet"
-        else
-            report 1 "help: ${listed} gelistet ${YELLOW}(keine Zeile fuer ${listed})${NC}"
-        fi
-    done
-    assertOutputContains "[Maintainer]" "help: Maintainer-Targets markiert"
-    assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -c ' → ')" \
-        "help: tag-minor zeigt die Version davor und danach"
-    assertHelpWidth "mit BashLib"
-    runMake info
-    assertEquals "0" "${rc}" "info: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
-    assertValueLine "BASH_LIBS" "${BASH_LIBS}" "info: BASH_LIBS aus der Umgebung"
-    runMake hints
-    assertEquals "0" "${rc}" "hints: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
-    assertValueLine "Diese Arbeitskopie" "make install" "hints: Arbeitskopie mit make install"
-}
-
-# Zeichen einer Zeichenkette, unabhaengig von der Locale (UTF-8-Folgebytes
-# zaehlen nicht mit).
-charCount() {
-    printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' '
-}
-
-# Meldet, ob keine Zeile der letzten Ausgabe ueber 100 sichtbare Zeichen hat.
-#
-# Params:
-#   $1 - Beschreibung des Laufs
-assertHelpWidth() {
-    local line chars longest=0
-    while IFS= read -r line; do
-        chars="$(charCount "${line}")"
-        (( chars > longest )) && longest=${chars}
-    done <<< "${output}"
-    if (( longest <= 100 )); then
-        report 0 "help $1: keine Zeile ueber 100 Zeichen (laengste ${longest})"
-    else
-        report 1 "help $1: keine Zeile ueber 100 Zeichen ${YELLOW}(laengste ${longest})${NC}"
-    fi
-}
-
-# hints gibt Tipps und Links, keinen nummerierten Ablauf.
-testHintsOhneAblauf() {
-    runMake hints
-    if grep -qE '^[[:space:]]+[0-9]+\.' <<< "${output}"; then
-        report 1 "hints: kein nummerierter Ablauf"
-    else
-        report 0 "hints: kein nummerierter Ablauf"
-    fi
-    assertOutputContains "Vor dem Commit" "hints: Tipp vor dem Commit"
-}
-
-# Die Repo-Adresse kommt ueber repo-info aus git remote origin, nie fest aus
-# dem Makefile: ohne Remote ein Hinweis, mit Remote dessen Owner.
-testHintsLesenRepoAusRemote() {
-    runMake hints
-    assertOutputContains "kein Remote origin" "hints: ohne Remote ein Hinweis"
-    git -C "${fixture}/project" init -q
-    git -C "${fixture}/project" remote add origin git@github.com:MangoLila/bash-ProjectTools.git
-    runMake hints
-    assertOutputContains "https://github.com/MangoLila/bash-ProjectTools" "hints: GitHub-Link aus dem Remote"
-    assertOutputContains "pipx install 'git+https://github.com/MangoLila/bash-ProjectTools.git@" \
-        "hints: Installation per pipx mit URL aus dem Remote"
-    command rm -rf -- "${fixture}/project/.git"
-}
-
-# version und tags laufen; was sie zeigen, prueft BashLib.
-testVersionUndTags() {
-    git -C "${fixture}/project" init -q -b master
-    git -C "${fixture}/project" -c user.name=T -c user.email=t@example.invalid \
-        commit -q --allow-empty -m test
-    runMake version
-    assertEquals "0" "${rc}" "version: Exit 0"
-    runMake tags
-    assertEquals "0" "${rc}" "tags: Exit 0"
-    command rm -rf -- "${fixture}/project/.git"
-}
-
 testRequireSetup() {
     runMake require-setup
     assertFailed "require-setup: ohne Einrichtung Abbruch"
@@ -288,30 +183,6 @@ testEinrichtungHaengtAnPyproject() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# BASH_LIBS: ein gesetztes BASH_LIBS, sonst bashlib-path aus der venv. Weder
-# .libs/ noch ein BashLib-Nachbar zaehlen (makefile-conventions). Beide Ordner
-# sind Links auf die BashLib dieser Suite, damit info laeuft.
-testBashLibsAusVenv() {
-    local lib="${fixture}/venvlib" envlib="${fixture}/envlib"
-    ln -s "${BASH_LIBS}" "${lib}"
-    ln -s "${BASH_LIBS}" "${envlib}"
-    mkdir -p "${fixture}/project/.venv/bin" "${fixture}/project/.libs/BashLib" "${fixture}/BashLib"
-    ln -s "${BASH_LIBS}" "${fixture}/project/.libs/BashLib/src"
-    ln -s "${BASH_LIBS}" "${fixture}/BashLib/src"
-    printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${fixture}/project/.venv/bin/bashlib-path"
-    chmod +x "${fixture}/project/.venv/bin/bashlib-path"
-    MAKE_ENV=(BASH_LIBS=)
-    runMake info
-    assertValueLine "BASH_LIBS" "${lib}" \
-        "BASH_LIBS: aus bashlib-path der venv, nicht aus .libs/ oder dem Nachbarn"
-    MAKE_ENV=(BASH_LIBS="${envlib}")
-    runMake info
-    MAKE_ENV=()
-    assertValueLine "BASH_LIBS" "${envlib}" "BASH_LIBS: Umgebung geht vor"
-    command rm -rf -- "${fixture}/project/.venv" "${fixture}/project/.libs" "${fixture}/BashLib" \
-        "${lib}" "${envlib}"
-}
-
 # setup nennt die BashLib aus der venv und legt keine .libs-Links an.
 testSetupMitBashLibAusVenv() {
     local project="${fixture}/project" lib="${fixture}/venvlib"
@@ -332,20 +203,21 @@ testSetupMitBashLibAusVenv() {
 }
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
-# Rezept: Ein Wert mit Quote und Befehl wird angezeigt, nicht ausgefuehrt.
-# Ohne PYTHON_BOOTSTRAP nimmt das Makefile python<Mindestversion> aus
-# requires-python in pyproject.toml; ein gesetzter Wert geht vor.
+# Rezept. Ohne PYTHON_BOOTSTRAP nimmt das Makefile python<Mindestversion> aus
+# requires-python in pyproject.toml; ein gesetzter Wert geht vor. Belegt ueber
+# die Meldung von setup, wenn der Interpreter fehlt.
 testPythonBootstrapAusRequiresPython() {
     local pyproject="${fixture}/project/pyproject.toml"
     command cp -- "${pyproject}" "${pyproject}.orig"
     sed 's/^requires-python = ".*"/requires-python = ">=3.99"/' "${pyproject}.orig" > "${pyproject}"
-    runMake info
-    assertValueLine "PYTHON_BOOTSTRAP" "python3.99" "info: PYTHON_BOOTSTRAP aus requires-python"
+    runMake setup
+    assertOutputContains "python3.99 fehlt" "setup: PYTHON_BOOTSTRAP aus requires-python"
     MAKE_ENV=(PYTHON_BOOTSTRAP=python-aus-der-umgebung)
-    runMake info
+    runMake setup
     MAKE_ENV=()
-    assertValueLine "PYTHON_BOOTSTRAP" "python-aus-der-umgebung" "info: gesetztes PYTHON_BOOTSTRAP geht vor"
+    assertOutputContains "python-aus-der-umgebung fehlt" "setup: gesetztes PYTHON_BOOTSTRAP geht vor"
     command mv -- "${pyproject}.orig" "${pyproject}"
+    command rm -rf -- "${fixture}/project/.venv"
     if grep -qE 'python3\.[0-9]+' "${fixture}/project/Makefile"; then
         report 1 "Makefile: keine feste Python-Version"
     else
@@ -356,9 +228,6 @@ testPythonBootstrapAusRequiresPython() {
 testPythonBootstrapNurAusUmgebung() {
     local value="x'; touch PWNED2; echo '"
     MAKE_ENV=(PYTHON_BOOTSTRAP="${value}")
-    runMake info
-    assertEquals "0" "${rc}" "info: Exit 0 mit PYTHON_BOOTSTRAP voller Sonderzeichen"
-    assertValueLine "PYTHON_BOOTSTRAP" "${value}" "info: zeigt PYTHON_BOOTSTRAP unveraendert"
     runMake setup
     MAKE_ENV=()
     assertFailed "setup: unbekannter Interpreter bricht ab"
@@ -381,7 +250,7 @@ testPfadMitSonderzeichen() {
         mkdir -p "${dir}/.venv"
         touch "${dir}/.venv/.installed"
     done
-    for target in help info hints setup; do
+    for target in setup require-setup; do
         runMakeIn "${plain}" "${target}"
         normal="${output//"'${plain}'"/<WSQ>}"
         normal="${normal//"${plain}"/<WS>}"
@@ -526,13 +395,8 @@ runAll() {
     echo -e "${LIGHT_BLUE}Makefile${NC}"
     echo
 
-    testAnzeige
-    testHintsOhneAblauf
-    testHintsLesenRepoAusRemote
-    testVersionUndTags
     testRequireSetup
     testEinrichtungHaengtAnPyproject
-    testBashLibsAusVenv
     testSetupMitBashLibAusVenv
     testPythonBootstrapAusRequiresPython
     testPythonBootstrapNurAusUmgebung

@@ -124,13 +124,13 @@ Was die Suiten besonders prüfen:
   Git-Worktree (`.git` als Datei), Ordner in einem fremden Repo und fehlender
   Pfad.
 - **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
-  Umgebung und prüft nur, was das Makefile selbst zusagt: `help`, `info` und
-  `hints`, Herkunft von `BASH_LIBS`, `require-setup` samt veralteter
-  Stempeldatei, die Reihenfolge der Schritte von `tag-patch` mit Bare-Remote,
-  ein Pfad mit `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote,
-  `install` und `clean`. Wie BashLib ausgibt, prüft BashLib; was `tag-version`, `changelog`
-  und `repo-info` tun, prüfen deren Suiten. BashLib ist Voraussetzung; einen
-  Fall ohne BashLib prüft die Suite nicht.
+  Umgebung und prüft nur, was das Makefile selbst zusagt: `require-setup` samt
+  veralteter Stempeldatei, `setup` mit BashLib aus der `.venv`, die Reihenfolge
+  der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
+  `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
+  werden, `install` und `clean`. `help`, `info` und `hints` rufen nur
+  `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
+  `changelog` und `repo-info` tun, prüfen deren Suiten.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
   Exit-Codes.
