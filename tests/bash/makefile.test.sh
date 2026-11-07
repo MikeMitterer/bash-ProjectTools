@@ -170,7 +170,7 @@ teardownFixture() {
 testAnzeige() {
     local listed
     runMake help
-    assertEquals "0" "${rc}" "help: Exit 0"
+    assertEquals "0" "${rc}" "help: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
     assertOutputContains "Project: project" "help: Kopfzeile mit Projektname"
     for listed in check version tags tag-major tag-minor tag-patch; do
         if grep -qE "^[[:space:]]+${listed}[[:space:]]" <<< "${output}"; then
@@ -184,10 +184,10 @@ testAnzeige() {
         "help: tag-minor zeigt die Version davor und danach"
     assertHelpWidth "mit BashLib"
     runMake info
-    assertEquals "0" "${rc}" "info: Exit 0"
+    assertEquals "0" "${rc}" "info: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
     assertValueLine "BASH_LIBS" "${BASH_LIBS}" "info: BASH_LIBS aus der Umgebung"
     runMake hints
-    assertEquals "0" "${rc}" "hints: Exit 0"
+    assertEquals "0" "${rc}" "hints: Exit 0$( (( rc != 0 )) && printf ' (%s)' "${output}")"
     assertValueLine "Diese Arbeitskopie" "make install" "hints: Arbeitskopie mit make install"
 }
 
@@ -223,6 +223,20 @@ testHintsOhneAblauf() {
         report 0 "hints: kein nummerierter Ablauf"
     fi
     assertOutputContains "Vor dem Commit" "hints: Tipp vor dem Commit"
+}
+
+# Die Repo-Adresse kommt ueber repo-info aus git remote origin, nie fest aus
+# dem Makefile: ohne Remote ein Hinweis, mit Remote dessen Owner.
+testHintsLesenRepoAusRemote() {
+    runMake hints
+    assertOutputContains "kein Remote origin" "hints: ohne Remote ein Hinweis"
+    git -C "${fixture}/project" init -q
+    git -C "${fixture}/project" remote add origin git@github.com:MangoLila/bash-ProjectTools.git
+    runMake hints
+    assertOutputContains "https://github.com/MangoLila/bash-ProjectTools" "hints: GitHub-Link aus dem Remote"
+    assertOutputContains "pipx install 'git+https://github.com/MangoLila/bash-ProjectTools.git@" \
+        "hints: Installation per pipx mit URL aus dem Remote"
+    command rm -rf -- "${fixture}/project/.git"
 }
 
 # version und tags laufen; was sie zeigen, prueft BashLib.
