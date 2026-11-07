@@ -51,27 +51,9 @@ set -euo pipefail
 # BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
 BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
-# ProjectTools ist oeffentlich, BashLib nicht. Damit `make docs-check` auch in
-# einem frischen Klon funktioniert, laeuft das Script ohne BashLib weiter —
-# dann mit einfachen Farben statt des gemeinsamen Themes.
-if [[ -r "${BASH_LIBS}/colors.lib.sh" && -r "${BASH_LIBS}/tools.lib.sh" ]]; then
-    if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
-    if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
-else
-    RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-    LIGHT_BLUE='\033[1;34m'; NC='\033[0m'
-
-    # Ersatz fuer usageLine aus BashLib: Option und Beschreibung in Spalten.
-    #
-    # Params:
-    #   $1 - Option(en), z.B. "-r | --run"
-    #   $2 - Beschreibung
-    usageLine() {
-        local _OPTIONS="$1"
-        _OPTIONS="${_OPTIONS%"${_OPTIONS##*[![:space:]]}"}"
-        printf '       %-22s %b\n' "${_OPTIONS}" "$2"
-    }
-fi
+# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
+# clitheme ein (printThemeStatus, printThemeValue, usageLine, …).
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 # Er gilt nur fuer Hilfe und Tipps, die Config folgt immer dem Script-Namen.
@@ -125,19 +107,18 @@ usage() {
     echo
     echo "Usage: ${APPNAME} [ options ]"
     echo
-    usageLine "-r | --run [PFAD ...]" "Dokumente aus der Config pruefen; mit ${YELLOW}PFAD${NC} nur diese"
-    usageLine "-a | --ack [PFAD ...]" "Rueckstaende quittieren (angesehen, nichts zu tun); ohne ${YELLOW}PFAD${NC} alle"
+    usageLine "-r | --run [PFAD ...]" "Dokumente aus der Config pruefen; mit $(themeAccent PFAD) nur diese"
+    usageLine "-a | --ack [PFAD ...]" "Rueckstaende quittieren (angesehen, nichts zu tun); ohne $(themeAccent PFAD) alle"
     usageLine "-v | --verbose       " "Auch fehlerfreie Dokumente, Zahlenangaben und URLs zeigen"
     usageLine "-c | --config DATEI  " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
     usageLine "-e | --example       " "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
     usageLine "-h | --help          " "Diese Hilfe anzeigen"
-    echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Alle Dokumente pruefen:   ${GREEN}${APPNAME} --run${NC}"
-    echo -e "    Einzelne Datei pruefen:   ${GREEN}${APPNAME} --run README.md${NC}"
-    echo -e "    Screenshot quittieren:    ${GREEN}${APPNAME} --ack docs/images/dashboard.png${NC}"
-    echo -e "    Config anlegen:           ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
-    echo -e "    Target aus Bibliothek:    ${YELLOW}KNOWN_MAKE_TARGETS=(\"dev-up|aus MakeLib\")${NC} in ${CONFIG_DISPLAY}"
+    printThemeHeading "Hints"
+    printThemeValue "Alles pruefen" "${APPNAME} --run"
+    printThemeValue "Eine Datei pruefen" "${APPNAME} --run README.md"
+    printThemeValue "Screenshot quittieren" "${APPNAME} --ack docs/images/dashboard.png"
+    printThemeValue "Config anlegen" "${APPNAME} --example > ${CONFIG_DISPLAY}"
+    printThemeValue "Target aus Bibliothek" "KNOWN_MAKE_TARGETS=(\"dev-up|aus MakeLib\") in ${CONFIG_DISPLAY}"
     echo
 }
 
@@ -531,7 +512,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -c|--config)
             if [[ $# -lt 2 ]]; then
-                echo -e "${RED}Fehler: --config braucht einen Dateinamen${NC}" >&2
+                printThemeStatus "✗" "--config braucht einen Dateinamen" ERR >&2
                 exit 1
             fi
             config_file="$2"
@@ -546,7 +527,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            echo -e "${RED}Unbekannte Option: $1${NC}" >&2
+            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
             usage
             exit 1
             ;;
@@ -561,9 +542,9 @@ fi
 
 if ! command -v deno >/dev/null 2>&1; then
     {
-        echo -e "${RED}Fehler:${NC} Deno nicht gefunden."
-        echo -e "${YELLOW}Tipp:${NC} ProjectTools mit pipx bringt deno mit: ${GREEN}pipx reinstall mmit-projecttools${NC}"
-        echo -e "      Sonst Deno 2 installieren: ${GREEN}https://docs.deno.com/runtime/${NC}"
+        printThemeStatus "✗" "Deno nicht gefunden; ProjectTools mit pipx bringt deno mit:" ERR
+        printThemeHint "pipx reinstall mmit-projecttools"
+        printThemeHint "Sonst Deno 2 installieren: https://docs.deno.com/runtime/"
     } >&2
     exit 1
 fi
@@ -574,16 +555,15 @@ loadConfig "${config_file}" || _RC=$?
 # Das Alter der Screenshots gegen das Tagesdatum gibt es nicht mehr.
 if [[ -n "${MAX_SCREENSHOT_AGE_DAYS}" ]]; then
     {
-        echo -e "${RED}Fehler:${NC} MAX_SCREENSHOT_AGE_DAYS entfaellt."
-        echo -e "Screenshots werden mit dem UI-Code verglichen, den sie zeigen:"
-        echo -e "  ${GREEN}SCREENSHOTS=(\"<ui-code>|<bilder>|<grund>\")${NC}"
+        printThemeStatus "✗" "MAX_SCREENSHOT_AGE_DAYS entfaellt; Screenshots werden mit dem UI-Code verglichen, den sie zeigen:" ERR
+        printThemeHint "SCREENSHOTS=(\"<ui-code>|<bilder>|<grund>\")"
     } >&2
     exit 2
 fi
 
 if [[ "${action}" == "ack" ]]; then
     if [[ ${_RC} -eq 1 ]]; then
-        echo -e "${RED}Fehler:${NC} Config '${config_file}' nicht gefunden." >&2
+        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden." ERR >&2
         exit 1
     fi
     runAck "${paths[@]+"${paths[@]}"}"
@@ -598,11 +578,11 @@ if [[ ${#paths[@]} -eq 0 ]]; then
     if [[ ${_RC} -ne 0 ]]; then
         {
             if [[ ${_RC} -eq 1 ]]; then
-                echo -e "${RED}Fehler:${NC} Config '${config_file}' nicht gefunden."
+                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden; Vorlage anlegen:" ERR
             else
-                echo -e "${RED}Fehler:${NC} Config '${config_file}' ohne DOCS-, LINKS_ONLY- und REQUIRED-Eintraege."
+                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' ohne DOCS-, LINKS_ONLY- und REQUIRED-Eintraege; Vorlage anlegen:" ERR
             fi
-            echo -e "Vorlage anlegen: ${GREEN}${APPNAME} --example > ${CONFIG_DISPLAY}${NC}"
+            printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
         } >&2
         exit 1
     fi

@@ -88,8 +88,9 @@ set -euo pipefail
 # BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
 BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
-if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
-if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
+# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
+# clitheme ein (printThemeStatus, printThemeHint, usageLine, …).
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
@@ -130,11 +131,10 @@ usage() {
     usageLine "-e | --ensure " "Nur die Anmeldung sicherstellen"
     usageLine "-s | --status " "Nur berichten, nichts aendern (fuer CI)"
     usageLine "-h | --help   " "Diese Hilfe anzeigen"
-    echo
-    echo -e "${LIGHT_BLUE}Hints:${NC}"
-    echo -e "    Veroeffentlichen: ${GREEN}${APPNAME} --publish${NC}"
-    echo -e "    Mit OTP:          ${GREEN}${APPNAME} --publish --otp=123456${NC}"
-    echo -e "    Nur pruefen:      ${GREEN}${APPNAME} --status${NC}"
+    printThemeHeading "Hints"
+    printThemeValue "Veroeffentlichen" "${APPNAME} --publish"
+    printThemeValue "Mit OTP" "${APPNAME} --publish --otp=123456"
+    printThemeValue "Nur pruefen" "${APPNAME} --status"
     echo
 }
 
@@ -309,12 +309,11 @@ rejectUnsupportedArgs() {
             # `dry-run=false` — aus dem gewollten Trockenlauf wird ein echter
             # Upload, und die Positivliste haette ihn durchgewinkt.
             if [[ "${arg}" == -* ]]; then
-                echo -e "  ${RED}✗${NC} ${YELLOW}${pending}${NC} braucht einen Wert," \
-                        "bekam aber die Option ${YELLOW}${arg}${NC}." >&2
-                echo -e "      npm wuerde ${YELLOW}${arg}${NC} als Wert von" \
-                        "${YELLOW}${pending}${NC} lesen — die Option waere" >&2
-                echo -e "      wirkungslos. Bei ${YELLOW}--dry-run${NC} hiesse das:" \
-                        "ein echter Upload statt eines Trockenlaufs." >&2
+                {
+                    printThemeStatus "✗" "$(themeEscape "${pending}") braucht einen Wert, bekam aber die Option $(themeEscape "${arg}")." ERR
+                    printThemeHint "npm wuerde $(themeEscape "${arg}") als Wert von $(themeEscape "${pending}") lesen — die Option waere"
+                    printThemeHint "wirkungslos. Bei --dry-run hiesse das: ein echter Upload statt eines Trockenlaufs."
+                } >&2
                 return 1
             fi
 
@@ -325,7 +324,7 @@ rejectUnsupportedArgs() {
             && containsWord "${arg%%=*}" "${PASSTHROUGH_VALUE_OPTIONS[@]}"; then
 
             if [[ -z "${arg#*=}" ]]; then
-                echo -e "  ${RED}✗${NC} ${YELLOW}${arg}${NC} hat einen leeren Wert." >&2
+                printThemeStatus "✗" "$(themeEscape "${arg}") hat einen leeren Wert." ERR >&2
                 return 1
             fi
 
@@ -340,11 +339,11 @@ rejectUnsupportedArgs() {
 
         containsWord "${arg}" "${PASSTHROUGH_FLAGS[@]}" && continue
 
-        echo -e "  ${RED}✗${NC} ${YELLOW}${arg}${NC} wird nicht durchgereicht." >&2
-        echo -e "      Dieses Script laesst nur durch, was Ziel und Ergebnis" \
-                "unveraendert laesst:" >&2
-        echo -e "      ${GREEN}${PASSTHROUGH_VALUE_OPTIONS[*]}${NC}" \
-                "${GREEN}${PASSTHROUGH_FLAGS[*]}${NC}" >&2
+        {
+            printThemeStatus "✗" "$(themeEscape "${arg}") wird nicht durchgereicht." ERR
+            printThemeHint "Dieses Script laesst nur durch, was Ziel und Ergebnis unveraendert laesst:"
+            printThemeHint "${PASSTHROUGH_VALUE_OPTIONS[*]} ${PASSTHROUGH_FLAGS[*]}"
+        } >&2
 
         # Zusaetzliche Hinweise fuer die drei Faelle, die tatsaechlich jemand
         # tippt. **Nur Text** — die Ablehnung selbst hat die Positivliste
@@ -352,24 +351,25 @@ rejectUnsupportedArgs() {
         # dass etwas durchrutscht; sie macht die Meldung nur brauchbarer.
         case "${arg}" in
             --dry-run)
-                echo -e "      ${YELLOW}--dry-run${NC} veroeffentlicht nichts, endet aber" \
-                        "mit 0 — der Wrapper" >&2
-                echo -e "      wuerde faelschlich Erfolg melden. Nimm" \
-                        "${GREEN}npm publish --dry-run${NC} direkt." >&2
+                {
+                    printThemeHint "--dry-run veroeffentlicht nichts, endet aber mit 0 — der Wrapper"
+                    printThemeHint "wuerde faelschlich Erfolg melden. Nimm direkt:"
+                    printThemeHint "npm publish --dry-run"
+                } >&2
                 ;;
             -w|--workspace|--workspace=*|--workspaces|--workspaces=*)
-                echo -e "      Mit Workspaces veroeffentlicht npm ein ${YELLOW}anderes Paket${NC}" \
-                        "als das hier" >&2
-                echo -e "      Gepruefte. Ruf das Script im Verzeichnis des gewuenschten" \
-                        "Pakets auf." >&2
+                {
+                    printThemeHint "Mit Workspaces veroeffentlicht npm ein anderes Paket als das hier"
+                    printThemeHint "Gepruefte. Ruf das Script im Verzeichnis des gewuenschten Pakets auf."
+                } >&2
                 ;;
             -*) ;;
             *)
-                echo -e "      Sieht nach einem ${YELLOW}<package-spec>${NC} aus: Dann laedt" \
-                        "npm ein ${YELLOW}anderes Paket${NC}" >&2
-                echo -e "      hoch als das hier Gepruefte. Ruf das Script im Verzeichnis" \
-                        "des gewuenschten" >&2
-                echo -e "      Pakets auf." >&2
+                {
+                    printThemeHint "Sieht nach einem <package-spec> aus: Dann laedt npm ein anderes Paket"
+                    printThemeHint "hoch als das hier Gepruefte. Ruf das Script im Verzeichnis des gewuenschten"
+                    printThemeHint "Pakets auf."
+                } >&2
                 ;;
         esac
 
@@ -377,7 +377,7 @@ rejectUnsupportedArgs() {
     done
 
     if [[ "${expect_value}" == "yes" ]]; then
-        echo -e "  ${RED}✗${NC} ${YELLOW}${pending}${NC} steht am Ende ohne Wert." >&2
+        printThemeStatus "✗" "$(themeEscape "${pending}") steht am Ende ohne Wert." ERR >&2
         return 1
     fi
 
@@ -463,7 +463,7 @@ currentUser() {
 runLogin() {
     local registry="$1" user
 
-    echo -e "  ${YELLOW}→${NC} Anmeldung wird gestartet — Browser und 2FA folgen"
+    printThemeStatus "→" "Anmeldung wird gestartet — Browser und 2FA folgen" ACCENT
     echo
 
     # Ohne `|| true` wuerde `set -e` hier abbrechen und die Nachkontrolle
@@ -472,11 +472,11 @@ runLogin() {
     echo
 
     if user="$(currentUser "${registry}")"; then
-        echo -e "  ${GREEN}✓${NC} angemeldet als ${YELLOW}${user}${NC}"
+        printThemeStatus "✓" "angemeldet als $(themeEscape "${user}")" OK
         return 0
     fi
 
-    echo -e "  ${RED}✗${NC} Anmeldung fehlgeschlagen" >&2
+    printThemeStatus "✗" "Anmeldung fehlgeschlagen" ERR >&2
     return 1
 }
 
@@ -492,14 +492,14 @@ checkLogin() {
     local mode="$1" registry="$2" user
 
     if user="$(currentUser "${registry}")"; then
-        echo -e "  ${GREEN}✓${NC} angemeldet als ${YELLOW}${user}${NC}"
+        printThemeStatus "✓" "angemeldet als $(themeEscape "${user}")" OK
         return 0
     fi
 
-    echo -e "  ${YELLOW}⚠${NC} niemand angemeldet"
+    printThemeStatus "⚠" "niemand angemeldet" WARN
 
     if [[ "${mode}" == "status" ]]; then
-        echo -e "      ${BLUE}Anmelden mit: ${GREEN}${APPNAME} --ensure${NC}"
+        printThemeHint "Anmelden mit: ${APPNAME} --ensure"
         return 1
     fi
 
@@ -532,7 +532,7 @@ publishWithRetries() {
         attempt=$(( attempt + 1 ))
 
         if (( attempt > 1 )); then
-            echo -e "  ${YELLOW}→${NC} Versuch ${attempt} von ${MAX_ATTEMPTS}"
+            printThemeStatus "→" "Versuch ${attempt} von ${MAX_ATTEMPTS}" ACCENT
         fi
 
         : > "${ERR_FILE}"
@@ -549,56 +549,52 @@ publishWithRetries() {
         fi
 
         if (( rc == 0 )); then
-            echo -e "  ${GREEN}✓${NC} ${YELLOW}${name}@${version}${NC} veroeffentlicht"
+            printThemeStatus "✓" "$(themeEscape "${name}@${version}") veroeffentlicht" OK
             return 0
         fi
 
         state="$(versionState "${name}" "${version}" "${registry}")"
 
         if [[ "${state}" == "published" ]]; then
-            echo -e "  ${GREEN}✓${NC} ${YELLOW}${name}@${version}${NC} liegt oben —" \
-                    "der Fehlschlag betraf nur die Antwort, nicht den Upload"
+            printThemeStatus "✓" "$(themeEscape "${name}@${version}") liegt oben — der Fehlschlag betraf nur die Antwort, nicht den Upload" OK
             return 0
         fi
 
         if [[ "${state%% *}" == "unknown" ]]; then
-            echo -e "  ${RED}✗${NC} Upload gescheitert **und** der Registry-Zustand ist" \
-                    "nicht feststellbar (${YELLOW}${state#* }${NC})." >&2
-            echo -e "      Ob ${YELLOW}${version}${NC} oben liegt, muss von Hand" \
-                    "geklaert werden:" >&2
-            echo -e "      ${GREEN}npm view ${name} versions --prefer-online" \
-                    "--registry ${registry}${NC}" >&2
+            {
+                printThemeStatus "✗" "Upload gescheitert **und** der Registry-Zustand ist nicht feststellbar (${state#* })." ERR
+                printThemeHint "Ob $(themeEscape "${version}") oben liegt, muss von Hand geklaert werden:"
+                printThemeHint "npm view $(themeEscape "${name}") versions --prefer-online --registry $(themeEscape "${registry}")"
+            } >&2
             return 1
         fi
 
         code="$(npmErrorCode "${ERR_FILE}")"
 
         if [[ "${code}" != "E409" ]]; then
-            echo -e "  ${RED}✗${NC} Abbruch bei ${YELLOW}${code:-unbekanntem Fehler}${NC} —" \
-                    "nur ${YELLOW}E409${NC} wird wiederholt" >&2
+            printThemeStatus "✗" "Abbruch bei ${code:-unbekanntem Fehler} — nur E409 wird wiederholt" ERR >&2
             return 1
         fi
 
-        echo -e "  ${YELLOW}⚠${NC} ${YELLOW}E409${NC} — Registry konnte das Paket-Dokument nicht speichern"
+        printThemeStatus "⚠" "E409 — Registry konnte das Paket-Dokument nicht speichern" WARN
 
         if [[ -n "${hooks}" ]]; then
-            echo -e "  ${RED}✗${NC} keine Wiederholung: Die package.json erklaert" \
-                    "${YELLOW}${hooks}${NC}." >&2
-            echo -e "      Ein zweiter Lauf fuehrt diese Scripte erneut aus; ob das" \
-                    "gefahrlos ist," >&2
-            echo -e "      weiss nur das Paket selbst. Erneut starten bitte von Hand." >&2
+            {
+                printThemeStatus "✗" "keine Wiederholung: Die package.json erklaert $(themeEscape "${hooks}")." ERR
+                printThemeHint "Ein zweiter Lauf fuehrt diese Scripte erneut aus; ob das gefahrlos ist,"
+                printThemeHint "weiss nur das Paket selbst. Erneut starten bitte von Hand."
+            } >&2
             return 1
         fi
 
         if (( attempt < MAX_ATTEMPTS )); then
             delay="${RETRY_DELAYS[$(( attempt - 1 ))]}"
-            echo -e "      warte ${delay}s und versuche erneut"
+            printThemeHint "warte ${delay}s und versuche erneut"
             sleep "${delay}"
         fi
     done
 
-    echo -e "  ${RED}✗${NC} nach ${MAX_ATTEMPTS} Versuchen aufgegeben —" \
-            "${YELLOW}${version}${NC} liegt nicht oben" >&2
+    printThemeStatus "✗" "nach ${MAX_ATTEMPTS} Versuchen aufgegeben — $(themeEscape "${version}") liegt nicht oben" ERR >&2
     return 1
 }
 
@@ -632,10 +628,9 @@ run() {
         registry="${override}"
     fi
 
+    printThemeHeading "▶ npm-Veroeffentlichung"
     echo
-    echo -e "${CYAN}▶ npm-Veroeffentlichung${NC}"
-    echo
-    echo -e "  ${BLUE}ℹ${NC} Registry: ${YELLOW}${registry}${NC}"
+    printThemeStatus "ℹ" "Registry: $(themeEscape "${registry}")" ACCENT
 
     if ! checkLogin "${mode}" "${registry}"; then
         echo
@@ -648,19 +643,18 @@ run() {
     fi
 
     if ! name="$(packageField name)" || ! version="$(packageField version)"; then
-        echo -e "  ${RED}✗${NC} keine lesbare package.json im aktuellen Verzeichnis" >&2
+        printThemeStatus "✗" "keine lesbare package.json im aktuellen Verzeichnis" ERR >&2
         echo
         return 1
     fi
 
-    echo -e "  ${BLUE}ℹ${NC} Paket:    ${YELLOW}${name}@${version}${NC}"
+    printThemeStatus "ℹ" "Paket:    $(themeEscape "${name}@${version}")" ACCENT
 
     state="$(versionState "${name}" "${version}" "${registry}")"
 
     if [[ "${state}" == "published" ]]; then
-        echo -e "  ${YELLOW}⚠${NC} ${YELLOW}${version}${NC} liegt bereits oben —" \
-                "eine Version wird nie ueberschrieben"
-        echo -e "      ${BLUE}Version anheben mit: ${GREEN}npm version patch|minor|major${NC}"
+        printThemeStatus "⚠" "$(themeEscape "${version}") liegt bereits oben — eine Version wird nie ueberschrieben" WARN
+        printThemeHint "Version anheben mit: npm version patch|minor|major"
         echo
         # Beim Berichten ist das keine Stoerung, sondern die Auskunft selbst.
         [[ "${mode}" == "status" ]] && return 0
@@ -670,18 +664,14 @@ run() {
     if [[ "${state%% *}" == "unknown" ]]; then
         case "${state#* }" in
             unbekanntes-paket)
-                echo -e "  ${YELLOW}⚠${NC} Paket nicht gefunden — entweder noch nie" \
-                        "veroeffentlicht ${YELLOW}oder${NC} kein Zugriff"
-                echo -e "      Die Registry unterscheidet das nicht; ob ${YELLOW}${version}${NC}" \
-                        "frei ist, bleibt damit offen."
+                printThemeStatus "⚠" "Paket nicht gefunden — entweder noch nie veroeffentlicht oder kein Zugriff" WARN
+                printThemeHint "Die Registry unterscheidet das nicht; ob $(themeEscape "${version}") frei ist, bleibt damit offen."
                 ;;
             unlesbar)
-                echo -e "  ${YELLOW}⚠${NC} Antwort der Registry nicht lesbar — ob" \
-                        "${YELLOW}${version}${NC} frei ist, bleibt offen"
+                printThemeStatus "⚠" "Antwort der Registry nicht lesbar — ob $(themeEscape "${version}") frei ist, bleibt offen" WARN
                 ;;
             *)
-                echo -e "  ${YELLOW}⚠${NC} Registry nicht erreichbar — ob ${YELLOW}${version}${NC}" \
-                        "frei ist, bleibt offen"
+                printThemeStatus "⚠" "Registry nicht erreichbar — ob $(themeEscape "${version}") frei ist, bleibt offen" WARN
                 ;;
         esac
 
@@ -691,10 +681,9 @@ run() {
             return 1
         fi
 
-        echo -e "      Der Upload laeuft trotzdem an; npm lehnt eine bestehende" \
-                "Version selbst ab."
+        printThemeHint "Der Upload laeuft trotzdem an; npm lehnt eine bestehende Version selbst ab."
     else
-        echo -e "  ${GREEN}✓${NC} ${YELLOW}${version}${NC} ist noch frei"
+        printThemeStatus "✓" "$(themeEscape "${version}") ist noch frei" OK
     fi
 
     if [[ "${mode}" == "status" ]]; then
@@ -734,7 +723,7 @@ case "$1" in
         exit 0
         ;;
     *)
-        echo -e "${RED}Unbekannte Option: $1${NC}" >&2
+        printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
         usage
         exit 1
         ;;
