@@ -2,6 +2,65 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.7.0+261107.2039.6c4f8 — 2026-11-07
+
+Gemeinsames CLI-Theme über clitheme in Bash, Python, Deno und Makefile; BashLib v0.10 als Voraussetzung (Bash 5, ohne .libs, make install über installEditablePackage); Befehl tag-version statt version-bump
+
+### Breaking changes
+
+- Befehl release heißt version-bump, ohne Changelog (T-37) (`05fd12a`)
+- Befehl version-bump heißt tag-version (T-50) (`389ea76`)
+- Python-Hilfe im Theme von clitheme statt eigener Palette (T-47) (`88a4d3f`)
+
+### Features
+
+- Release-Branch und Stufe erkennen, Config, Stufe abschaltbar (T-38) (`4a24597`)
+- Kopfzeile von make help im Theme über showMakeHelp --project (T-44) (`0be4b99`)
+- Ausgabe im Theme von clitheme über ein auslagerbares Deno-Package (T-46) (`83253a8`)
+- Bash-Werkzeuge im Theme von clitheme statt fester Grundfarben (T-48) (`b3709e2`)
+
+### Fixes
+
+- Umgebung ist keine Config, --example quotet Namen (T-38) (`5bb2f3b`)
+- NAME\_\* als Variablengruppe, --make nicht als make-Aufruf (T-40) (`e0e531e`)
+- make NAME\* als Muster über die Targets prüfen (T-45) (`ce5e99d`)
+- help mit BashLib vor showMakeHeader fällt auf schlichte Kopfzeile zurück (T-44) (`33f54c0`)
+- beendeter Prozess bei gleichzeitigem --kill gilt nicht als fremd (T-56) (`822e934`)
+- --ack und Ratschläge rücken mit der Einrückung des Themes ein (T-46 R1) (`450a91d`)
+- Installationsbefehl für clitheme in eigener Zeile, except-Klauseln wie auf develop (T-47 R1) (`ab99507`)
+
+### Other changes
+
+- Ausgabe über BashLib make.lib.sh, ohne MakeLib und eigenes Theme (T-42) (`ae779da`)
+- require-setup über requireMakeSetup aus BashLib (T-57) (`acaf335`)
+- version und tags über make.lib.sh statt tools.lib.sh (T-43) (`82b116a`)
+- Umgehungen fuer Bash 3.2 durch mapfile und . \<(…) ersetzen (T-52) (`9440ea3`)
+
+### Documentation
+
+- Befehle nur in der Werkzeug-Tabelle, Spalte Befehl, Umbruch (T-39) (`5c86be9`)
+- Abhängigkeit docs/development.md nach T-44 gesehen, nichts zu ändern (T-44) (`a3ca717`)
+- Abhängigkeit docs/development.md nach Ersatz-Kopfzeile gesehen (T-44) (`d383196`)
+- Theme-Doku und Voraussetzungen auf den Stand nach BashLib v0.8 (T-53) (`b84fdb5`)
+- projecttools-Hilfe nutzt ebenfalls colors.py (T-53 R1-F1) (`ae188da`)
+- docs/cli-themes.md nach Wegfall von precheck gesehen (T-54) (`8cae0be`)
+- cli-themes.md und development.md nach require-setup über requireMakeSetup gesehen (T-57) (`78b723a`)
+- python-package.md nach neuen Paketdaten (clitheme-Package) gesehen (T-46) (`3ed68f5`)
+- cli-themes.md und development.md nach Kommentar im Makefile gesehen (T-43) (`c7bb477`)
+- docs-check.md nach Einrückung aus dem Theme gesehen (T-46) (`5a4786b`)
+- changelog.md und dockerhub-readme.md nach Wegfall von styled gesehen (T-47) (`c07a9a5`)
+- dockerhub-readme.md und cli-themes.md nach Runde 1 gesehen (T-47) (`e9de6a0`)
+- cli-themes.md nach BashLib-Suche im Makefile gesehen (T-57) (`3402454`)
+- Werkzeug-Dokumente nach Umstellung auf Theme-Rollen gesehen (T-48) (`11b041b`)
+- dev-ports.md und pkg-link.md nach mapfile-Umstellung gesehen (T-52) (`4a37013`)
+- Werkzeug-Dokumente nach BashLib-Suche ohne .libs gesehen (T-55) (`ac2f183`)
+- py-run.md nach Docstring-Umbruch gesehen (T-55) (`67ee32e`)
+- Werkzeug-Dokumente nach Merge mit develop gesehen (T-55) (`6b13b7d`)
+- dev-ports.md und pkg-link.md nach Merge mit develop gesehen (T-52) (`6e75b25`)
+- cli-themes.md nach Merge mit develop gesehen (T-57) (`e0a4463`)
+- cli-themes.md und python-package.md nach BashLib v0.9 gesehen (T-59) (`5275b6a`)
+- BashLib bricht unter Bash \< 5 ab (T-60) (`e16d5d0`)
+
 ## v0.6.0+261106.1151.fb2cb — 2026-11-06
 
 Befehl release für Releases nur auf master; make install für die Arbeitskopie; version, tags und Bump-Vorschau über BashLib; changelog mit fester Abschnittsreihenfolge
