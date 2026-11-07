@@ -146,15 +146,21 @@ teardownFixture() {
     fi
 }
 
+# require-setup bindet requireMakeSetup aus BashLib an; wie es die Meldung
+# formuliert, prueft BashLib. Hier nur: Abbruch ohne und mit veraltetem
+# Stempel, Exit 0 mit aktuellem, und check/test-python haengen daran.
 testRequireSetup() {
+    if sed -n '/^require-setup:/,/^$/p' "${fixture}/project/Makefile" | grep -q 'requireMakeSetup --make'; then
+        report 0 "require-setup: ruft requireMakeSetup aus BashLib"
+    else
+        report 1 "require-setup: ruft requireMakeSetup aus BashLib ${YELLOW}(eigene Stempelpruefung)${NC}"
+    fi
     runMake require-setup
     assertFailed "require-setup: ohne Einrichtung Abbruch"
-    assertOutputContains "make setup" "require-setup: nennt make setup"
     runMake test-python
     assertFailed "test-python: haengt an require-setup"
     runMake check
     assertFailed "check: haengt an require-setup"
-    assertOutputContains "Nicht eingerichtet" "check: bricht vor den Tests ab"
 
     mkdir -p "${fixture}/project/.venv"
     touch "${fixture}/project/.venv/.installed"
@@ -164,7 +170,6 @@ testRequireSetup() {
     touch -t 203001010000 "${fixture}/project/requirements-dev.txt"
     runMake require-setup
     assertFailed "require-setup: Stempel aelter als requirements-dev.txt"
-    assertOutputContains "veraltet" "require-setup: nennt veraltet"
     command rm -rf -- "${fixture}/project/.venv"
 }
 

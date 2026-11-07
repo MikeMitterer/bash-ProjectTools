@@ -149,11 +149,10 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@touch "$@"
 
 # Prüf-Targets richten nichts ein; setup ist der einzige Weg (worktree_setup).
+# Ob der Stempel aktuell ist, prüft requireMakeSetup aus BashLib make.lib.sh.
 .PHONY: require-setup
 require-setup:
-	@$(STATUS); $(MAKE) --no-print-directory -q $(VENV)/.installed 2>/dev/null || { \
-		status ✗ "Nicht eingerichtet oder veraltet: make setup" ERR >&2; \
-		exit 1; }
+	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(VENV)/.installed
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
