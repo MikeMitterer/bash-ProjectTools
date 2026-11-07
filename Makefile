@@ -32,8 +32,11 @@ export BASHLIB_INSTALL := pipx install 'git+https://github.com/MikeMitterer/bash
 # selbst aus dem Theme von CLITheme; das Makefile kennt kein Theme. BashLib und
 # clitheme sind Voraussetzung, eine Ersatzausgabe gibt es nicht.
 
-# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
-# @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
+# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Nur für
+# Rezepte, die vor make setup laufen und BashLib dann noch nicht haben (setup,
+# $(VENV)/.installed, REQUIRE_MAKE_LIB, clean); sie melden so auch das Fehlen
+# von BashLib selbst. Nach require-setup direkt printThemeStatus aus cli.lib.sh.
+# Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
 	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
@@ -206,7 +209,7 @@ lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* | xargs shellcheck
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
-	@$(STATUS); status ✓ "Lint sauber" OK
+	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus ✓ "Lint sauber" OK
 
 # Löscht nur Erzeugtes (Caches, Reste von Paket-Builds); .venv bleibt.
 .PHONY: clean
