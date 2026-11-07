@@ -13,7 +13,7 @@
 #                zaehlen nicht.
 # Fehlt der Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
 #
-# Laeuft ohne BashLib; mit BashLib im gemeinsamen Theme.
+# BashLib ist Voraussetzung; die Hilfe steht im Theme von clitheme.
 #
 # Verwendung:
 #   repo-info.sh --url | --release-tag
@@ -29,15 +29,8 @@ set -euo pipefail
 # BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
 BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
-# make hints laeuft auch in einem frischen Klon ohne BashLib; dann ohne Farben.
-if [[ -r "${BASH_LIBS}/colors.lib.sh" && -r "${BASH_LIBS}/tools.lib.sh" ]]; then
-    if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
-    if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
-else
-    usageLine() {
-        printf '       %-22s %s\n' "$1" "$2"
-    }
-fi
+# tools.lib.sh bindet cli.lib.sh mit dem Theme von clitheme ein (usageLine).
+if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
