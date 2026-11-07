@@ -30,7 +30,10 @@ function viaBashLib(pty: boolean): string {
     'printThemeHint "make setup"',
   ].join("\n");
   const command = pty
-    ? new Deno.Command("script", { args: ["-q", "/dev/null", "bash", "-c", script] })
+    // NO_COLOR aus der Umgebung des Prüflaufs darf die Farben im Terminal nicht abschalten.
+    ? new Deno.Command("script", {
+      args: ["-q", "/dev/null", "env", "-u", "NO_COLOR", "bash", "-c", script],
+    })
     : new Deno.Command("bash", { args: ["-c", script], env: { NO_COLOR: "1" } });
   const output = command.outputSync();
   if (!output.success) throw new Error(new TextDecoder().decode(output.stderr));
