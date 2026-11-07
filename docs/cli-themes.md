@@ -8,6 +8,10 @@ Theme. clitheme und BashLib sind Voraussetzung.
 - **Makefile und Bash-Skripte:** Das Makefile kennt kein eigenes Theme.
   `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib
   aus (`make.lib.sh`, `cli.lib.sh`); BashLib holt das Theme von clitheme.
+- **docs-check (Deno)** gibt über das Package `src/deno/clitheme/` aus, das
+  `clitheme export --json` liest. Überschriften, Zeilen und Statuszeilen sehen
+  aus wie die von `cli.lib.sh` im selben Theme; ein Test vergleicht beide Byte
+  für Byte.
 - **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
   `dockerhub-readme`) lesen es in `src/python/projecttools/ui/colors.py` mit
   `clitheme export --json`. Eine Zeile sieht aus wie `usageLine` aus BashLib,

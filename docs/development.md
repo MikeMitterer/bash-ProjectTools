@@ -200,6 +200,7 @@ erneut bumpen.
 | `src/bash/` | Bash-Skripte; `changelog.sh` und `dockerhub-readme.sh` sind Links auf `py-run.py` |
 | `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` samt Befehlen (`projecttools/cli.py`) |
 | `src/deno/` | Die Prüfung von `docs-check` |
+| `src/deno/clitheme/` | Deno-Package für die Ausgabe im Theme von clitheme (`clitheme export --json`), eigenständig und auslagerbar, mit eigenen Tests |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |
 | `scripts/` | `test-bash.sh` für das Makefile |
 | `docs/` | Diese Seite, die Werkzeug-Dokumente unter `docs/tools/` und weitere Anleitungen |

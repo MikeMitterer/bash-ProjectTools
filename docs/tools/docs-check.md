@@ -10,9 +10,10 @@ eine interne Kennung soll nicht mehr in der Nutzerdoku stehen. Eine Regel in
 
 Voraussetzung: Deno 2; als pipx-Paket installiert (Befehl `docs-check`, siehe
 [README](../../README.de.md#schnellstart)) bringt ProjectTools Deno mit. Fehlt
-Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. BashLib ist
-optional; ohne sie läuft das Skript mit einfachen Farben. Über den pipx-Befehl
-nennen Hilfe und Tipps `docs-check` statt `docs-check.sh`.
+Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. Farben und
+Abstände kommen von clitheme (`clitheme export --json`), das Voraussetzung ist;
+die Zeilen sehen aus wie die der Bash-Werkzeuge im selben Theme. Über den
+pipx-Befehl nennen Hilfe und Tipps `docs-check` statt `docs-check.sh`.
 
 ## Übersicht
 
@@ -74,15 +75,15 @@ ausgenommenen Pfade, dann je Befund Kategorie, Zeilen, was nicht stimmt und
 was zu tun ist:
 
 ```text
-Dokumentprüfung: 4 Dokumente laut .docs-check.conf.sh
-Ausgenommen: docs/superpowers, docs/README.template.md
 
+  Dokumentprüfung: 4 Dokumente laut .docs-check.conf.sh
+  Ausgenommen: docs/superpowers, docs/README.template.md
   ? README.md                                1 Hinweis
   ✓ docker/README.md                         in Ordnung
   ✓ unraid/README.md                         in Ordnung
   ✓ docs/stockinfo-integration-proposal.md   in Ordnung
 
-README.md
+  README.md
   Hinweis    Zeilen 27, 66, 115, 136 · 4 farbige Hinweisboxen ([!IMPORTANT], [!NOTE], [!WARNING], [!TIP]); die Config erlaubt höchstens 2 (MAX_ALERTS).
              → Nur die wirklich wichtigen behalten oder MAX_ALERTS in der Config anpassen.
 
@@ -109,7 +110,7 @@ direkt auf, etwa der Skill `docs-conventions` für einen Entwurf an anderer
 Stelle:
 
 ```bash
-deno run --allow-read --allow-run=git src/deno/docs-check.ts --as README.md /pfad/zum/entwurf.md
+deno run --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --as README.md /pfad/zum/entwurf.md
 ```
 
 [↑ Übersicht](#übersicht)
@@ -384,7 +385,7 @@ nennen. Gelesen wird nur aus git, nicht aus dem Arbeitsbaum; so lässt sich
 jeder frühere Merge genauso auswerten wie ein laufender Branch.
 
 ```bash
-deno run --allow-read --allow-run=git src/deno/docs-check.ts --root . \
+deno run --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --root . \
     --changes master..HEAD --ui-catalog 'frontend/src/i18n/*.ts' \
     --exclude docs/superpowers README.md docker/README.md docs
 ```
