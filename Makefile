@@ -22,10 +22,10 @@ BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
 endif
 export BASH_LIBS
 
-# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info und hints,
-# cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
-# Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme.
-# BashLib ist Voraussetzung, eine Ersatzausgabe gibt es nicht.
+# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
+# version und tags, cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib
+# selbst aus dem Theme von CLITheme; das Makefile kennt kein Theme. BashLib und
+# clitheme sind Voraussetzung, eine Ersatzausgabe gibt es nicht.
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
 # @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
