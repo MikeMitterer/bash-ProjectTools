@@ -30,7 +30,8 @@ export BASHLIB_INSTALL := pipx install 'git+https://github.com/MikeMitterer/bash
 # Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
 # version und tags, cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib
 # selbst aus dem Theme von CLITheme; das Makefile kennt kein Theme. BashLib und
-# clitheme sind Voraussetzung, eine Ersatzausgabe gibt es nicht.
+# clitheme sind Voraussetzung; eine schlichte Ausgabe gibt es nur für die
+# Meldungen vor make setup (STATUS).
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Nur für
 # Rezepte, die vor make setup laufen und BashLib dann noch nicht haben (setup,
