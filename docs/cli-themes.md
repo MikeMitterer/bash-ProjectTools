@@ -9,8 +9,8 @@ Die Farben kommen heute aus zwei Quellen:
   aus (`make.lib.sh`, `cli.lib.sh`). BashLib holt Farben und Abstände von
   clitheme (`CLI_THEME`). Ohne clitheme ist die Ausgabe farblos, ohne BashLib
   schlicht.
-- **Python-Werkzeuge** (Hilfe von `changelog`, `py-run`, `dockerhub-readme`)
-  verwenden `src/python/projecttools/ui/colors.py` mit eigener Palette und den
+- **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
+  `dockerhub-readme`) verwenden `src/python/projecttools/ui/colors.py` mit eigener Palette und den
   Themes `classic` (Standard), `ocean`, `earth`, `night`, `mono`, `sunset`,
   `forest`, `neon` und `shell`. Ein unbekannter Name verwendet `classic`.
   `MAKE_THEME` wählt das Theme beim Aufruf; die Einstellungen unten gelten für
