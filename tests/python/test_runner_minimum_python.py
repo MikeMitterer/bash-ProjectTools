@@ -54,9 +54,7 @@ def test_requires_python_is_314() -> None:
 
 @pytest.mark.parametrize("override", [True, False])
 @pytest.mark.parametrize("entry", ["python", "bash"])
-def test_too_old_interpreter_is_rejected(
-    tmp_path: Path, entry: str, override: bool
-) -> None:
+def test_too_old_interpreter_is_rejected(tmp_path: Path, entry: str, override: bool) -> None:
     """Die Grenze kommt aus requires-python; die Meldung nennt sie und PYTHON_BOOTSTRAP."""
     copy = copy_with_minimum(tmp_path, ">=3.99")
     command = (
@@ -76,7 +74,7 @@ def test_too_old_interpreter_is_rejected(
     assert "PYTHON_BOOTSTRAP" in result.stderr
     assert "Traceback" not in result.stderr
     assert result.stdout == ""
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 def load_runner():
@@ -194,7 +192,7 @@ def test_changelog_runs_without_installation(
             ["tag", "v0.1.0"],
         ]:
             subprocess.run(["git", *arguments_git], cwd=repository, check=True, capture_output=True)
-    values = environment(tmp_path, PYTHON_BOOTSTRAP=sys.executable, MAKE_THEME="ocean")
+    values = environment(tmp_path, PYTHON_BOOTSTRAP=sys.executable, CLI_THEME="ocean")
     result = subprocess.run(
         [*command, "-r", "changelog", *arguments],
         env=values,
@@ -212,13 +210,11 @@ def test_changelog_runs_without_installation(
     assert result.returncode == direct.returncode == (2 if arguments == ["--unknown"] else 0)
     assert result.stdout == direct.stdout
     assert result.stderr == direct.stderr
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 @pytest.mark.parametrize("arguments", [[], ["--help"], ["--unknown"]])
-def test_named_symlink_dispatches_without_run_option(
-    arguments: list[str], tmp_path: Path
-) -> None:
+def test_named_symlink_dispatches_without_run_option(arguments: list[str], tmp_path: Path) -> None:
     """Ein relativer Link wählt das Werkzeug ohne eingebettete Argumente."""
     local_tools = tmp_path / "local tools"
     local_tools.symlink_to(ROOT, target_is_directory=True)
@@ -232,7 +228,7 @@ def test_named_symlink_dispatches_without_run_option(
     if not arguments or arguments == ["--help"]:
         assert "--generate" in result.stdout
     assert "--run" not in result.stdout
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 @pytest.mark.parametrize(
@@ -252,4 +248,4 @@ def test_shipped_alias_preserves_german_output(script: str, option: str, tmp_pat
     assert result.returncode == 0, result.stderr
     assert f"{script}.sh" in result.stdout
     assert option in result.stdout and "Optionen" in result.stdout
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()

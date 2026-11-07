@@ -29,7 +29,6 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from projecttools.ui.colors import HelpFormatter, Theme
-from projecttools.ui.colors import styled as styled
 
 if TYPE_CHECKING:
     import httpx

@@ -84,8 +84,6 @@ MAX_ALERTS=""
 KNOWN_VARIABLES=(
     "NPM_ARGS|Make-Variable im Beispiel-Makefile eines Verbrauchers"
     "DEBUG_SQL|Beispiel im Config-Format von docs-check"
-    "THEME_COLOR_SUCCESS|liest colors.py zusammengesetzt (THEME_COLOR_<Rolle>), docs-check sieht es nicht"
-    "THEME_COLOR_WARNING|liest colors.py zusammengesetzt (THEME_COLOR_<Rolle>), docs-check sieht es nicht"
     "CLI_THEME|liest clitheme (über BashLib cli.lib.sh), nicht dieses Repo"
 )
 
