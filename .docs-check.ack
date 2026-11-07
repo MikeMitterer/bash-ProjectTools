@@ -10,5 +10,5 @@ docs/tools/tag-version.md|src/bash/tag-version.sh|bdae63abd77eefd18a8759f722d551
 docs/tools/dev-ports.md|src/bash/dev-ports.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|6c4f88b8a72779f70f8127fb22be020f71b2c4b8|2026-11-07
-docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|50b57406b8063a5fed5cf02bef9ad315790d79bc|2026-11-07
-docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|50b57406b8063a5fed5cf02bef9ad315790d79bc|2026-11-07
+docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|c79d1587a2084899eff06e65bfe5d2ec727987e2|2026-11-07
+docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|c79d1587a2084899eff06e65bfe5d2ec727987e2|2026-11-07
