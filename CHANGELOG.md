@@ -2,6 +2,26 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.8.0+261107.2230.e7553 — 2026-11-07
+
+repo-info braucht BashLib wie die übrigen Bash-Skripte (kein Ersatzweg mehr); Makefile mit schlichter Ausgabe nur noch vor make setup
+
+### Fixes
+
+- repo-info vor make setup ohne rohe Fehler einlesen (T-61 R1) (`462c085`)
+
+### Other changes
+
+- BashLib wie die übrigen Skripte, ohne Ersatzweg (T-61) (`4d89692`)
+
+### Documentation
+
+- development.md und python-package.md nach Version 0.7.0 gesehen (T-61) (`e7aeaa3`)
+- cli-themes.md und development.md nach repo-info im Makefile gesehen (T-61) (`ebd622f`)
+- cli-themes.md, development.md und python-package.md gesehen (T-62) (`cc48acb`)
+- cli-themes.md und development.md nach Merge mit develop gesehen (T-62) (`7e440d0`)
+- cli-themes.md und development.md nach Makefile-Kommentar gesehen (T-62) (`6b9a7c2`)
+
 ## v0.7.0+261107.2039.6c4f8 — 2026-11-07
 
 Gemeinsames CLI-Theme über clitheme in Bash, Python, Deno und Makefile; BashLib v0.10 als Voraussetzung (Bash 5, ohne .libs, make install über installEditablePackage); Befehl tag-version statt version-bump
