@@ -22,10 +22,10 @@ BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
 endif
 export BASH_LIBS
 
-# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, hints und info,
+# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info und hints,
 # cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
 # Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme. Ohne
-# BashLib ist die Ausgabe schlicht und ohne Farben.
+# BashLib ist die Ausgabe schlicht und ohne Farben (scripts/make-output.sh).
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
 # @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
@@ -40,17 +40,6 @@ define require_bash_libs
 		echo "    make setup installiert sie in die .venv, oder BASH_LIBS auf deren src setzen."; } >&2; \
 		exit 1; }
 endef
-
-# Ersatz für help und hints ohne make.lib.sh: Gruppen und „Target  Beschreibung“
-# bzw. „Beschriftung  Wert“ als schlichter Text, über expand in einer Spalte.
-# In der Hilfe wird „ — Maintainer“ zu [Maintainer], {major}, {minor} und {patch}
-# zu „der nächsten Version“.
-EMPTY :=
-TAB   := $(EMPTY)	$(EMPTY)
-PLAIN_HELP = sed -n -e '/^\#\#@/{s/^\#\#@ */  /;x;p;x;p;}' \
-	-e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/       \1$(TAB)\2/p' $${HELP_FILES} | \
-	sed -e 's/ — Maintainer$$/ [Maintainer]/' -e 's/{[a-z]*}/der nächsten Version/g' | expand -t 31; echo
-PLAIN_HINTS = sed -e '/^\#\# /{s/^\#\# /  /;x;p;x;}' -e '/^  /!s/^/       /' | expand -t 31; echo
 
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
@@ -73,41 +62,29 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# Kopfzeilen ohne Theme: ohne BashLib und mit einer BashLib vor showMakeHeader
-# (vor v0.7.0), deren showMakeHelp --project noch nicht kennt.
-PLAIN_HEADER = echo; echo "Please use \`make <target>' where <target> is one of"; echo; \
-	echo "Project: $${PROJECT_NAME}"
+# help, info und hints laden scripts/make-output.sh über BASH_ENV in jede
+# Rezeptzeile: make.lib.sh aus BashLib, ohne BashLib schlichte Ersatzfunktionen
+# gleichen Namens. So ergibt eine Rezeptzeile eine Ausgabezeile. Relativer Pfad:
+# make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
+help info hints: export BASH_ENV := scripts/make-output.sh
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
-# docs/development.md. showMakeHelp (make.lib.sh) gibt mit --project die
-# Kopfzeilen im Theme aus und füllt {major}, {minor} und
-# {patch} der tag-* mit „<jetzt> → <danach>“ aus semVerNext, ohne Version mit
-# einem lesbaren Ersatz; kurz gehalten, damit tag-minor auch bei
+# docs/development.md. showMakeTargets füllt {major}, {minor} und {patch} der
+# tag-* mit „<jetzt> → <danach>“; kurz gehalten, damit tag-minor auch bei
 # 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@if [[ -r "$${BASH_LIBS}/make.lib.sh" ]]; then \
-		source "$${BASH_LIBS}/make.lib.sh"; \
-		bump() { local ver next; ver=$$(readProjectVersion 2>/dev/null) && next=$$(semVerNext "$$1" 2>/dev/null) \
-			&& printf '%s=%s → %s' "$$1" "$$ver" "$$next" || printf '%s=der nächsten Version' "$$1"; }; \
-		if declare -F showMakeHeader >/dev/null; then set -- --project "$${PROJECT_NAME}"; \
-		else $(PLAIN_HEADER); set --; fi; \
-		showMakeHelp "$$@" \
-			--set "$$(bump major)" --set "$$(bump minor)" --set "$$(bump patch)" $${HELP_FILES}; \
-	else \
-		$(PLAIN_HEADER); \
-		$(PLAIN_HELP); \
-	fi
+	@showMakeHeader "$${PROJECT_NAME}"
+	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
 info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 	@echo
-	@printf '    %-16s = %s\n' \
-		'PROJECT_NAME' "$${PROJECT_NAME}" \
-		'WORKSPACE' "$${WORKSPACE}" \
-		'PROJECT_TOOLS' "$${PROJECT_TOOLS}" \
-		'BASH_LIBS' "$${BASH_LIBS:-nicht gefunden (make setup)}" \
-		'PYTHON_BOOTSTRAP' "$${PYTHON_BOOTSTRAP}"
+	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
+	@printMakeValue WORKSPACE        "$${WORKSPACE}"
+	@printMakeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
+	@printMakeValue BASH_LIBS        "$${BASH_LIBS:-nicht gefunden (make setup)}"
+	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP}"
 	@echo
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) aus repo-info
@@ -117,28 +94,23 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 REPO_URL    := $(shell src/bash/repo-info.sh --url)
 RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag)
 
-# Zeilen „## Titel“ und „Beschriftung<TAB>Wert“ für showMakeHints (make.lib.sh);
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
 hints: ## Links, Installation und Tipps für die tägliche Arbeit
-	@{ printf '## %s\n' 'Links'; \
-	   printf '%s\t%s\n' 'Repository' '$(REPO_URL)' 'Letzter Release' '$(RELEASE_TAG)'; \
-	   printf '## %s\n' 'Installieren'; \
-	   printf '%s\t%s\n' \
-		'Release per pipx' "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))" \
-		'Diese Arbeitskopie' 'make install' \
-		'Ohne Installation' "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"; \
-	   printf '## %s\n' 'Im Alltag'; \
-	   printf '%s\t%s\n' \
-		'Vor dem Commit' 'make check' \
-		'Einzelne Tests' "make test-python ARGS='-k changelog'" \
-		'Nach make tag-*' 'git push --follow-tags' \
-		'Alle Werkzeuge' 'projecttools --help'; \
-	 } | if [[ -r "$${BASH_LIBS}/make.lib.sh" ]]; then \
-		source "$${BASH_LIBS}/make.lib.sh" && showMakeHints; \
-	 else \
-		$(PLAIN_HINTS); \
-	 fi
+	@printMakeHeading "Links"
+	@printMakeValue   "Repository"        '$(REPO_URL)'
+	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
+	@printMakeHeading "Installieren"
+	@printMakeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
+	@printMakeValue   "Diese Arbeitskopie" "make install"
+	@printMakeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
+	@printMakeHeading "Im Alltag"
+	@printMakeValue   "Einrichten"        "make setup"
+	@printMakeValue   "Vor dem Commit"    "make check"
+	@printMakeValue   "Einzelne Tests"    "make test-python ARGS='-k changelog'"
+	@printMakeValue   "Nach make tag-*"   "git push --follow-tags"
+	@printMakeValue   "Alle Werkzeuge"    "projecttools --help"
+	@echo
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
@@ -162,7 +134,7 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 	if [[ -r "$$lib/tools.lib.sh" ]]; then \
 		status ✓ "BashLib: $$lib" OK; \
 	else \
-		status ⚠ "BashLib nicht gefunden — help und hints schlicht; version, tags, tag-* und die Bash-Tests brauchen sie" WARN; \
+		status ⚠ "BashLib nicht gefunden — help, info und hints schlicht; version, tags, tag-* und die Bash-Tests brauchen sie" WARN; \
 	fi
 
 # Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die
@@ -227,11 +199,6 @@ docs-check: ## Nutzerdoku gegen den Code prüfen (Links, Befehle, Variablen)
 .PHONY: test-bash
 test-bash: ## Nur die Bash-Tests
 	@./scripts/test-bash.sh --run
-
-# Die Skripte müssen auch unter /bin/bash 3.2 (macOS) laufen.
-.PHONY: test-bash32
-test-bash32: ## Nur die Bash-Tests, unter /bin/bash 3.2 (macOS)
-	@./scripts/test-bash.sh --bash32
 
 .PHONY: test-deno
 test-deno: ## Nur die Deno-Tests (docs-check)

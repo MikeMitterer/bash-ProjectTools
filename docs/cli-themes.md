@@ -10,7 +10,7 @@ Palette und Theme-Auswahl: `classic` (Standard), `ocean`, `earth`, `night`,
 `MAKE_THEME` überschreiben. Es gibt keine generierte Datei.
 
 Das Makefile von ProjectTools kennt kein eigenes Theme: `make help`,
-`make hints` und die Statuszeilen geben über BashLib aus (`make.lib.sh`,
+`make info`, `make hints` und die Statuszeilen geben über BashLib aus (`make.lib.sh`,
 `cli.lib.sh`), die Farben und Abstände von clitheme holt (`CLI_THEME`). Ohne
 clitheme ist die Ausgabe farblos, ohne BashLib schlicht.
 
