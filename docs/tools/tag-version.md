@@ -1,8 +1,8 @@
-# version-bump.sh — Version heben und taggen, Stufe vorspulen
+# tag-version.sh — Version heben und taggen, Stufe vorspulen
 
 [← README](../../README.md)
 
-`version-bump.sh` hebt auf dem Release-Branch die Version und setzt den Tag.
+`tag-version.sh` hebt auf dem Release-Branch die Version und setzt den Tag.
 Mit `--fast-forward` spult es danach die Stufe davor auf den Release-Branch
 vor. `CHANGELOG.md` schreibt es nicht; das erledigt `make tag-patch` (ebenso
 `tag-minor`, `tag-major`) zwischen den
@@ -10,7 +10,7 @@ beiden Aufrufen mit [`changelog --commit`](changelog.md). Alles bleibt lokal;
 veröffentlicht wird danach von Hand.
 
 Voraussetzungen: BashLib ab v0.3.0 (deren `semVerBump` taggt nur lokal) und
-Git. Als pipx-Paket installiert heißt der Befehl `version-bump` (siehe
+Git. Als pipx-Paket installiert heißt der Befehl `tag-version` (siehe
 [README](../../README.de.md#schnellstart)); Hilfe und Tipps nennen dann
 diesen Namen.
 
@@ -18,7 +18,7 @@ diesen Namen.
 
 - [Aufruf](#aufruf)
 - [Release-Branch und Stufe](#release-branch-und-stufe)
-- [Format `.version-bump.conf.sh`](#format-version-bumpconfsh)
+- [Format `.tag-version.conf.sh`](#format-tag-versionconfsh)
 - [Warum nur auf master](#warum-nur-auf-master)
 - [Ablauf](#ablauf)
 - [Abbrüche und Exit-Codes](#abbrüche-und-exit-codes)
@@ -29,10 +29,10 @@ diesen Namen.
 Auf dem Release-Branch, im Projekt-Root:
 
 ```bash
-version-bump.sh minor --message "Neue Befehle"   # neue Funktion
-version-bump.sh patch                            # Korrektur
-version-bump.sh --fast-forward                   # develop auf master vorspulen
-version-bump.sh major --branch main --stage next # anderer Release-Branch und andere Stufe
+tag-version.sh minor --message "Neue Befehle"   # neue Funktion
+tag-version.sh patch                            # Korrektur
+tag-version.sh --fast-forward                   # develop auf master vorspulen
+tag-version.sh major --branch main --stage next # anderer Release-Branch und andere Stufe
 ```
 
 | Angabe | Bedeutung |
@@ -42,10 +42,10 @@ version-bump.sh major --branch main --stage next # anderer Release-Branch und an
 | `-f` \| `--fast-forward` | Nur die Stufe auf den Release-Branch vorspulen; ohne `major` \| `minor` \| `patch` und `--message` |
 | `-b` \| `--branch NAME` | Release-Branch; ohne Angabe aus der Config oder erkannt (siehe [unten](#release-branch-und-stufe)) |
 | `-s` \| `--stage NAME` | Stufe davor; `none` schaltet sie ab; ohne Angabe aus der Config, sonst `develop`, wenn es den Branch gibt |
-| `-c` \| `--config FILE` | Andere Config statt `.version-bump.conf.sh` im Arbeitsverzeichnis |
+| `-c` \| `--config FILE` | Andere Config statt `.tag-version.conf.sh` im Arbeitsverzeichnis |
 | `-e` \| `--example` | Gültige Config mit den erkannten Werten auf stdout |
 
-Ohne Argument und mit `-h` | `--help` zeigt `version-bump.sh` nur die Hilfe.
+Ohne Argument und mit `-h` | `--help` zeigt `tag-version.sh` nur die Hilfe.
 
 [↑ Übersicht](#übersicht)
 
@@ -55,7 +55,7 @@ Ohne Argument und mit `-h` | `--help` zeigt `version-bump.sh` nur die Hilfe.
 dieser Reihenfolge:
 
 1. **Optionen** `--branch` und `--stage`.
-2. **Config** `.version-bump.conf.sh` mit `RELEASE_BRANCH` und `STAGE_BRANCH`.
+2. **Config** `.tag-version.conf.sh` mit `RELEASE_BRANCH` und `STAGE_BRANCH`.
 3. **Erkennung:** Release-Branch ist `main` oder `master`, je nachdem, welcher
    Branch existiert. Gibt es beide, entscheidet `origin/HEAD`, wenn es auf
    einen der beiden zeigt, sonst `master`. Gibt es keinen, gilt `origin/HEAD`
@@ -68,8 +68,8 @@ Standard-Branch auf GitHub, getaggt wird aber auf `master`.
 **Nur `main`, ohne `develop`:** Es braucht weder Option noch Config.
 
 ```bash
-version-bump.sh patch           # Version und Tag auf main
-version-bump.sh --fast-forward  # meldet „keine Stufe“, Exit 0
+tag-version.sh patch           # Version und Tag auf main
+tag-version.sh --fast-forward  # meldet „keine Stufe“, Exit 0
 ```
 
 **`master` mit `develop`** (wie bei ProjectTools): ebenfalls ohne Angabe;
@@ -81,18 +81,18 @@ die Stufe nicht, und `--fast-forward` meldet „keine Stufe“.
 
 Namen aus Option und Config gehen nur als gültige Branch-Namen an Git
 (`git check-ref-format --branch`, kein führendes `-`); sonst bricht
-`version-bump.sh` vor jeder Änderung ab.
+`tag-version.sh` vor jeder Änderung ab.
 
 [↑ Übersicht](#übersicht)
 
-## Format `.version-bump.conf.sh`
+## Format `.tag-version.conf.sh`
 
 Die Config ist optional und liegt im Projekt-Root. Sie ist ein Bash-Snippet,
-das `version-bump.sh` sourct; eine Starter-Config mit den erkannten Werten
+das `tag-version.sh` sourct; eine Starter-Config mit den erkannten Werten
 schreibt:
 
 ```bash
-version-bump.sh --example > .version-bump.conf.sh
+tag-version.sh --example > .tag-version.conf.sh
 ```
 
 | Schlüssel | Bedeutung |
@@ -106,6 +106,14 @@ Fehlt ein Schlüssel, gilt für ihn die Erkennung. Aus der Umgebung zählen
 ```bash
 RELEASE_BRANCH="main"
 STAGE_BRANCH=""
+```
+
+In v0.6.0 hieß der Befehl `release`, danach auf develop eine Zeit lang
+`version-bump` mit der Config `.version-bump.conf.sh`. Diese Datei liest
+`tag-version` nicht mehr; ein Projekt, das sie hat, benennt sie um:
+
+```bash
+git mv .version-bump.conf.sh .tag-version.conf.sh
 ```
 
 [↑ Übersicht](#übersicht)
@@ -143,7 +151,7 @@ git push --follow-tags origin master develop
 ```
 
 Scheitert der Changelog-Schritt, bleibt das Release; dann
-`changelog --commit` und `version-bump.sh --fast-forward` wiederholen, nicht
+`changelog --commit` und `tag-version.sh --fast-forward` wiederholen, nicht
 erneut heben.
 
 [↑ Übersicht](#übersicht)
@@ -152,20 +160,20 @@ erneut heben.
 
 Jeder Abbruch nennt die Lage auf stderr und darunter den nächsten Schritt als
 eigene Zeile. Abbrüche vor dem Bump ändern weder Version noch Tag. Die BashLib
-prüft `version-bump.sh` beim Heben vor allen anderen Angaben; nur die Hilfe
+prüft `tag-version.sh` beim Heben vor allen anderen Angaben; nur die Hilfe
 geht auch mit einer älteren BashLib.
 
 | Exit | Lage | Nächster Schritt |
 |---|---|---|
 | 0 | Version und Tag gesetzt bzw. Stufe vorgespult | `git push --follow-tags …` |
 | 1 | Fehler, etwa kein Git-Repository, unbekannte Stufe oder unbekannter Release-Branch, fehlende `--config`-Datei, ungültiger Branch-Name in der Config | steht in der Meldung |
-| 2 | Aufruf falsch, auch `--fast-forward` zusammen mit `major` \| `minor` \| `patch` oder `--message`, ungültiger Branch-Name in `--branch` oder `--stage` | `version-bump.sh --help` |
-| 3 | HEAD nicht auf dem Release-Branch | `git switch master && version-bump.sh patch` |
+| 2 | Aufruf falsch, auch `--fast-forward` zusammen mit `major` \| `minor` \| `patch` oder `--message`, ungültiger Branch-Name in `--branch` oder `--stage` | `tag-version.sh --help` |
+| 3 | HEAD nicht auf dem Release-Branch | `git switch master && tag-version.sh patch` |
 | 4 | Stufe ist weiter als der Release-Branch | `git log --oneline master..develop`, erst abnehmen |
-| 5 | BashLib vor v0.3.0, deren `semVerBump` selbst pusht | `BASH_LIBS=/pfad/zu/BashLib/src version-bump.sh patch` |
+| 5 | BashLib vor v0.3.0, deren `semVerBump` selbst pusht | `BASH_LIBS=/pfad/zu/BashLib/src tag-version.sh patch` |
 | 6 | `semVerBump` gescheitert, etwa Arbeitsbaum nicht sauber; dessen Meldung und Status stehen darüber | Ursache beheben; stand schon der Version-Commit: `git reset --keep HEAD~1` |
 
-Die Codes von `semVerBump` reicht `version-bump.sh` nie durch: Sie
+Die Codes von `semVerBump` reicht `tag-version.sh` nie durch: Sie
 überschneiden sich mit 3 bis 5, die hier eine eigene Bedeutung haben.
 
 [↑ Übersicht](#übersicht)
@@ -180,13 +188,13 @@ CHANGELOG_LANGUAGE ?= en
 export CHANGELOG_LANGUAGE
 
 tag-major tag-minor tag-patch: precheck
-	@version-bump "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
+	@tag-version "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit
-	@version-bump --fast-forward
+	@tag-version --fast-forward
 ```
 
 `CHANGELOG_LANGUAGE` legt die Sprache von `CHANGELOG.md` fest, unabhängig von
-`LANG`. Ohne pipx-Paket stehen dort `"$${PROJECT_TOOLS}/bash/version-bump.sh"`
+`LANG`. Ohne pipx-Paket stehen dort `"$${PROJECT_TOOLS}/bash/tag-version.sh"`
 und `"$${PROJECT_TOOLS}/bash/changelog.sh"`; so bindet es auch das Makefile
 von ProjectTools ein.
 

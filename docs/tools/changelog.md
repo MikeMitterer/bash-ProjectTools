@@ -67,8 +67,8 @@ erzeugten Datei werden überschrieben.
 ## Einbindung beim Release
 
 Das konsumierende Makefile ruft nach einem erfolgreichen `semVerBump` das
-Skript mit `--commit` auf, mit [version-bump](version-bump.md#einbindung-in-ein-makefile)
-zwischen `version-bump <teil>` und `version-bump --fast-forward`. Bump, Tag und
+Skript mit `--commit` auf, mit [tag-version](tag-version.md#einbindung-in-ein-makefile)
+zwischen `tag-version <teil>` und `tag-version --fast-forward`. Bump, Tag und
 Changelog-Commit bleiben lokal; der Changelog-Commit liegt nach dem Release-Tag. Veröffentlicht wird danach von
 Hand:
 

@@ -31,7 +31,7 @@ COMMANDS = [
     "npm-publish",
     "pkg-link",
     "repo-info",
-    "version-bump",
+    "tag-version",
 ]
 BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
 
@@ -145,7 +145,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/npm-publish.sh",
         "projecttools/tools/bash/pkg-link.sh",
         "projecttools/tools/bash/repo-info.sh",
-        "projecttools/tools/bash/version-bump.sh",
+        "projecttools/tools/bash/tag-version.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
         "projecttools/tools/python/dockerhub-readme.requirements.txt",
@@ -363,7 +363,7 @@ def pkg_link_config(project: Path) -> None:
         ("pkg-link", ("--help",)),
         ("pkg-link", ("--status",)),
         ("repo-info", ("--help",)),
-        ("version-bump", ("--help",)),
+        ("tag-version", ("--help",)),
     ],
 )
 def test_command_matches_script(
@@ -395,7 +395,7 @@ def test_hint_without_config_names_the_command(
 
 @pytest.mark.parametrize(
     "command",
-    ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "repo-info", "version-bump"],
+    ["dev-ports", "dockerhub-readme", "npm-publish", "pkg-link", "repo-info", "tag-version"],
 )
 def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> None:
     script = script_by_path(command, "--no-such-option", cwd=tmp_path)
@@ -404,8 +404,8 @@ def test_unknown_option_fails(package: Path, command: str, tmp_path: Path) -> No
     assert result.returncode == script.returncode
 
 
-def test_version_bump_from_package(package: Path, tmp_path: Path) -> None:
-    """version-bump hebt und taggt ohne Changelog; --fast-forward spult develop vor."""
+def test_tag_version_from_package(package: Path, tmp_path: Path) -> None:
+    """tag-version hebt und taggt ohne Changelog; --fast-forward spult develop vor."""
     project = tmp_path / "project"
     for arguments in [
         ["init", "-q", "-b", "master", str(project)],
@@ -423,16 +423,16 @@ def test_version_bump_from_package(package: Path, tmp_path: Path) -> None:
         ["branch", "develop"],
     ]:
         subprocess.run(["git", "-C", str(project), *arguments], check=True)
-    result = run(package, "version-bump", "patch", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1")
+    result = run(package, "tag-version", "patch", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "version-bump.sh" not in result.stdout + result.stderr
+    assert "tag-version.sh" not in result.stdout + result.stderr
     assert not (project / "CHANGELOG.md").exists()
     log = subprocess.run(
         ["git", "-C", str(project), "log", "--format=%s", "-1"], capture_output=True, text=True
     ).stdout.splitlines()
     assert log[0].startswith("chore: bump version to 0.1.1"), log
     result = run(
-        package, "version-bump", "--fast-forward", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1"
+        package, "tag-version", "--fast-forward", cwd=project, BASH_LIBS=BASH_LIBS, NO_COLOR="1"
     )
     assert result.returncode == 0, result.stdout + result.stderr
     develop = subprocess.run(

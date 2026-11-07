@@ -10,7 +10,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - Projektbezogene Dev-Scripts, die über mehrere Projekte geteilt werden
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
 - **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
-  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `version-bump` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
+  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
   stehen nur in `pyproject.toml`, die Befehle in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
 - **Ohne Installation** — Konsum direkt via `PROJECT_TOOLS`-Env-Variable
@@ -39,12 +39,12 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   Datei-Operationen laufen über `removeSymlink()`/`movePathSafely()`: Ein `mv` auf
   ein Ziel, das noch ein Symlink ist, legt die Sicherung im fremden Repo ab —
   genau so ist es einmal passiert. Tests: `tests/bash/pkg-link.test.sh --run`
-- `src/bash/version-bump.sh` — Version nur auf dem Release-Branch heben und lokal
+- `src/bash/tag-version.sh` — Version nur auf dem Release-Branch heben und lokal
   taggen; mit `--fast-forward` die Stufe vorspulen, nichts pushen. CHANGELOG.md schreibt
   es nicht, das macht `make tag-*` zwischen beiden Aufrufen. Release-Branch und Stufe:
-  Optionen vor `.version-bump.conf.sh` vor Erkennung (main/master, develop). Prüft vor
+  Optionen vor `.tag-version.conf.sh` vor Erkennung (main/master, develop). Prüft vor
   jeder Änderung Branch, Stufe und eine nur lokal taggende BashLib.
-  Tests: `tests/bash/version-bump.test.sh --run`
+  Tests: `tests/bash/tag-version.test.sh --run`
 - `src/bash/docs-check.sh` — Nutzerdokumente gegen das Projekt prüfen (Config:
   `.docs-check.conf.sh`, alle Schlüssel in [docs/tools/docs-check.md](docs/tools/docs-check.md#format-docs-checkconfsh)). Die Prüfung liegt in
   `src/deno/docs-check.ts` und liest nie Dateien mit Zugangsdaten. Tests:

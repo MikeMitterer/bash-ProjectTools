@@ -292,11 +292,11 @@ tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
 CHANGELOG_LANGUAGE ?= en
 export CHANGELOG_LANGUAGE
 
-# Ein Rezept für alle Stufen, nur auf master und alles lokal: version-bump hebt
-# Version und Tag (docs/tools/version-bump.md), dann der Changelog-Commit, zuletzt
+# Ein Rezept für alle Stufen, nur auf master und alles lokal: tag-version hebt
+# Version und Tag (docs/tools/tag-version.md), dann der Changelog-Commit, zuletzt
 # develop vorspulen; jeder Commit nach dem Vorspulen blockierte develop wieder.
 # Veröffentlicht wird mit git push --follow-tags.
 tag-major tag-minor tag-patch: precheck
-	@"$${PROJECT_TOOLS}/bash/version-bump.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
+	@"$${PROJECT_TOOLS}/bash/tag-version.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${PROJECT_TOOLS}/bash/changelog.sh" --commit
-	@"$${PROJECT_TOOLS}/bash/version-bump.sh" --fast-forward
+	@"$${PROJECT_TOOLS}/bash/tag-version.sh" --fast-forward
