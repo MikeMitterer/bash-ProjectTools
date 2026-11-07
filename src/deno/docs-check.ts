@@ -1933,6 +1933,7 @@ export function acknowledge(
   existing: Ack[],
   paint: Paint = (_role, text) => text,
   now = Date.now(),
+  indent = "  ",
 ): number {
   const wanted = paths.map(normalize);
   const matches = (path: string, dependent: string) =>
@@ -1969,7 +1970,7 @@ export function acknowledge(
   }
   for (const result of accepted) {
     console.log(
-      `  ${paint("SUCCESS", "✓")} ${result.dependency.dependent}   quittiert für Stand ${
+      `${indent}${paint("SUCCESS", "✓")} ${result.dependency.dependent}   quittiert für Stand ${
         result.base!.commit!.slice(0, 7)
       } von ${result.dependency.base}`,
     );
@@ -1979,11 +1980,11 @@ export function acknowledge(
       ? "gehört in denselben Commit wie die Basis; neu erzeugen oder anpassen statt quittieren"
       : "Basis ist uncommittet; erst committen, dann quittieren";
     console.log(
-      `  ${paint("DANGER", "✗")} ${result.dependency.dependent}   ${paint("DANGER", why)}`,
+      `${indent}${paint("DANGER", "✗")} ${result.dependency.dependent}   ${paint("DANGER", why)}`,
     );
   }
   for (const path of unmatched) {
-    console.log(`  ${paint("WARNING", "?")} ${path}   nichts zu quittieren`);
+    console.log(`${indent}${paint("WARNING", "?")} ${path}   nichts zu quittieren`);
   }
   if (!candidates.length && !wanted.length) console.log("Nichts zu quittieren.");
   if (accepted.length) {
@@ -2424,7 +2425,7 @@ function main(args: string[]): number {
         .results,
       ...checkDependencies(project.root, options.dependencies, acks),
     ];
-    return acknowledge(project.root, results, options.ack, acks, paint);
+    return acknowledge(project.root, results, options.ack, acks, paint, Date.now(), rowIndent);
   }
   // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem Pfad gelesen.
   // Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
@@ -2516,7 +2517,7 @@ function main(args: string[]): number {
         : failure.includes("Überschrift")
         ? "Eine Überschrift ergänzen, z. B. „# Titel“."
         : "Inhalt ergänzen.";
-      console.log(paint("HINT", `${" ".repeat(entryWidth + 7)}→ ${advice}`));
+      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + entryWidth)}→ ${advice}`));
     }
   }
 
@@ -2539,7 +2540,7 @@ function main(args: string[]): number {
     const name = label.padEnd(width);
     const reason = dependency.reason ? ` · ${dependency.reason}` : "";
     const advise = (text: string) =>
-      console.log(paint("HINT", `${" ".repeat(width + 7)}→ ${text}`));
+      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + width)}→ ${text}`));
     if (missing !== undefined) {
       console.log(
         `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
@@ -2615,7 +2616,12 @@ function main(args: string[]): number {
         }`,
       );
       console.log(
-        `${" ".repeat(shotWidth + 7)}→ Eintrag in SCREENSHOTS korrigieren oder entfernen.`,
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + shotWidth)
+          }→ Eintrag in SCREENSHOTS korrigieren oder entfernen.`,
+        ),
       );
     }
     for (const exclude of screenshots.missingExcludes) {
@@ -2627,7 +2633,9 @@ function main(args: string[]): number {
       console.log(
         paint(
           "HINT",
-          `${" ".repeat(shotWidth + 7)}→ Bild anlegen und committen oder Eintrag in ` +
+          `${
+            " ".repeat(rowIndent.length + 5 + shotWidth)
+          }→ Bild anlegen und committen oder Eintrag in ` +
             "SCREENSHOTS_EXCLUDE korrigieren.",
         ),
       );
@@ -2668,7 +2676,7 @@ function main(args: string[]): number {
       const name = pairs[index].padEnd(pairWidth);
       const reason = translation.reason ? ` · ${translation.reason}` : "";
       const advise = (text: string) =>
-        console.log(paint("HINT", `${" ".repeat(pairWidth + 7)}→ ${text}`));
+        console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + pairWidth)}→ ${text}`));
       if (missing) {
         console.log(
           `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
@@ -2723,7 +2731,12 @@ function main(args: string[]): number {
         }`,
       );
       console.log(
-        `${" ".repeat(nameWidth + 7)}→ Eintrag in CODE_VARIABLES korrigieren oder entfernen.`,
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + nameWidth)
+          }→ Eintrag in CODE_VARIABLES korrigieren oder entfernen.`,
+        ),
       );
     }
     for (const { name, readIn, documentedIn, internal } of codeVariables.results) {
@@ -2748,9 +2761,12 @@ function main(args: string[]): number {
           } · gelesen in ${readIn.slice(0, 2).join(", ")}`,
         );
         console.log(
-          `${
-            " ".repeat(nameWidth + 7)
-          }→ In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.`,
+          paint(
+            "HINT",
+            `${
+              " ".repeat(rowIndent.length + 5 + nameWidth)
+            }→ In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.`,
+          ),
         );
       }
     }
@@ -2761,7 +2777,12 @@ function main(args: string[]): number {
         }`,
       );
       console.log(
-        paint("HINT", `${" ".repeat(nameWidth + 7)}→ Eintrag aus INTERNAL_VARIABLES entfernen.`),
+        paint(
+          "HINT",
+          `${
+            " ".repeat(rowIndent.length + 5 + nameWidth)
+          }→ Eintrag aus INTERNAL_VARIABLES entfernen.`,
+        ),
       );
     }
   }
@@ -2774,7 +2795,8 @@ function main(args: string[]): number {
     info: "HINT",
   };
   const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length));
-  const indent = " ".repeat(labelWidth + 4);
+  // Unter dem Text: Einrückung + Kategorie + zwei Leerzeichen.
+  const indent = " ".repeat(rowIndent.length + labelWidth + 2);
   for (const { name, findings } of results) {
     if (!findings.length) continue;
     console.log(theme.heading(name));

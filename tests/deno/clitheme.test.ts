@@ -76,15 +76,17 @@ Deno.test("docs-check.ts hat keine festen ANSI-Codes mehr, nur Rollen des Themes
   assertEquals(found.map(String).join(" "), "", "feste Escape-Folgen in docs-check.ts");
 });
 
-Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt Theme-Datei)", () => {
+/** Startet docs-check mit einem clitheme-Stub, der eine Einrückung von „>>  “ meldet. */
+function docsCheckWithStub(...args: string[]): string {
   const stubs = Deno.makeTempDirSync({ prefix: "clitheme-stub-" });
   try {
-    const values = { THEME_NAME: "stub", THEME_NOTICE: "", THEME_INDENT_GROUP: ">>" };
     Deno.writeTextFileSync(
       `${stubs}/clitheme`,
       `#!/bin/sh\necho '${
         JSON.stringify({
-          ...values,
+          THEME_NAME: "stub",
+          THEME_NOTICE: "",
+          THEME_INDENT_GROUP: ">>  ",
           THEME_INDENT_TARGET: "    ",
           THEME_INDENT_HINT: "    ",
           THEME_WIDTH_TARGET: 21,
@@ -103,16 +105,30 @@ Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt The
         DOCS_CHECK,
         "--root",
         REPO,
-        "README.md",
+        ...args,
       ],
       env: { PATH: `${stubs}:${Deno.env.get("PATH")}` },
     }).outputSync();
-    const text = new TextDecoder().decode(output.stdout);
-    assertEquals(text.startsWith(">>Dokumentprüfung: 1 Dokument"), true, text);
-    assertEquals(text.includes("\n>>✓ README.md"), true, text);
+    return new TextDecoder().decode(output.stdout);
   } finally {
     Deno.removeSync(stubs, { recursive: true });
   }
+}
+
+Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt Theme-Datei)", () => {
+  const text = docsCheckWithStub("--require", "./fehlt-hier.md", "README.md");
+  assertEquals(text.startsWith(">>  Dokumentprüfung: 1 Dokument"), true, text);
+  assertEquals(text.includes("\n>>  ✓ README.md"), true, text);
+  // Der Rat steht in der Spalte des Texts, den er erklärt, auch bei breiterer Einrückung.
+  const lines = text.split("\n");
+  const row = lines.find((line) => line.startsWith(">>  ✗ ./fehlt-hier.md")) ?? "";
+  const advice = lines[lines.indexOf(row) + 1] ?? "";
+  assertEquals(advice.indexOf("→"), row.indexOf("fehlt", ">>  ✗ ./fehlt-hier.md".length), text);
+});
+
+Deno.test("docs-check --ack rückt wie die übrigen Statuszeilen aus dem Theme ein", () => {
+  const text = docsCheckWithStub("--depends-hint", "README.md|README.de.md|30", "--ack", "nix.md");
+  assertEquals(text.includes(">>  ? nix.md   nichts zu quittieren"), true, text);
 });
 
 Deno.test("das Package läuft für sich allein, an einen anderen Ort kopiert", () => {
