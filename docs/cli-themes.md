@@ -2,13 +2,17 @@
 
 [← README](../README.md)
 
-Die Farben kommen heute aus zwei Quellen:
+Die Farben kommen heute aus drei Quellen:
 
 - **Makefile und Bash-Skripte:** Das Makefile kennt kein eigenes Theme.
   `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib
   aus (`make.lib.sh`, `cli.lib.sh`). BashLib holt Farben und Abstände von
   clitheme (`CLI_THEME`). Ohne clitheme ist die Ausgabe farblos. BashLib ist
   Voraussetzung.
+- **docs-check (Deno)** gibt über das Package `src/deno/clitheme/` aus, das
+  `clitheme export --json` liest. Überschriften, Zeilen und Statuszeilen sehen
+  aus wie die von `cli.lib.sh` im selben Theme; ein Test vergleicht beide Byte
+  für Byte.
 - **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
   `dockerhub-readme`) verwenden `src/python/projecttools/ui/colors.py` mit eigener Palette und den
   Themes `classic` (Standard), `ocean`, `earth`, `night`, `mono`, `sunset`,

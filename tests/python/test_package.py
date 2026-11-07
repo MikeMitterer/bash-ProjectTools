@@ -152,6 +152,8 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/python/locales/de/LC_MESSAGES/dockerhub_readme.mo",
         "projecttools/tools/python/locales/de/LC_MESSAGES/py_run.mo",
         "projecttools/tools/deno/docs-check.ts",
+        "projecttools/tools/deno/clitheme/mod.ts",
+        "projecttools/tools/deno/clitheme/deno.json",
         "projecttools/tools/python/changelog.py",
         "projecttools/tools/python/locales/de/LC_MESSAGES/changelog.mo",
     ]:

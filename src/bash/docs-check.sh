@@ -438,7 +438,7 @@ runAck() {
         args+=(--ack "${path}")
     done
     # Aufgeloester Pfad: Die Pruefung arbeitet mit dem echten Projekt-Root.
-    deno run --quiet --allow-read --allow-run=git --allow-write="$(pwd -P)/.docs-check.ack" \
+    deno run --quiet --allow-read --allow-run=git,clitheme --allow-env=TERM --allow-write="$(pwd -P)/.docs-check.ack" \
         "${DOCS_CHECK_TS}" "${args[@]}"
 }
 
@@ -494,7 +494,7 @@ runCheck() {
     fi
     [[ "${verbose}" == "true" ]] && args+=(--verbose)
 
-    deno run --quiet --allow-read --allow-run=git "${DOCS_CHECK_TS}" "${args[@]}" "$@"
+    deno run --quiet --allow-read --allow-run=git,clitheme --allow-env=TERM "${DOCS_CHECK_TS}" "${args[@]}" "$@"
 }
 
 # ─── Entry Point ──────────────────────────────────────────────────────────────

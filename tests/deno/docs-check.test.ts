@@ -4,7 +4,7 @@
  * Einsatz.
  *
  * Aufruf:
- *   deno test --allow-read --allow-write --allow-run=git,deno tests/deno/docs-check.test.ts
+ *   deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts
  *
  * Sensible Dateien enthalten Kanarienwerte (CANARY_…): Sie dürfen in keiner
  * Ausgabe auftauchen, auch nicht, wenn die Datei versioniert ist.
@@ -24,7 +24,7 @@ function write(root: string, path: string, content: string): void {
 
 function run(...args: string[]): { output: string; code: number } {
   const result = new Deno.Command("deno", {
-    args: ["run", "--allow-read", "--allow-run=git", SCRIPT, ...args],
+    args: ["run", "--allow-read", "--allow-run=git,clitheme", "--allow-env=TERM", SCRIPT, ...args],
     stdout: "piped",
     stderr: "piped",
   }).outputSync();
@@ -860,7 +860,8 @@ function runWithAck(repo: string, ...args: string[]): { output: string; code: nu
     args: [
       "run",
       "--allow-read",
-      "--allow-run=git",
+      "--allow-run=git,clitheme",
+      "--allow-env=TERM",
       `--allow-write=${Deno.realPathSync(repo)}/.docs-check.ack`,
       SCRIPT,
       "--root",
