@@ -34,7 +34,8 @@ def theme_values() -> dict:
             ["clitheme", "export", "--json"], capture_output=True, text=True, check=False
         )
     except OSError:
-        sys.exit(f"✗ clitheme fehlt: {CLITHEME_INSTALL}")
+        # Befund, darunter der nächste Schritt in einer eigenen Zeile (wie THEME_NOTICE).
+        sys.exit(f"  ✗ clitheme fehlt\n       {CLITHEME_INSTALL}")
     if result.returncode != 0:
         sys.exit(f"✗ clitheme export --json scheiterte: {result.stderr.strip()}")
     return json.loads(result.stdout)

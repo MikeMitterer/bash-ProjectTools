@@ -104,7 +104,10 @@ def test_without_clitheme_the_tool_stops_with_a_message(tmp_path: Path) -> None:
         capture_output=True,
     )
     assert result.returncode == 1
-    assert "clitheme fehlt" in result.stderr and "Traceback" not in result.stderr
+    lines = result.stderr.splitlines()
+    assert lines[0].strip() == "✗ clitheme fehlt", result.stderr
+    assert lines[1].strip() == colors.CLITHEME_INSTALL, result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def help_line(output: str, label: str) -> tuple[str, str]:

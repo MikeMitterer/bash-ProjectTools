@@ -475,7 +475,7 @@ def validate_inputs(options: argparse.Namespace) -> Path:
         raise UploadError(_("The README must be inside the project directory."))
     try:
         source.read_text(encoding="utf-8")
-    except OSError, UnicodeError:
+    except (OSError, UnicodeError):
         raise UploadError(
             _("README is missing or unreadable. Check --project-dir and --readme.")
         ) from None
@@ -487,7 +487,7 @@ def validate_inputs(options: argparse.Namespace) -> Path:
         )
         try:
             secret = options.token_file.read_text(encoding="utf-8").strip()
-        except OSError, UnicodeError:
+        except (OSError, UnicodeError):
             raise UploadError(
                 _(
                     "Docker Hub token file is missing or unreadable. "
