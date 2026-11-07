@@ -1,88 +1,141 @@
-"""Theme-Vertrag und echte Make-/Bash-/Python-Ausgabe gegeneinander prüfen."""
+"""Python-Ausgabe im Theme von clitheme gegen BashLib cli.lib.sh prüfen.
+
+clitheme und BashLib (BASH_LIBS) sind Voraussetzung; ohne sie scheitern die
+Tests, statt übersprungen zu werden.
+"""
 
 import os
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from projecttools.ui.colors import THEMES, Theme
+from projecttools.ui import colors
+from projecttools.ui.colors import Theme
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / "src/bash/py-run.sh"
+LABELS = ["-o | --output OUTPUT", "eine Option, die länger als die erste Spalte ist"]
 
 
-@pytest.mark.parametrize("name", [*THEMES, "unknown"])
-def test_shared_palette_and_layout(
-    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    make_root = os.environ.get("THEME_MAKE_LIB")
-    bash_root = os.environ.get("BASH_LIBS")
-    if not make_root or not bash_root:
-        pytest.skip(
-            "THEME_MAKE_LIB und BASH_LIBS für den repositoryübergreifenden Vergleich setzen"
+def bash_libs() -> str:
+    """BASH_LIBS aus der Umgebung, sonst bashlib-path der .venv."""
+    return (
+        os.environ.get("BASH_LIBS")
+        or subprocess.check_output([str(ROOT / ".venv/bin/bashlib-path")], text=True).strip()
+    )
+
+
+def via_bashlib(script: str, *args: str, terminal: bool = False) -> str:
+    """Führt BashLib-Aufrufe aus; mit `terminal` in einem Terminal (Farben an)."""
+    command = ["bash", "-c", f'. "$1/cli.lib.sh"; {script}', "_", bash_libs(), *args]
+    env = {key: value for key, value in os.environ.items() if key != "NO_COLOR"}
+    if not terminal:
+        env["NO_COLOR"] = "1"
+        return subprocess.check_output(command, text=True, env=env)
+    # script schreibt CRLF und vorab das Echo des Dateiendes (^D und zwei Backspaces).
+    output = subprocess.check_output(["script", "-q", "/dev/null", *command], text=True, env=env)
+    output = output.replace("\r\n", "\n")
+    return output[4:] if output.startswith("^D\b\b") else output
+
+
+class Terminal:
+    """Strom, der wie ein Terminal aussieht."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_line_and_heading_match_bashlib_without_colors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NO_COLOR", "1")
+    theme = Theme()
+    for label in LABELS:
+        assert theme.line(label, "Beschreibung") == via_bashlib(
+            'usageLine "$2" "Beschreibung"', label
         )
-    for key in list(os.environ):
-        if key.startswith("THEME_"):
-            monkeypatch.delenv(key)
-    monkeypatch.setenv("MAKE_THEME", name)
-    monkeypatch.setenv("TERM", "xterm-256color")
+    assert theme.heading("Optionen") == via_bashlib('printThemeHeading "$2"', "Optionen")
+
+
+def test_line_and_heading_match_bashlib_with_colors(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
     theme = Theme()
-
-    class Terminal:
-        def isatty(self) -> bool:
-            return True
-
     terminal = Terminal()
-    makefile = tmp_path / "theme.mk"
-    makefile.write_text(
-        f"include {make_root}/colours.mk\nall:\n"
-        + "".join(
-            f"\t@printf '%sVALUE\\033[0m\\n' '$(THEME_COLOR_{role})'\n"
-            for role in ["GROUP", "TARGET", "DESC", "SERVER", "DANGER"]
+    for label in LABELS:
+        assert theme.line(label, "Beschreibung", terminal) == via_bashlib(
+            'usageLine "$2" "Beschreibung"', label, terminal=True
         )
+    assert theme.heading("Optionen", terminal) == via_bashlib(
+        'printThemeHeading "$2"', "Optionen", terminal=True
     )
-    actual = subprocess.check_output(
-        ["make", "--no-print-directory", "-sf", str(makefile)], text=True
-    )
-    # tput sgr0 ist nur am Ende eines ausgegebenen Textes relevant; hier Standardreset.
-    expected = "".join(
-        theme.style("VALUE", role, terminal) + "\n"
-        for role in ["GROUP", "TARGET", "DESC", "SERVER", "DANGER"]
-    )
-    assert actual == expected
-    command = (
-        'source "$1/colors.lib.sh"; '
-        "for ROLE in GROUP TARGET DESC SERVER DANGER; "
-        "do KEY=THEME_COLOR_$ROLE; "
-        'printf "%bVALUE\\033[0m\\n" "${!KEY}"; '
-        "done"
-    )
-    bash = subprocess.check_output(["bash", "-c", command, "_", bash_root], text=True)
-    assert bash == expected
-    monkeypatch.setenv("NO_COLOR", "1")
-    for label in [
-        "-o | --output OUTPUT",
-        "an-option-name-that-is-longer-than-the-column",
-    ]:
-        command = 'source "$1/colors.lib.sh"; themeLine "$2" "description"'
-        actual = subprocess.check_output(["bash", "-c", command, "_", bash_root, label], text=True)
-        assert actual == theme.line(label, "description")
 
 
-def test_theme_layout_can_be_overridden(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("NO_COLOR", "1")
-    monkeypatch.setenv("THEME_INDENT_TARGET", "   ")
-    monkeypatch.setenv("THEME_WIDTH_TARGET", "12")
-    monkeypatch.setenv("THEME_COLUMN_GAP", "4")
-    theme = Theme()
-    assert theme.line("label", "description").index("description") == 19
-    assert (
-        theme.line("a label longer than twelve", "description").splitlines()[1].index("description")
-        == 19
+def test_theme_comes_from_clitheme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Einrückung und Spalten stammen aus clitheme, nicht aus eigenen Vorgaben (Stub)."""
+    stub = tmp_path / "clitheme"
+    stub.write_text(
+        "#!/bin/sh\n"
+        'echo \'{"THEME_NAME": "stub", "THEME_INDENT_GROUP": ">", "THEME_INDENT_TARGET": "   ",'
+        ' "THEME_WIDTH_TARGET": 12, "THEME_COLUMN_GAP": 4, "THEME_WIDTH_HELP": 80,'
+        ' "THEME_GROUP_SPACING": 0}\'\n'
     )
-    monkeypatch.setenv("THEME_WIDTH_TARGET", "invalid")
-    assert Theme().width_target == 22
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("NO_COLOR", "1")
+    colors.theme_values.cache_clear()
+    try:
+        theme = Theme()
+        assert theme.name == "stub"
+        assert theme.line("label", "description").index("description") == 19
+        long_line = theme.line("a label longer than twelve", "description").splitlines()[1]
+        assert long_line.index("description") == 19
+        assert theme.heading("Gruppe") == ">Gruppe\n"
+    finally:
+        colors.theme_values.cache_clear()
+
+
+def test_without_clitheme_the_tool_stops_with_a_message(tmp_path: Path) -> None:
+    """clitheme ist Voraussetzung: ohne clitheme im PATH eine Meldung, kein Traceback."""
+    result = subprocess.run(
+        [sys.executable, "-c", "from projecttools.ui.colors import Theme; Theme()"],
+        env={"PATH": str(tmp_path), "PYTHONPATH": str(ROOT / "src/python")},
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 1
+    assert "clitheme fehlt" in result.stderr and "Traceback" not in result.stderr
+
+
+def help_line(output: str, label: str) -> tuple[str, str]:
+    """Zeile der Hilfe mit dieser Option und ihre Beschreibung."""
+    line = next(line for line in output.splitlines() if line.strip().startswith(label))
+    return line, line.split(label, 1)[1].strip()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        [str(RUNNER), "--run", "changelog", "--help"],
+        [str(RUNNER), "--run", "dockerhub-readme", "--help"],
+        [str(RUNNER), "--help"],
+        [sys.executable, "-c", "from projecttools.cli import main; main()", "--help"],
+    ],
+    ids=["changelog", "dockerhub-readme", "py-run", "projecttools"],
+)
+def test_tool_help_has_the_columns_of_usageline(command: list[str], tmp_path: Path) -> None:
+    """Die Hilfe der Python-Werkzeuge hat dieselben Spalten wie usageLine aus BashLib."""
+    env = {
+        **os.environ,
+        "NO_COLOR": "1",
+        "PYTHONPATH": str(ROOT / "src/python"),
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+    }
+    output = subprocess.run(command, env=env, text=True, capture_output=True).stdout
+    label = "-h | --help"
+    line, description = help_line(output, label)
+    assert line + "\n" == via_bashlib('usageLine "$2" "$3"', label, description), output
+    assert not re.search(r"\033\[", output)
 
 
 @pytest.mark.parametrize(
@@ -110,7 +163,7 @@ def test_runner_help_list_and_errors_do_not_install(
     if arguments == ["--list"]:
         assert "changelog" in result.stdout and "dockerhub-readme" in result.stdout
         assert "colors" not in result.stdout and "py-run" not in result.stdout
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 def test_runner_forwards_help_without_installation(tmp_path: Path) -> None:
@@ -122,50 +175,7 @@ def test_runner_forwards_help_without_installation(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "--generate" in result.stdout
-    assert not (tmp_path / "cache").exists()
-
-
-def test_make_macros_and_bash_legacy_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Alte Makronamen, Semikolon-Ersetzung, Leerzeichen und Zusatz-Einrückung."""
-    make_root = os.environ.get("THEME_MAKE_LIB")
-    bash_root = os.environ.get("BASH_LIBS")
-    if not make_root or not bash_root:
-        pytest.skip("THEME_MAKE_LIB und BASH_LIBS setzen")
-    monkeypatch.setenv("NO_COLOR", "1")
-    for name in ["THEME_INDENT_TARGET", "THEME_WIDTH_TARGET", "THEME_COLUMN_GAP"]:
-        monkeypatch.delenv(name, raising=False)
-    makefile = tmp_path / "compat.mk"
-    makefile.write_text(f"""include {make_root}/colours.mk
-include {make_root}/tools.mk
-all:
-\t@$(call usageLine, "label", "description")
-\t$(usageLine2) "label" "description"
-\t@$(call infoLine, text; more)
-\t$(infoLine2) "text, more"
-\t@$(call optionLine, "label", "description")
-\t$(optionLine2) "label" "description"
-""")
-    output = subprocess.check_output(["make", "-sf", str(makefile)], text=True).splitlines()
-    expected = Theme().line("label", "description").rstrip("\n")
-    assert [output[index] for index in [0, 1, 4, 5]] == [expected] * 4
-    assert output[2:4] == [" " * 30 + "text, more"] * 2
-    command = (
-        'source "$1/colors.lib.sh"; '
-        "__APPS_LIB__=test; "
-        "__DTIME_LIB__=test; "
-        'source "$1/tools.lib.sh"; '
-        'usageLine "  label  " "description"; '
-        'usageLine "" "description" yes; '
-        'usageLine "" "description" intend; '
-        'usageLine "" "description" 8; '
-        'usageLine "label" "${YELLOW}description${NC}"'
-    )
-    output = subprocess.check_output(
-        ["bash", "-c", command, "_", bash_root], text=True
-    ).splitlines()
-    assert output[0] == expected and output[4] == expected
-    assert output[1:3] == [" " * 34 + "description"] * 2
-    assert output[3] == " " * 38 + "description"
+    assert not (tmp_path / "cache" / "projecttools").exists()
 
 
 def test_runner_forwards_exit_code_without_environment(tmp_path: Path) -> None:
@@ -177,4 +187,4 @@ def test_runner_forwards_exit_code_without_environment(tmp_path: Path) -> None:
     )
     assert result.returncode == 2
     assert "unrecognized arguments" in result.stderr or "required" in result.stderr
-    assert not (tmp_path / "cache").exists()
+    assert not (tmp_path / "cache" / "projecttools").exists()

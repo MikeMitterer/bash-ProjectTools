@@ -143,13 +143,9 @@ Was die Suiten besonders prüfen:
 Für Python-Tests ohne Netz vorher Wheels herunterladen und
 `PIP_NO_INDEX=1 PIP_FIND_LINKS=<wheel-ordner>` setzen.
 
-Der Vergleich der CLI-Themes über alle drei Repos braucht die Pfade zu MakeLib
-und BashLib:
-
-```bash
-THEME_MAKE_LIB=/path/to/MakeLib BASH_LIBS=/path/to/BashLib/src \
-  .venv/bin/python -m pytest tests/python/test_cli_themes.py
-```
+`tests/python/test_cli_themes.py` vergleicht die Python-Ausgabe Byte für Byte
+mit BashLib `cli.lib.sh` im selben Theme; es braucht clitheme und BashLib
+(`BASH_LIBS` oder `bashlib-path` der `.venv`).
 
 Die deutschen gettext-Kataloge liegen unter `src/python/locales/de/`. Nach
 Textänderungen die `.mo`-Datei neu übersetzen:
