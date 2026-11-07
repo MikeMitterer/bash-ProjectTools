@@ -24,8 +24,8 @@ export BASH_LIBS
 
 # Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info und hints,
 # cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
-# Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme. Ohne
-# BashLib ist die Ausgabe schlicht und ohne Farben (scripts/make-output.sh).
+# Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme.
+# BashLib ist Voraussetzung, eine Ersatzausgabe gibt es nicht.
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
 # @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
@@ -62,11 +62,10 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info und hints laden scripts/make-output.sh über BASH_ENV in jede
-# Rezeptzeile: make.lib.sh aus BashLib, ohne BashLib schlichte Ersatzfunktionen
-# gleichen Namens. So ergibt eine Rezeptzeile eine Ausgabezeile. Relativer Pfad:
-# make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
-help info hints: export BASH_ENV := scripts/make-output.sh
+# help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so
+# ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der
+# Verweis auf BASH_LIBS statt des Pfads; ein $(…) im Pfad bleibt Text.
+help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
 # docs/development.md. showMakeTargets füllt {major}, {minor} und {patch} der
@@ -83,7 +82,7 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
 	@printMakeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
-	@printMakeValue BASH_LIBS        "$${BASH_LIBS:-nicht gefunden (make setup)}"
+	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
 	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP}"
 	@echo
 
@@ -134,7 +133,7 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 	if [[ -r "$$lib/tools.lib.sh" ]]; then \
 		status ✓ "BashLib: $$lib" OK; \
 	else \
-		status ⚠ "BashLib nicht gefunden — help, info und hints schlicht; version, tags, tag-* und die Bash-Tests brauchen sie" WARN; \
+		status ⚠ "BashLib nicht gefunden: Voraussetzung, BASH_LIBS auf deren src setzen" WARN; \
 	fi
 
 # Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die

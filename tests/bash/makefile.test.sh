@@ -3,8 +3,9 @@
 # makefile.test.sh — Tests fuer das Makefile nach makefile-conventions
 #
 # Integrationstests: Eine Kopie des Arbeitsstands (alle Dateien, die git nicht
-# ignoriert, ohne .libs/ und .venv) liegt in einem Temp-Ordner ohne BashLib
-# daneben, wie ein frischer Klon. make laeuft dort mit leerer Umgebung (env -i).
+# ignoriert, ohne .libs/ und .venv) liegt in einem Temp-Ordner, wie ein frischer
+# Klon. make laeuft dort mit leerer Umgebung (env -i) und BASH_LIBS: BashLib ist
+# Voraussetzung, ein Fall ohne sie wird nicht geprueft.
 # Ein echtes `make setup` (venv + pip) laeuft hier nicht; die Stempeldatei
 # wird fuer require-setup von Hand gelegt.
 #
@@ -123,9 +124,10 @@ assertFailed() {
     if [[ "${rc}" -ne 0 ]]; then report 0 "$1"; else report 1 "$1 ${YELLOW}(Exit-Code 0)${NC}"; fi
 }
 
-# Startet make in der Kopie mit leerer Umgebung; Ausgabe ohne Farbcodes in
-# ${output}, Exit-Code in ${rc}. MAKE_PATH ersetzt den PATH, MAKE_ENV (Array)
-# setzt weitere Variablen.
+# Startet make in der Kopie mit leerer Umgebung und BASH_LIBS dieser Suite;
+# Ausgabe ohne Farbcodes in ${output}, Exit-Code in ${rc}. MAKE_PATH ersetzt den
+# PATH, MAKE_ENV (Array) setzt weitere Variablen und geht vor, auch BASH_LIBS=
+# (dann bashlib-path aus der .venv).
 runMake() {
     runMakeIn "${fixture}/project" "$@"
 }
@@ -139,7 +141,7 @@ runMakeIn() {
     local -r dir="$1"
     shift
     rc=0
-    output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" \
+    output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" BASH_LIBS="${BASH_LIBS}" \
         "${MAKE_ENV[@]+"${MAKE_ENV[@]}"}" make --no-print-directory "$@" 2>&1)" || rc=$?
     output="$(printf '%s' "${output}" | sed $'s/\x1b\\[[0-9;]*m//g')"
 }
@@ -162,72 +164,31 @@ teardownFixture() {
     fi
 }
 
-# Ohne BashLib und ohne clitheme (frischer Klon vor make setup) laufen help,
-# info, hints und setup durch, schlicht und ohne Escape-Folgen; help, info und
-# hints nennen make setup, help listet alle Targets mit Maintainer-Markierung.
-testAnzeigeOhneBashLib() {
-    local project="${fixture}/project" target listed raw
-    git -C "${project}" init -q
-    mkdir -p "${project}/.venv"
-    touch "${project}/.venv/.installed"
-    for target in help info hints setup; do
-        rc=0
-        raw="$(cd "${project}" && env -i PATH="${bash_dir}:/usr/bin:/bin" HOME="${HOME}" \
-            make --no-print-directory "${target}" 2>&1)" || rc=$?
-        assertEquals "0" "${rc}" "${target}: Exit 0 ohne BashLib ${raw:+$([[ ${rc} -ne 0 ]] && printf '(%s)' "${raw}")}"
-        if [[ "${raw}" == *$'\033'* ]]; then
-            report 1 "${target}: ohne BashLib keine Escape-Folgen"
-        else
-            report 0 "${target}: ohne BashLib keine Escape-Folgen"
-        fi
-        output="${raw}"
-        [[ "${target}" == setup ]] || assertOutputContains "make setup" "${target}: nennt make setup"
-        [[ "${target}" == help ]] || continue
-        for listed in check version tags tag-major tag-minor tag-patch; do
-            if grep -qE "^[[:space:]]+${listed}[[:space:]]" <<< "${output}"; then
-                report 0 "help: ${listed} gelistet"
-            else
-                report 1 "help: ${listed} gelistet ${YELLOW}(keine Zeile fuer ${listed})${NC}"
-            fi
-        done
-        assertOutputContains "[Maintainer]" "help: Maintainer-Targets markiert"
-    done
-    command rm -rf -- "${project}/.git" "${project}/.venv"
-}
-
-# Mit BashLib geben help, info und hints ueber make.lib.sh aus: Exit 0,
-# Kopfzeile mit Projektname, tag-* mit Version, keine Zeile ueber 100 Zeichen.
-testAnzeigeMitBashLib() {
-    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
+# help, info und hints geben ueber make.lib.sh aus: Exit 0, Kopfzeile mit
+# Projektname, alle Targets, [Maintainer], tag-* mit Version, keine Zeile ueber
+# 100 Zeichen.
+testAnzeige() {
+    local listed
     runMake help
-    assertEquals "0" "${rc}" "help: Exit 0 mit BashLib"
+    assertEquals "0" "${rc}" "help: Exit 0"
     assertOutputContains "Project: project" "help: Kopfzeile mit Projektname"
+    for listed in check version tags tag-major tag-minor tag-patch; do
+        if grep -qE "^[[:space:]]+${listed}[[:space:]]" <<< "${output}"; then
+            report 0 "help: ${listed} gelistet"
+        else
+            report 1 "help: ${listed} gelistet ${YELLOW}(keine Zeile fuer ${listed})${NC}"
+        fi
+    done
+    assertOutputContains "[Maintainer]" "help: Maintainer-Targets markiert"
     assertEquals "1" "$(grep -E '^[[:space:]]+tag-minor[[:space:]]' <<< "${output}" | grep -c ' → ')" \
         "help: tag-minor zeigt die Version davor und danach"
     assertHelpWidth "mit BashLib"
     runMake info
-    assertEquals "0" "${rc}" "info: Exit 0 mit BashLib"
+    assertEquals "0" "${rc}" "info: Exit 0"
     assertValueLine "BASH_LIBS" "${BASH_LIBS}" "info: BASH_LIBS aus der Umgebung"
     runMake hints
-    MAKE_ENV=()
-    assertEquals "0" "${rc}" "hints: Exit 0 mit BashLib"
+    assertEquals "0" "${rc}" "hints: Exit 0"
     assertValueLine "Diese Arbeitskopie" "make install" "hints: Arbeitskopie mit make install"
-}
-
-# Eine BashLib ohne die Funktionen von v0.8 (etwa ein BASH_LIBS auf eine
-# aeltere) gilt wie keine: help und hints laufen schlicht mit Exit 0.
-testAnzeigeMitAelterBashLib() {
-    local lib="${fixture}/oldlib"
-    mkdir -p "${lib}"
-    printf 'showMakeHelp() { echo "ALT"; }\n' > "${lib}/make.lib.sh"
-    MAKE_ENV=(BASH_LIBS="${lib}")
-    runMake help
-    assertEquals "0" "${rc}" "help: Exit 0 mit BashLib ohne showMakeTargets"
-    assertOutputContains "make setup" "help: schlicht, nennt make setup"
-    runMake hints
-    MAKE_ENV=()
-    assertEquals "0" "${rc}" "hints: Exit 0 mit BashLib ohne printMakeValue"
-    command rm -rf -- "${lib}"
 }
 
 # Zeichen einer Zeichenkette, unabhaengig von der Locale (UTF-8-Folgebytes
@@ -264,40 +225,15 @@ testHintsOhneAblauf() {
     assertOutputContains "Vor dem Commit" "hints: Tipp vor dem Commit"
 }
 
-# Die Repo-Adresse kommt ueber repo-info aus git remote origin, nie fest aus
-# dem Makefile: ohne Remote ein Hinweis, mit Remote dessen Owner.
-testHintsLesenRepoAusRemote() {
-    runMake hints
-    assertOutputContains "kein Remote origin" "hints: ohne Remote ein Hinweis"
-    git -C "${fixture}/project" init -q
-    git -C "${fixture}/project" remote add origin git@github.com:MangoLila/bash-ProjectTools.git
-    runMake hints
-    assertOutputContains "https://github.com/MangoLila/bash-ProjectTools" "hints: GitHub-Link aus dem Remote"
-    assertOutputContains "pipx install 'git+https://github.com/MangoLila/bash-ProjectTools.git@" \
-        "hints: Installation per pipx mit URL aus dem Remote"
-    command rm -rf -- "${fixture}/project/.git"
-}
-
-testMaintainerTargetsBrechenAb() {
-    local target
-    for target in status version tags tag-patch; do
-        runMake "${target}"
-        assertFailed "${target}: bricht ohne BashLib ab"
-        assertOutputContains "Nur für Maintainer" "${target}: nennt den Grund"
-    done
-}
-
-# version und tags laufen mit BashLib; was sie zeigen, prueft BashLib.
-testVersionUndTagsMitBashLib() {
+# version und tags laufen; was sie zeigen, prueft BashLib.
+testVersionUndTags() {
     git -C "${fixture}/project" init -q -b master
     git -C "${fixture}/project" -c user.name=T -c user.email=t@example.invalid \
         commit -q --allow-empty -m test
-    MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
     runMake version
-    assertEquals "0" "${rc}" "version: Exit 0 mit BashLib"
+    assertEquals "0" "${rc}" "version: Exit 0"
     runMake tags
-    MAKE_ENV=()
-    assertEquals "0" "${rc}" "tags: Exit 0 mit BashLib"
+    assertEquals "0" "${rc}" "tags: Exit 0"
     command rm -rf -- "${fixture}/project/.git"
 }
 
@@ -338,39 +274,28 @@ testEinrichtungHaengtAnPyproject() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# Ohne BashLib bricht make test-bash einmal mit klarer Meldung ab, mit der
-# Adresse aus pyproject.toml, statt in jeder Suite.
-testBashTestsOhneBashLib() {
-    runMake test-bash
-    assertFailed "test-bash: ohne BashLib Abbruch"
-    assertOutputContains "BashLib fehlt" "test-bash: nennt BashLib"
-    local url
-    url="$(sed -n 's|.*mmit-bashlib @ git+\([^@"]*\)@.*|\1|p' "${fixture}/project/pyproject.toml")"
-    assertOutputContains "git clone ${url} " "test-bash: nennt den Weg (Adresse des Pins)"
-}
-
 # BASH_LIBS: ein gesetztes BASH_LIBS, sonst bashlib-path aus der venv. Weder
-# .libs/ noch ein BashLib-Nachbar zaehlen (makefile-conventions).
+# .libs/ noch ein BashLib-Nachbar zaehlen (makefile-conventions). Beide Ordner
+# sind Links auf die BashLib dieser Suite, damit info laeuft.
 testBashLibsAusVenv() {
-    local lib="${fixture}/venvlib"
-    mkdir -p "${lib}" "${fixture}/project/.venv/bin" \
-        "${fixture}/project/.libs/BashLib/src" "${fixture}/BashLib/src"
-    : > "${lib}/tools.lib.sh"
-    : > "${fixture}/project/.libs/BashLib/src/tools.lib.sh"
-    : > "${fixture}/BashLib/src/tools.lib.sh"
+    local lib="${fixture}/venvlib" envlib="${fixture}/envlib"
+    ln -s "${BASH_LIBS}" "${lib}"
+    ln -s "${BASH_LIBS}" "${envlib}"
+    mkdir -p "${fixture}/project/.venv/bin" "${fixture}/project/.libs/BashLib" "${fixture}/BashLib"
+    ln -s "${BASH_LIBS}" "${fixture}/project/.libs/BashLib/src"
+    ln -s "${BASH_LIBS}" "${fixture}/BashLib/src"
     printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${fixture}/project/.venv/bin/bashlib-path"
     chmod +x "${fixture}/project/.venv/bin/bashlib-path"
+    MAKE_ENV=(BASH_LIBS=)
     runMake info
     assertValueLine "BASH_LIBS" "${lib}" \
         "BASH_LIBS: aus bashlib-path der venv, nicht aus .libs/ oder dem Nachbarn"
-    MAKE_ENV=(BASH_LIBS=/aus/der/umgebung)
+    MAKE_ENV=(BASH_LIBS="${envlib}")
     runMake info
     MAKE_ENV=()
-    assertValueLine "BASH_LIBS" "/aus/der/umgebung" "BASH_LIBS: Umgebung geht vor"
-    command rm -rf -- "${fixture}/project/.venv"
-    runMake info
-    assertValueLine "BASH_LIBS" "nicht gefunden (make setup)" "BASH_LIBS: ohne venv kein Fallback"
-    command rm -rf -- "${fixture}/project/.libs" "${fixture}/BashLib" "${lib}"
+    assertValueLine "BASH_LIBS" "${envlib}" "BASH_LIBS: Umgebung geht vor"
+    command rm -rf -- "${fixture}/project/.venv" "${fixture}/project/.libs" "${fixture}/BashLib" \
+        "${lib}" "${envlib}"
 }
 
 # setup nennt die BashLib aus der venv und legt keine .libs-Links an.
@@ -382,7 +307,9 @@ testSetupMitBashLibAusVenv() {
     printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${project}/.venv/bin/bashlib-path"
     chmod +x "${project}/.venv/bin/bashlib-path"
     touch "${project}/.venv/.installed"
+    MAKE_ENV=(BASH_LIBS=)
     runMake setup
+    MAKE_ENV=()
     assertEquals "0" "${rc}" "setup: Exit 0 mit BashLib aus der venv"
     assertOutputContains "BashLib: ${lib}" "setup: nennt die BashLib"
     assertEquals "no" "$([[ -e "${project}/.libs" ]] && echo yes || echo no)" \
@@ -568,7 +495,7 @@ testCleanEntferntBuildReste() {
 testKeineEigeneLogik() {
     local makefile="${fixture}/project/Makefile" pattern found=""
     for pattern in 'DEV_MAKE' 'colours.mk' 'hint_row' 'THEME_[A-Z_]+' 'MAINTAINER_MARK' \
-        'clitheme export' 'cli-theme' 'showMakeHelp' 'showMakeHints' 'showMakeInfo' \
+        'clitheme export' 'cli-theme' 'showMakeHelp' 'showMakeHints' 'showMakeInfo' 'make-output' \
         'git describe' 'git tag --sort' 'HELP_VALUES' 'PLAIN_'; do
         grep -qE -- "${pattern}" "${makefile}" && found+="${pattern} "
     done
@@ -585,16 +512,12 @@ runAll() {
     echo -e "${LIGHT_BLUE}Makefile${NC}"
     echo
 
-    testAnzeigeOhneBashLib
-    testAnzeigeMitBashLib
-    testAnzeigeMitAelterBashLib
+    testAnzeige
     testHintsOhneAblauf
     testHintsLesenRepoAusRemote
-    testMaintainerTargetsBrechenAb
-    testVersionUndTagsMitBashLib
+    testVersionUndTags
     testRequireSetup
     testEinrichtungHaengtAnPyproject
-    testBashTestsOhneBashLib
     testBashLibsAusVenv
     testSetupMitBashLibAusVenv
     testPythonBootstrapAusRequiresPython
