@@ -103,7 +103,8 @@ make test-python ARGS="-k changelog"
 ## Tests
 
 **Vorausgesetzt ist Bash 5 aus Homebrew,** wie für BashLib; Skripte und Tests
-nehmen die Bash aus dem PATH, `/bin/bash` 3.2 von macOS zählt nicht.
+nehmen die Bash aus dem PATH, die mitgelieferte `/bin/bash` von macOS zählt
+nicht.
 
 Was die Suiten besonders prüfen:
 

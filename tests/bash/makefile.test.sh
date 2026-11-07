@@ -41,7 +41,7 @@ tests_failed=0
 fixture=""
 # Ordner mit nur einem Link auf die Bash 5 (Homebrew), mit der diese Suite
 # laeuft (setupFixture). Er steht vorn in jedem reduzierten PATH: SHELL := bash
-# im Makefile nimmt die Bash aus dem PATH, /bin/bash 3.2 zaehlt nicht. Nur der
+# im Makefile nimmt die Bash aus dem PATH, /bin/bash von macOS zaehlt nicht. Nur der
 # Link, damit pipx oder clitheme aus demselben Ordner nicht mitkommen.
 bash_dir=""
 output=""
