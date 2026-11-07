@@ -379,6 +379,44 @@ testMehrfachaufrufGleichzeitig() {
     teardownFixture
 }
 
+# Wettlauf aus dem gleichzeitigen Aufruf, deterministisch: lsof meldet einen
+# Lauscher, der bei der Besitzerpruefung schon beendet ist (ein Stub vorn im
+# PATH nennt die PID eines beendeten Prozesses). Das ist kein fremder Benutzer;
+# der Port ist frei, Exit 0.
+testBeendeterLauscherIstKeinFremderBenutzer() {
+    setupFixture
+    local -r _PORT="$(freePort)" _STUBS="${FIXTURE}/stubs"
+    local _GONE
+    sleep 0 &
+    _GONE=$!
+    wait "${_GONE}"
+    mkdir -p "${_STUBS}"
+    # Erster Aufruf mit -t: die beendete PID; danach ist der Port frei. -d cwd: das Projekt.
+    cat > "${_STUBS}/lsof" <<EOF
+#!/usr/bin/env bash
+case " \$* " in
+    *" -t "*) [[ -e "${_STUBS}/seen" ]] || { : > "${_STUBS}/seen"; echo ${_GONE}; } ;;
+    *" -d cwd "*) echo "n${FIXTURE}/project" ;;
+esac
+EOF
+    chmod +x "${_STUBS}/lsof"
+    PATH="${_STUBS}:${PATH}" runScript --kill --port "${_PORT}"
+    assertThat "beendeter Lauscher: Exit 0" exitCodeIs 0
+    assertThat "beendeter Lauscher: kein fremder Benutzer" outputLacks "anderen Benutzer"
+    assertThat "beendeter Lauscher: als beendet gemeldet" outputContains "inzwischen beendet"
+    # Gegenprobe: ein lebender Prozess eines anderen Benutzers (PID 1, root)
+    # bleibt fremd und unberuehrt, Exit 1.
+    command rm -f -- "${_STUBS}/seen"
+    sed -i.bak "s/echo ${_GONE};/echo 1;/" "${_STUBS}/lsof"
+    PATH="${_STUBS}:${PATH}" runScript --kill --port "${_PORT}"
+    assertThat "fremder Lauscher: Exit 1" exitCodeIs 1
+    assertThat "fremder Lauscher: als fremd gemeldet" outputContains "anderen Benutzer"
+    assertThat "fremder Lauscher: nicht als beendet gemeldet" outputLacks "inzwischen beendet"
+    # kill -0 scheitert bei fremden Prozessen auch, wenn sie laufen; ps sieht sie.
+    assertThat "fremder Lauscher: laeuft weiter" [ -n "$(ps -o pid= -p 1)" ]
+    teardownFixture
+}
+
 testLaeuftOhneBashLib() {
     setupFixture
     local -r _PORT="$(freePort)"
@@ -424,6 +462,7 @@ runAll() {
     testLebenderOvermindSocketBleibt
     testMehrfachaufrufNacheinander
     testMehrfachaufrufGleichzeitig
+    testBeendeterLauscherIstKeinFremderBenutzer
     testLaeuftOhneBashLib
     testPortAusConfig
 
