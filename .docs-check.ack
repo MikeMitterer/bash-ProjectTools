@@ -10,5 +10,6 @@ docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d551
 docs/tools/tag-version.md|src/bash/tag-version.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/dev-ports.md|src/bash/dev-ports.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
-docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|2713c3717be5fe20bb5bdb49d6e5a4e1e30b5124|2026-11-07
-docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|4076909754320c86655dddaaf80e314643ef187c|2026-11-07
+docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|167a169ff4409d21fe40d6095d127e55a492c8f8|2026-11-07
+docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|167a169ff4409d21fe40d6095d127e55a492c8f8|2026-11-07
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|6c4f88b8a72779f70f8127fb22be020f71b2c4b8|2026-11-07
