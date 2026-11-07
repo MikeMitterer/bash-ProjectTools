@@ -186,7 +186,7 @@ test-bash: ## Nur die Bash-Tests
 
 .PHONY: test-deno
 test-deno: ## Nur die Deno-Tests (docs-check)
-	@deno test --allow-read --allow-write --allow-run=git,deno tests/deno/
+	@deno test --allow-read --allow-write --allow-run=git,deno,bash,script,clitheme --allow-env=TERM,BASH_LIBS,PATH tests/deno/ src/deno/clitheme/
 
 .PHONY: test-python
 test-python: require-setup ## Nur die Python-Tests  [ARGS="-k name"]

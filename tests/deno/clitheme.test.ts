@@ -1,0 +1,149 @@
+/**
+ * Das Deno-Package src/deno/clitheme gibt dieselben Zeilen aus wie BashLib
+ * cli.lib.sh im selben Theme, und es läuft für sich allein (auslagerbar).
+ *
+ * Braucht clitheme und BashLib (BASH_LIBS); beides ist Voraussetzung.
+ */
+import { Theme } from "../../src/deno/clitheme/mod.ts";
+
+const PACKAGE = new URL("../../src/deno/clitheme/", import.meta.url).pathname;
+
+function assertEquals(actual: unknown, expected: unknown, message = ""): void {
+  if (actual !== expected) {
+    throw new Error(
+      `${message}\nerwartet: ${JSON.stringify(expected)}\nwar:      ${JSON.stringify(actual)}`,
+    );
+  }
+}
+
+/** Dieselben Zeilen über BashLib; `pty` führt sie in einem Terminal aus (Farben an). */
+function viaBashLib(pty: boolean): string {
+  const script = [
+    '. "${BASH_LIBS}/cli.lib.sh"',
+    'printThemeHeading "Links"',
+    'printThemeValue "Repository" "https://example.org/repo"',
+    'printThemeValue "Prüfen" "make check"',
+    'printThemeRow "eine sehr lange Beschriftung" "Beschreibung"',
+    'printThemeStatus "✓" "Port frei" OK',
+    'printThemeStatus "⚠" "Hinweis" WARN',
+    'printThemeStatus "✗" "Problem" ERR',
+    'printThemeHint "make setup"',
+  ].join("\n");
+  const command = pty
+    // NO_COLOR aus der Umgebung des Prüflaufs darf die Farben im Terminal nicht abschalten.
+    ? new Deno.Command("script", {
+      args: ["-q", "/dev/null", "env", "-u", "NO_COLOR", "bash", "-c", script],
+    })
+    : new Deno.Command("bash", { args: ["-c", script], env: { NO_COLOR: "1" } });
+  const output = command.outputSync();
+  if (!output.success) throw new Error(new TextDecoder().decode(output.stderr));
+  // script schreibt CRLF und am Anfang das Echo des Dateiendes (^D und zwei Backspaces).
+  const text = new TextDecoder().decode(output.stdout).replaceAll("\r\n", "\n");
+  return text.startsWith("^D\b\b") ? text.slice(4) : text;
+}
+
+/** Dieselben Zeilen über das Deno-Package. */
+function viaPackage(color: boolean): string {
+  const theme = Theme.load({ color });
+  return [
+    theme.heading("Links"),
+    theme.value("Repository", "https://example.org/repo"),
+    theme.value("Prüfen", "make check"),
+    theme.row("eine sehr lange Beschriftung", "Beschreibung"),
+    theme.status("✓", "Port frei", "OK"),
+    theme.status("⚠", "Hinweis", "WARN"),
+    theme.status("✗", "Problem", "ERR"),
+    theme.hint("make setup"),
+  ].join("\n") + "\n";
+}
+
+Deno.test("ohne Farben: byte-gleich mit BashLib cli.lib.sh", () => {
+  assertEquals(viaPackage(false), viaBashLib(false));
+});
+
+Deno.test("mit Farben (Terminal): byte-gleich mit BashLib cli.lib.sh", () => {
+  assertEquals(viaPackage(true), viaBashLib(true));
+});
+
+const DOCS_CHECK = new URL("../../src/deno/docs-check.ts", import.meta.url).pathname;
+const REPO = new URL("../../", import.meta.url).pathname;
+
+Deno.test("docs-check.ts hat keine festen ANSI-Codes mehr, nur Rollen des Themes", () => {
+  const source = Deno.readTextFileSync(DOCS_CHECK);
+  const found = [/\\x1b/, /\\u001b/, /paint\("\d/, /\[[0-9;]+m/].filter((pattern) =>
+    pattern.test(source)
+  );
+  assertEquals(found.map(String).join(" "), "", "feste Escape-Folgen in docs-check.ts");
+});
+
+/** Startet docs-check mit einem clitheme-Stub, der eine Einrückung von „>>  “ meldet. */
+function docsCheckWithStub(...args: string[]): string {
+  const stubs = Deno.makeTempDirSync({ prefix: "clitheme-stub-" });
+  try {
+    Deno.writeTextFileSync(
+      `${stubs}/clitheme`,
+      `#!/bin/sh\necho '${
+        JSON.stringify({
+          THEME_NAME: "stub",
+          THEME_NOTICE: "",
+          THEME_INDENT_GROUP: ">>  ",
+          THEME_INDENT_TARGET: "    ",
+          THEME_INDENT_HINT: "    ",
+          THEME_WIDTH_TARGET: 21,
+          THEME_COLUMN_GAP: 2,
+          THEME_GROUP_SPACING: 0,
+        })
+      }'\n`,
+    );
+    Deno.chmodSync(`${stubs}/clitheme`, 0o755);
+    const output = new Deno.Command("deno", {
+      args: [
+        "run",
+        "--allow-read",
+        "--allow-run=git,clitheme",
+        "--allow-env=TERM",
+        DOCS_CHECK,
+        "--root",
+        REPO,
+        ...args,
+      ],
+      env: { PATH: `${stubs}:${Deno.env.get("PATH")}` },
+    }).outputSync();
+    return new TextDecoder().decode(output.stdout);
+  } finally {
+    Deno.removeSync(stubs, { recursive: true });
+  }
+}
+
+Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt Theme-Datei)", () => {
+  const text = docsCheckWithStub("--require", "./fehlt-hier.md", "README.md");
+  assertEquals(text.startsWith(">>  Dokumentprüfung: 1 Dokument"), true, text);
+  assertEquals(text.includes("\n>>  ✓ README.md"), true, text);
+  // Der Rat steht in der Spalte des Texts, den er erklärt, auch bei breiterer Einrückung.
+  const lines = text.split("\n");
+  const row = lines.find((line) => line.startsWith(">>  ✗ ./fehlt-hier.md")) ?? "";
+  const advice = lines[lines.indexOf(row) + 1] ?? "";
+  assertEquals(advice.indexOf("→"), row.indexOf("fehlt", ">>  ✗ ./fehlt-hier.md".length), text);
+});
+
+Deno.test("docs-check --ack rückt wie die übrigen Statuszeilen aus dem Theme ein", () => {
+  const text = docsCheckWithStub("--depends-hint", "README.md|README.de.md|30", "--ack", "nix.md");
+  assertEquals(text.includes(">>  ? nix.md   nichts zu quittieren"), true, text);
+});
+
+Deno.test("das Package läuft für sich allein, an einen anderen Ort kopiert", () => {
+  const copy = Deno.makeTempDirSync({ prefix: "clitheme-package-" });
+  try {
+    for (const entry of Deno.readDirSync(PACKAGE)) {
+      Deno.copyFileSync(`${PACKAGE}${entry.name}`, `${copy}/${entry.name}`);
+    }
+    const output = new Deno.Command("deno", {
+      args: ["test", "--allow-run=deno,clitheme", "--allow-env=TERM"],
+      cwd: copy,
+    }).outputSync();
+    const log = new TextDecoder().decode(output.stdout) + new TextDecoder().decode(output.stderr);
+    assertEquals(output.success, true, log);
+  } finally {
+    Deno.removeSync(copy, { recursive: true });
+  }
+});
