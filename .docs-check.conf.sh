@@ -88,7 +88,7 @@ KNOWN_VARIABLES=(
 )
 
 # Make-Targets, die die Doku nennen darf, obwohl kein Makefile im Projekt sie
-# enthält, z. B. aus einer nicht versionierten Bibliothek (MakeLib unter .libs/).
+# enthält, z. B. aus einer eingebundenen Bibliothek außerhalb des Repos.
 # Je Eintrag "TARGET" optional mit "|<grund>"; gilt in jedem Verzeichnis mit Makefile.
 KNOWN_MAKE_TARGETS=(
     "publish|Beispiel aus dem Makefile eines npm-Verbrauchers"

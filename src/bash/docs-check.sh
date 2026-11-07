@@ -48,9 +48,8 @@
 
 set -euo pipefail
 
-# Logische Pfadaufloesung beibehalten (kein pwd -P) — der Fallback muss auch
-# ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
-BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" 2>/dev/null && pwd || true)}"
+# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
+BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
 # BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
 # clitheme ein (printThemeStatus, printThemeValue, usageLine, …).
@@ -241,10 +240,10 @@ KNOWN_VARIABLES=(
 )
 
 # Make-Targets, die die Doku nennen darf, obwohl kein Makefile im Projekt sie
-# enthält, z. B. aus einer nicht versionierten Bibliothek (MakeLib unter .libs/).
+# enthält, z. B. aus einer eingebundenen Bibliothek außerhalb des Repos.
 # Je Eintrag "TARGET" optional mit "|<grund>"; gilt in jedem Verzeichnis mit Makefile.
 KNOWN_MAKE_TARGETS=(
-    # "dev-up|aus MakeLib, über .libs/MakeLib eingebunden"
+    # "dev-up|aus MakeLib"
 )
 
 # Optional: Code (Datei, Ordner oder Muster), dessen Umgebungsvariablen
