@@ -186,7 +186,7 @@ DEPENDS_HINT=(
     "src/python/dockerhub-readme.py|docs/tools/dockerhub-readme.md|30|Werkzeug-Dokument"
     "src/python/changelog.py|docs/tools/changelog.md|30|Werkzeug-Dokument"
     "src/python/py-run.py,src/bash/py-run.sh|docs/tools/py-run.md|30|Werkzeug-Dokument"
-    "src/python/projecttools/ui/colors.py,Makefile,scripts/make-output.sh|docs/cli-themes.md|30|Theme-Beschreibung (Python-Hilfe und Make-Ausgabe)"
+    "src/python/projecttools/ui/colors.py,Makefile|docs/cli-themes.md|30|Theme-Beschreibung (Python-Hilfe und Make-Ausgabe)"
     "Makefile,requirements-dev.txt,pyproject.toml,scripts|docs/development.md|30|Befehle, Einrichten und Voraussetzungen"
     "pyproject.toml,src/python/projecttools/cli.py|docs/python-package.md|30|Paket, Befehle und Abhängigkeiten"
     "docs/README.template.md|README.md|30|README folgt der Projektvorlage"

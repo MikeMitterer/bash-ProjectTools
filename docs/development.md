@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
-| clitheme | Optional. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos, ohne BashLib schlicht (`scripts/make-output.sh`) |
+| clitheme | Optional. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
@@ -68,7 +68,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 
 | Befehl | Zweck |
 |---|---|
-| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib, ohne BashLib „der nächsten Version“) |
+| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
 | `make hints` | Repo-Link, Installationsbefehle und Tipps |
 | `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren; die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
@@ -76,10 +76,10 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make lint` | Shellcheck, `deno lint` und Ruff |
 | `make docs-check` | Nur die Doku-Prüfung |
-| `make status` | Git-Status und offene Blocker-Issues (braucht BashLib) |
+| `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` (braucht BashLib) |
-| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht (braucht BashLib) |
+| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` |
+| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
@@ -124,13 +124,13 @@ Was die Suiten besonders prüfen:
   Git-Worktree (`.git` als Datei), Ordner in einem fremden Repo und fehlender
   Pfad.
 - **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
-  Umgebung und prüft nur, was das Makefile selbst zusagt: `help`, `info` und
-  `hints` mit und ohne BashLib, Herkunft von `BASH_LIBS`, Abbruch der
-  Maintainer-Targets, `require-setup` samt veralteter Stempeldatei, die
-  Reihenfolge der Schritte von `tag-patch` mit Bare-Remote, ein Pfad mit
-  `it's $(touch PWNED)`, ein `PYTHON_BOOTSTRAP` mit Quote, `install` und
-  `clean`. Wie BashLib ausgibt, prüft BashLib; was `tag-version`, `changelog`
-  und `repo-info` tun, prüfen deren Suiten.
+  Umgebung und prüft nur, was das Makefile selbst zusagt: `require-setup` samt
+  veralteter Stempeldatei, `setup` mit BashLib aus der `.venv`, die Reihenfolge
+  der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
+  `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
+  werden, `install` und `clean`. `help`, `info` und `hints` rufen nur
+  `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
+  `changelog` und `repo-info` tun, prüfen deren Suiten.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
   Exit-Codes.
