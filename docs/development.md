@@ -104,7 +104,8 @@ make test-python ARGS="-k changelog"
 
 **Vorausgesetzt ist Bash 5 aus Homebrew,** wie für BashLib; Skripte und Tests
 nehmen die Bash aus dem PATH, die mitgelieferte `/bin/bash` von macOS zählt
-nicht.
+nicht. Unter einer älteren Bash bricht BashLib (`cli.lib.sh`) mit
+„✗ Bash 5 nötig“ und dem Hinweis `brew install bash` ab.
 
 Was die Suiten besonders prüfen:
 
