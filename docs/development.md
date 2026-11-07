@@ -24,7 +24,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
+| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. `.libs/` und ein Klon daneben zählen für das Makefile nicht |
 | clitheme | Optional. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -32,6 +32,13 @@ Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 ([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)), und
 `make setup` legt die venv ohne `PYTHON_BOOTSTRAP` mit `python<Mindestversion>`
 an, derzeit `python3.14`.
+
+Ohne `BASH_LIBS` und ohne das lokale BashLib-Repo kommt BashLib per pipx von
+GitHub, mit dem Tag aus `pyproject.toml`; `make hints` zeigt den vollen Befehl:
+
+```bash
+pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@<tag>'
+```
 
 [↑ Übersicht](#übersicht)
 
@@ -57,7 +64,8 @@ beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
 `requirements-dev.txt`, eine eingebundene Requirements-Datei oder
 `pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. `make test`, `make test-python` und
 `make lint` richten nichts selbst ein: Fehlt die Einrichtung oder ist sie
-veraltet, brechen sie mit dem Hinweis auf `make setup` ab.
+veraltet, brechen sie mit dem Hinweis auf `make setup` ab. Fehlt BashLib,
+nennen sie zusätzlich den Befehl für pipx.
 
 Die Make-Targets verwenden immer die Skripte aus diesem Checkout, nicht die
 aus `PROJECT_TOOLS` der Umgebung.
@@ -70,7 +78,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 |---|---|
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
-| `make hints` | Repo-Link, Installationsbefehle und Tipps |
+| `make hints` | Repo-Link, Installationsbefehle (auch für BashLib) und Tipps |
 | `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren; die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |

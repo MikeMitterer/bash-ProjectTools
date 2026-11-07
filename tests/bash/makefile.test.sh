@@ -171,6 +171,16 @@ testRequireSetup() {
     runMake require-setup
     assertFailed "require-setup: Stempel aelter als requirements-dev.txt"
     command rm -rf -- "${fixture}/project/.venv"
+
+    # Vor make setup: weder BASH_LIBS noch bashlib-path im PATH oder in der .venv.
+    MAKE_ENV=(BASH_LIBS=)
+    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake require-setup
+    MAKE_ENV=()
+    assertFailed "require-setup: ohne BashLib Abbruch"
+    assertOutputContains "BashLib fehlt" "require-setup: meldet fehlende BashLib"
+    assertOutputContains "make setup" "require-setup: nennt make setup"
+    assertOutputContains "pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@v" \
+        "require-setup: nennt pipx install der BashLib mit Tag"
 }
 
 # pyproject.toml gehoert zu den Abhaengigkeiten der Einrichtung: BashLib und
@@ -188,23 +198,29 @@ testEinrichtungHaengtAnPyproject() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# setup nennt die BashLib aus der venv und legt keine .libs-Links an.
+# Ohne BASH_LIBS nimmt das Makefile bashlib-path aus dem PATH (pipx), sonst
+# aus der .venv. setup nennt die BashLib und legt keine .libs-Links an.
 testSetupMitBashLibAusVenv() {
-    local project="${fixture}/project" lib="${fixture}/venvlib"
+    local project="${fixture}/project" lib="${fixture}/venvlib" pipx_lib="${fixture}/pipxlib"
+    local pipx_bin="${fixture}/pipxbin"
     git -C "${project}" init -q
-    mkdir -p "${lib}" "${project}/.venv/bin"
+    mkdir -p "${lib}" "${pipx_lib}" "${pipx_bin}" "${project}/.venv/bin"
     : > "${lib}/tools.lib.sh"
+    : > "${pipx_lib}/tools.lib.sh"
     printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${project}/.venv/bin/bashlib-path"
-    chmod +x "${project}/.venv/bin/bashlib-path"
+    printf '#!/bin/sh\necho "%s"\n' "${pipx_lib}" > "${pipx_bin}/bashlib-path"
+    chmod +x "${project}/.venv/bin/bashlib-path" "${pipx_bin}/bashlib-path"
     touch "${project}/.venv/.installed"
     MAKE_ENV=(BASH_LIBS=)
-    runMake setup
-    MAKE_ENV=()
+    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake setup
     assertEquals "0" "${rc}" "setup: Exit 0 mit BashLib aus der venv"
-    assertOutputContains "BashLib: ${lib}" "setup: nennt die BashLib"
+    assertOutputContains "BashLib: ${lib}" "setup: nennt die BashLib aus der venv"
+    MAKE_PATH="${pipx_bin}:${bash_dir}:/usr/bin:/bin" runMake setup
+    MAKE_ENV=()
+    assertOutputContains "BashLib: ${pipx_lib}" "setup: bashlib-path aus dem PATH geht der venv vor"
     assertEquals "no" "$([[ -e "${project}/.libs" ]] && echo yes || echo no)" \
         "setup: legt kein .libs/ an"
-    command rm -rf -- "${project}/.venv" "${project}/.git" "${lib}"
+    command rm -rf -- "${project}/.venv" "${project}/.git" "${lib}" "${pipx_lib}" "${pipx_bin}"
 }
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im

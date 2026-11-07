@@ -14,13 +14,18 @@ export WORKSPACE WORKSPACE_SQ PROJECT_NAME
 # Im pre-commit-Hook ist das der vorgemerkte Stand.
 export PROJECT_TOOLS := $(WORKSPACE)/src
 
-# BashLib für version, tag-* und die Bash-Tests: ein gesetztes BASH_LIBS geht
-# vor, sonst bashlib-path aus der .venv (make setup installiert BashLib über
-# pyproject.toml).
+# BashLib ist Voraussetzung. Ein gesetztes BASH_LIBS geht vor, sonst
+# bashlib-path aus dem PATH (BashLib per pipx installiert), sonst aus der .venv
+# (make setup installiert BashLib über pyproject.toml).
 ifndef BASH_LIBS
-BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
+BASH_LIBS := $(shell bashlib-path 2>/dev/null || { test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; })
 endif
 export BASH_LIBS
+
+# Installationsbefehl für BashLib per pipx, mit dem Tag aus pyproject.toml (nur
+# erlaubte Zeichen übernommen); für hints, setup und require-setup.
+BASHLIB_TAG := $(shell sed -nE 's/^ *"mmit-bashlib @ [^@]*@([A-Za-z0-9.+_-]+)",?$$/\1/p' pyproject.toml 2>/dev/null)
+export BASHLIB_INSTALL := pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@$(BASHLIB_TAG)'
 
 # Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info und hints,
 # cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
@@ -32,6 +37,10 @@ export BASH_LIBS
 STATUS = status() { \
 	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
+
+# Meldung, wenn BashLib fehlt: Befund, darunter der Installationsbefehl.
+BASHLIB_MISSING = status ✗ "BashLib fehlt: per pipx installieren oder BASH_LIBS setzen, dann make setup" ERR; \
+	printf '       %s\n' "$${BASHLIB_INSTALL}"
 
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
@@ -93,6 +102,7 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
 	@printMakeHeading "Installieren"
 	@printMakeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
+	@printMakeValue   "BashLib per pipx"  "$${BASHLIB_INSTALL}"
 	@printMakeValue   "Diese Arbeitskopie" "make install"
 	@printMakeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
 	@printMakeHeading "Im Alltag"
@@ -117,7 +127,7 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 	if [[ -r "$$lib/tools.lib.sh" ]]; then \
 		status ✓ "BashLib: $$lib" OK; \
 	else \
-		status ⚠ "BashLib nicht gefunden: Voraussetzung, BASH_LIBS auf deren src setzen" WARN; \
+		$(BASHLIB_MISSING); \
 	fi
 
 # Befehle des Pakets nur aus [project.scripts] in pyproject.toml, für die
@@ -149,9 +159,11 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@touch "$@"
 
 # Prüf-Targets richten nichts ein; setup ist der einzige Weg (worktree_setup).
-# Ob der Stempel aktuell ist, prüft requireMakeSetup aus BashLib make.lib.sh.
+# Ob der Stempel aktuell ist, prüft requireMakeSetup aus BashLib make.lib.sh;
+# vor make setup kann BashLib noch fehlen.
 .PHONY: require-setup
 require-setup:
+	@$(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { $(BASHLIB_MISSING); exit 1; } >&2
 	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(VENV)/.installed
 
 # ─── Status ──────────────────────────────────────────────────────────────────
