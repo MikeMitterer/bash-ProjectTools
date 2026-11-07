@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
-| clitheme | Optional. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme, wenn es installiert ist. Ohne clitheme ist die Ausgabe farblos |
+| clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
@@ -78,8 +78,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make docs-check` | Nur die Doku-Prüfung |
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` |
-| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags`; andere Tags nicht |
+| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
+| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 

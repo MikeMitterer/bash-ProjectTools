@@ -22,10 +22,10 @@ BASH_LIBS := $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path)
 endif
 export BASH_LIBS
 
-# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info und hints,
-# cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib selbst aus dem
-# Theme von CLITheme, wenn clitheme installiert ist; das Makefile kennt kein Theme.
-# BashLib ist Voraussetzung, eine Ersatzausgabe gibt es nicht.
+# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
+# version und tags, cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib
+# selbst aus dem Theme von CLITheme; das Makefile kennt kein Theme. BashLib und
+# clitheme sind Voraussetzung, eine Ersatzausgabe gibt es nicht.
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Im Rezept:
 # @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
@@ -54,10 +54,11 @@ export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so
-# ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der
-# Verweis auf BASH_LIBS statt des Pfads; ein $(…) im Pfad bleibt Text.
-help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
+# help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede
+# Rezeptzeile; so ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet
+# BASH_ENV aus, darum der Verweis auf BASH_LIBS statt des Pfads; ein $(…) im
+# Pfad bleibt Text.
+help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
 # docs/development.md. showMakeTargets füllt {major}, {minor} und {patch} der
@@ -219,13 +220,13 @@ clean: ## Caches und Build-Reste löschen; .venv bleibt
 .PHONY: version
 version: ## Version in pyproject.toml und letzter Release-Tag — Maintainer
 	@echo
-	@source "$${BASH_LIBS}/tools.lib.sh" && showProjectVersion
+	@showProjectVersion
 	@echo
 
 .PHONY: tags
 tags: ## Die letzten 10 Release-Tags mit Nachricht — Maintainer
 	@echo
-	@source "$${BASH_LIBS}/tools.lib.sh" && showReleaseTags 10
+	@showReleaseTags 10
 	@echo
 
 .PHONY: changelog
