@@ -9,4 +9,4 @@ docs/tools/pkg-link.md|src/bash/pkg-link.sh|e2e20d6381679cd76055ff1b1d3edf76f035
 docs/tools/repo-info.md|src/bash/repo-info.sh|e2e20d6381679cd76055ff1b1d3edf76f0352481|2026-11-07
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|e2e20d6381679cd76055ff1b1d3edf76f0352481|2026-11-07
 docs/tools/tag-version.md|src/bash/tag-version.sh|e2e20d6381679cd76055ff1b1d3edf76f0352481|2026-11-07
-docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|e2e20d6381679cd76055ff1b1d3edf76f0352481|2026-11-07
+docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|bc4c428f0d17db4c5ba16a1d498e5ee5355f200f|2026-11-07
