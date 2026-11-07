@@ -405,9 +405,16 @@ EOF
     assertThat "beendeter Lauscher: kein fremder Benutzer" outputLacks "anderen Benutzer"
     assertThat "beendeter Lauscher: als beendet gemeldet" outputContains "inzwischen beendet"
     # Gegenprobe: ein lebender Prozess eines anderen Benutzers (PID 1, root)
-    # bleibt fremd und unberuehrt, Exit 1.
+    # bleibt fremd und unberuehrt, Exit 1. Als root waere PID 1 kein fremder
+    # Prozess; dann entfaellt die Gegenprobe. Der Stub nennt fuer PID 1 ein cwd
+    # ausserhalb des Projekts, damit auch isInsideProject sie ausschliesst.
+    if [[ "$(id -u)" -eq 0 ]]; then
+        echo "  - fremder Lauscher: uebersprungen, die Suite laeuft als root"
+        teardownFixture
+        return
+    fi
     command rm -f -- "${_STUBS}/seen"
-    sed -i.bak "s/echo ${_GONE};/echo 1;/" "${_STUBS}/lsof"
+    sed -i.bak -e "s/echo ${_GONE};/echo 1;/" -e "s|echo \"n${FIXTURE}/project\"|echo \"n/\"|" "${_STUBS}/lsof"
     PATH="${_STUBS}:${PATH}" runScript --kill --port "${_PORT}"
     assertThat "fremder Lauscher: Exit 1" exitCodeIs 1
     assertThat "fremder Lauscher: als fremd gemeldet" outputContains "anderen Benutzer"
