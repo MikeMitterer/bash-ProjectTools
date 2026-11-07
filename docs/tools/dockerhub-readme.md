@@ -26,7 +26,7 @@ Im Verbraucherprojekt:
 ```bash
 dockerhub-readme --preview      # mit dem pipx-Paket
 dockerhub-readme --publish
-./.libs/ProjectTools/src/bash/dockerhub-readme.sh --preview   # aus der Arbeitskopie
+"$PROJECT_TOOLS/bash/dockerhub-readme.sh" --preview   # aus der Arbeitskopie
 ```
 
 Ohne Argumente erscheint die Hilfe, ohne die Umgebung zu verändern. Den Link

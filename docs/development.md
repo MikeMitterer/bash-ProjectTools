@@ -24,7 +24,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang; `.libs/` und ein Klon daneben zählen für das Makefile nicht |
+| BashLib | `make setup` installiert sie in die `.venv`, aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Ein gesetztes `BASH_LIBS` hat Vorrang |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -138,7 +138,7 @@ Was die Suiten besonders prüfen:
   temporären Git-Repositories und echten temporären venvs.
   **`test_package.py`** baut das pip-Paket, installiert es ohne
   Abhängigkeiten normal und editierbar und ruft die Befehle auf; BashLib kommt
-  dabei aus `BASH_LIBS` oder dem DevBash-Baum, Deno aus dem PATH.
+  dabei aus `BASH_LIBS` oder `bashlib-path` der `.venv`, Deno aus dem PATH.
 
 Für Python-Tests ohne Netz vorher Wheels herunterladen und
 `PIP_NO_INDEX=1 PIP_FIND_LINKS=<wheel-ordner>` setzen.

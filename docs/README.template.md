@@ -106,9 +106,8 @@ Statt eines Screenshots das kleinste Beispiel:
   alle auflistet. Dazu Aktualisieren und `make install` (`pipx install -e`)
   für die Arbeitskopie. Quelle: `[project.scripts]` und `version` in
   `pyproject.toml`.
-- Wie ein Projekt ohne Installation ProjectTools findet: `PROJECT_TOOLS`, der
-  Symlink `.libs/ProjectTools` und die Zeile für das Makefile als Codeblock;
-  dazu, dass die Projektkopie von `setup-libs.sh` abgelöst ist.
+- Wie ein Projekt ohne Installation ProjectTools findet: `PROJECT_TOOLS` aus
+  der Umgebung, als Codeblock.
 - Ein Werkzeug von der Starter-Config bis zum ersten Aufruf, bevorzugt
   `repo-status.sh`, weil es jedes Git-Repo kann.
 

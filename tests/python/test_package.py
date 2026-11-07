@@ -1,7 +1,7 @@
 """ProjectTools als pip-Paket: Befehle, Version, Paketdaten und Editable-Install.
 
 Installiert in temporäre venvs ohne Abhängigkeiten (--no-deps); BashLib kommt
-dabei aus BASH_LIBS bzw. dem DevBash-Baum, deno aus dem PATH. Braucht
+dabei aus BASH_LIBS bzw. bashlib-path der .venv, deno aus dem PATH. Braucht
 Python 3.14 oder neuer und Zugriff auf setuptools über den Paketindex oder den pip-Cache.
 """
 
@@ -33,7 +33,10 @@ COMMANDS = [
     "repo-info",
     "tag-version",
 ]
-BASH_LIBS = os.environ.get("BASH_LIBS") or str(ROOT.parents[1] / "BashLib/src")
+BASH_LIBS = (
+    os.environ.get("BASH_LIBS")
+    or subprocess.check_output([str(ROOT / ".venv/bin/bashlib-path")], text=True).strip()
+)
 
 
 def pip(venv: Path, *arguments: str) -> None:

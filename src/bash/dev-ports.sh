@@ -37,9 +37,8 @@
 
 set -euo pipefail
 
-# Logische Pfadaufloesung beibehalten (kein pwd -P) — der Fallback muss auch
-# ueber einen .libs/ProjectTools-Symlink funktionieren (.libs/BashLib daneben)
-BASH_LIBS="${BASH_LIBS:-$(cd "$(dirname "$0")/../../../BashLib/src" 2>/dev/null && pwd || true)}"
+# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
+BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 
 # ProjectTools ist oeffentlich, BashLib nicht. Damit `make dev-down` auch in
 # einem frischen Klon funktioniert, laeuft das Script ohne BashLib weiter —
