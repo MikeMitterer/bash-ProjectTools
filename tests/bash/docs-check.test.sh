@@ -126,14 +126,10 @@ commitAt() {
         commit -q -m test -- "$@"
 }
 
-# Liest die Ausgabe von --example als Config ein. Ueber eine Datei statt
-# ". <(...)": Bash 3.2 (/bin/bash unter macOS) liest aus einer
-# Prozess-Substitution nichts ein.
+# Liest die Ausgabe von --example als Config ein.
 sourceExample() {
-    printf '%s\n' "${output}" > "${fixture}/example.conf.sh"
     # shellcheck source=/dev/null
-    . "${fixture}/example.conf.sh"
-    command rm -f -- "${fixture}/example.conf.sh"
+    . <(printf '%s\n' "${output}")
 }
 
 teardownFixture() {
