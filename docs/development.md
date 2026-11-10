@@ -138,7 +138,8 @@ Was die Suiten besonders prüfen:
   veralteter Stempeldatei, `setup` mit BashLib aus der `.venv`, die Reihenfolge
   der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
   `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
-  werden, `install` und `clean`. `help`, `info` und `hints` rufen nur
+  werden, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
+  und `CHANGELOG.md` ankommt, `install` und `clean`. `help`, `info` und `hints` rufen nur
   `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
   `changelog` und `repo-info` tun, prüfen deren Suiten.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
