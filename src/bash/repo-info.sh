@@ -11,14 +11,12 @@
 #                file://-Remotes gelten nicht, nur http(s).
 # --release-tag: letzter Release-Tag v[0-9]*; andere Tags (etwa deploy-*)
 #                zaehlen nicht.
-# Beide Optionen zusammen: eine Zeile je Wert, immer erst URL, dann Tag; so
-# braucht make hints nur einen Start.
-# Fehlt ein Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
+# Fehlt der Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
 #
 # BashLib ist Voraussetzung; die Hilfe steht im Theme von clitheme.
 #
 # Verwendung:
-#   repo-info.sh --url | --release-tag | --url --release-tag
+#   repo-info.sh --url | --release-tag
 #
 # Optionen:
 #   -u | --url             https-Adresse des Remotes origin
@@ -51,7 +49,7 @@ readonly EXIT_MISSING=1 EXIT_USAGE=2
 
 usage() {
     echo
-    echo "Usage: ${APPNAME} --url | --release-tag | --url --release-tag"
+    echo "Usage: ${APPNAME} --url | --release-tag"
     echo
     usageLine "-u | --url" "https-Adresse des Remotes origin (nur http(s), keine lokalen Pfade)"
     usageLine "-t | --release-tag" "Letzter Release-Tag (v[0-9]*), andere Tags zaehlen nicht"
@@ -59,8 +57,6 @@ usage() {
     echo
     echo "    Fehlt der Wert, gibt ${APPNAME} einen Ersatz aus und endet mit Exit 1:"
     echo "    --url \"${NO_REMOTE}\", --release-tag \"${NO_TAG}\"."
-    echo
-    echo "    Beide zusammen: eine Zeile je Wert, erst die Adresse, dann der Tag."
     echo
     echo "    Im Makefile: REPO_URL := \$(shell ${APPNAME} --url)"
     echo
@@ -103,12 +99,16 @@ if [[ $# -eq 0 ]]; then
     exit 0
 fi
 
-show_url=0
-show_tag=0
+action=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -u|--url)         show_url=1 ;;
-        -t|--release-tag) show_tag=1 ;;
+        -u|--url|-t|--release-tag)
+            if [[ -n "${action}" ]]; then
+                echo "${APPNAME}: nur --url oder --release-tag, nicht beides" >&2
+                exit "${EXIT_USAGE}"
+            fi
+            action="$1"
+            ;;
         -h|--help)
             usage
             exit 0
@@ -121,13 +121,11 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-# Feste Reihenfolge URL, Tag: Der Tag ist immer ein Wort und steht zuletzt, so
-# trennt ein Makefile beide auch nach $(shell …), das Zeilen zu Leerzeichen macht.
-status=0
-if [[ ${show_url} -eq 1 ]]; then
-    repoUrl || { printf '%s\n' "${NO_REMOTE}"; status="${EXIT_MISSING}"; }
-fi
-if [[ ${show_tag} -eq 1 ]]; then
-    releaseTag || { printf '%s\n' "${NO_TAG}"; status="${EXIT_MISSING}"; }
-fi
-exit "${status}"
+case "${action}" in
+    -u|--url)
+        repoUrl || { printf '%s\n' "${NO_REMOTE}"; exit "${EXIT_MISSING}"; }
+        ;;
+    *)
+        releaseTag || { printf '%s\n' "${NO_TAG}"; exit "${EXIT_MISSING}"; }
+        ;;
+esac

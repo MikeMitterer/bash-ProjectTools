@@ -215,35 +215,6 @@ testReleaseTagBoesartig() {
     teardownRepo
 }
 
-# Beide Werte in einem Aufruf (ein Start statt zwei fuer make hints): erst die
-# URL, dann der Tag, je eine Zeile, gleich in welcher Reihenfolge die Optionen
-# stehen; fehlt ein Wert, steht dessen Ersatz in seiner Zeile und Exit ist 1.
-# Ein Makefile trennt beide wie in docs/tools/repo-info.md: Der Tag ist immer
-# ein Wort und steht zuletzt.
-testUrlUndTagZusammen() {
-    setupRepo
-    local -r makefile="${fixture}/Makefile"
-    # shellcheck disable=SC2016  # $(…) ist hier Make-Syntax, nicht Shell
-    printf 'REPO_INFO := $(shell "%s" --url --release-tag)\nRELEASE_TAG := $(lastword $(REPO_INFO))\nREPO_URL := $(filter-out $(RELEASE_TAG),$(REPO_INFO))\nall:\n\t@echo "[$(REPO_URL)] [$(RELEASE_TAG)]"\n' \
-        "${SCRIPT_UNDER_TEST}" > "${makefile}"
-
-    runInfo --url --release-tag
-    assertEquals "1|${NO_REMOTE}"$'\n'"${NO_TAG}" "${rc}|${output}" "--url --release-tag ohne Remote und Tag: Ersatz je Zeile, Exit 1"
-    assertEquals "[${NO_REMOTE}] [${NO_TAG}]" "$(cd "${repo}" && make -s -f "${makefile}" 2>&1)" \
-        "Makefile trennt beide Ersatztexte"
-
-    setRemote "git@github.com:owner/repo.git"
-    runInfo --release-tag --url
-    assertEquals "1|https://github.com/owner/repo"$'\n'"${NO_TAG}" "${rc}|${output}" "--release-tag --url ohne Tag: erst URL, dann Ersatz, Exit 1"
-
-    git -C "${repo}" tag -a "v0.2.0+261105.1713.51c76" -m "Release"
-    runInfo -t -u
-    assertEquals "0|https://github.com/owner/repo"$'\n'"v0.2.0+261105.1713.51c76" "${rc}|${output}" "-t -u: erst URL, dann Tag, Exit 0"
-    assertEquals "[https://github.com/owner/repo] [v0.2.0+261105.1713.51c76]" "$(cd "${repo}" && make -s -f "${makefile}" 2>&1)" \
-        "Makefile trennt URL und Tag"
-    teardownRepo
-}
-
 testAufruf() {
     setupRepo
     runInfo
@@ -253,6 +224,8 @@ testAufruf() {
     assertEquals "0" "${rc}" "--help: Exit 0"
     runInfo --bogus
     assertEquals "2" "${rc}" "unbekannte Option: Exit 2"
+    runInfo --url --release-tag
+    assertEquals "2" "${rc}" "zwei Werte zugleich: Exit 2"
     teardownRepo
 }
 
@@ -269,7 +242,6 @@ runAll() {
     testReleaseTag
     testReleaseTagOhneTag
     testReleaseTagBoesartig
-    testUrlUndTagZusammen
     testAufruf
 
     echo

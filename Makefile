@@ -107,11 +107,9 @@ info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
 # Ausgaben enthalten nur erlaubte Zeichen, auch der Ersatz ohne Remote bzw. Tag.
 # Relativer Pfad: make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
 # repo-info braucht BashLib; vor make setup bleiben beide leer, ohne rohe Fehler
-# bei jedem make-Aufruf (hints braucht BashLib ohnehin). Ein Aufruf für beide:
-# Der Tag ist immer ein Wort und steht zuletzt.
-REPO_INFO   := $(shell src/bash/repo-info.sh --url --release-tag 2>/dev/null)
-RELEASE_TAG := $(lastword $(REPO_INFO))
-REPO_URL    := $(filter-out $(RELEASE_TAG),$(REPO_INFO))
+# bei jedem make-Aufruf (hints braucht BashLib ohnehin).
+REPO_URL    := $(shell src/bash/repo-info.sh --url 2>/dev/null)
+RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
 
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints

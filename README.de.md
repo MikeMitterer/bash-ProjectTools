@@ -42,7 +42,7 @@ diesen Skripten.
 |---|---|---|---|
 | [`repo-status.sh`](docs/tools/repo-status.md) | `repo-status` | Git-Status aller Workspace-Repos als Tabelle, dazu offene Blocker-Issues | `.repo-status.conf.sh` |
 | [`docs-check.sh`](docs/tools/docs-check.md) | `docs-check` | Nutzerdoku gegen das Projekt prüfen: Links, Anker, Befehle, Variablen, verbotene Begriffe, Screenshots, abhängige Dateien | `.docs-check.conf.sh` |
-| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints`; beide in einem Aufruf mit `repo-info --url --release-tag` | Optionen |
+| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints` | Optionen |
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks anzeigen und samt Prozessen freigeben | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |

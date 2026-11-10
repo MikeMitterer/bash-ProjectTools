@@ -117,9 +117,8 @@ Was die Suiten besonders prüfen:
   `master` mit `origin/HEAD`, `origin/HEAD` auf develop), Config und Optionen,
   `--stage none` und ungültige Branch-Namen; nichts landet im Remote.
 - **`tests/bash/repo-info.test.sh`** prüft SSH-, HTTPS- und fehlenden Remote,
-  Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag,
-  beide Werte in einem Aufruf samt Trennung im Makefile und bösartige Werte,
-  die in einem Makefile-Rezept nichts ausführen dürfen.
+  Zugangsdaten in der Adresse, einen näheren deploy-Tag neben dem v-Tag und
+  bösartige Werte, die in einem Makefile-Rezept nichts ausführen dürfen.
 - **`tests/bash/pkg-link.test.sh`** stellt den Unfall nach, bei dem ein `mv`
   die Sicherung im fremden Repo ablegte; mit dem naiven `mv` fällt der Test.
 - **`tests/bash/npm-publish.test.sh`** startet das Skript über seinen

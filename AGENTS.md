@@ -31,7 +31,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   optional `ISSUES_REPO` für die GitHub-Issue-Sektion). Ob ein Repo ausgecheckt ist, fragt
   `isCheckout()` Git selbst — im Worktree ist `.git` eine Datei. Tests: `tests/bash/repo-status.test.sh --run`
 - `src/bash/repo-info.sh` — https-Adresse des origin (`--url`) und letzten Release-Tag
-  v[0-9]* (`--release-tag`) ausgeben, beide zusammen in einem Aufruf, für `make hints`; Ausgaben nur aus erlaubten
+  v[0-9]* (`--release-tag`) ausgeben, für `make hints`; Ausgaben nur aus erlaubten
   Zeichen. Tests: `tests/bash/repo-info.test.sh --run`
 - `src/bash/pkg-link.sh` — npm-Paket zwischen lokalem Repo und Registry umschalten
   (Config: `.pkg-link.conf.sh` mit `PACKAGE_ROOT` und `PACKAGES`). Alle
