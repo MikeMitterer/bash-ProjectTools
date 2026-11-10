@@ -42,7 +42,7 @@ scripts.
 |---|---|---|---|
 | [`repo-status.sh`](docs/tools/repo-status.md) | `repo-status` | Git status of all workspace repos as a table, plus open blocker issues | `.repo-status.conf.sh` |
 | [`docs-check.sh`](docs/tools/docs-check.md) | `docs-check` | Check user documentation against the project: links, anchors, commands, variables, forbidden terms, screenshots, dependent files | `.docs-check.conf.sh` |
-| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | Print the https address of origin and the latest release tag, for `make hints` | Options |
+| [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | Print the https address of origin and the latest release tag, for `make hints`; both in one call with `repo-info --url --release-tag` | Options |
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Show the ports of the dev stack and free them together with their processes | `.dev-ports.conf.sh` |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | Publish an npm package: log in, check, upload, verify | — |
