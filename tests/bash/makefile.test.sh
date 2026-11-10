@@ -320,6 +320,8 @@ testSetupOhneIndexKlar() {
 # ohne Commit. Was die Werkzeuge einzeln tun, pruefen ihre Suiten.
 testTagPatchVerknuepftDieSchritte() {
     local project="${fixture}/project" remote="${fixture}/remote.git" before start tag head
+    # Make wertet $ in einer Variablen von aussen beim Export an das Rezept aus (T-63)
+    local -r msg="-- \"Fix\" & 'so' \$HOME \$\$ \$(shell touch PWNED) \$(touch PWNED2)"
     git init -q --bare "${remote}"
     git -C "${project}" init -q -b master
     git -C "${project}" config user.name T
@@ -333,11 +335,17 @@ testTagPatchVerknuepftDieSchritte() {
     before="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
 
     MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
-    runMake tag-patch
+    runMake tag-patch "MSG=${msg}"
     MAKE_ENV=()
     assertEquals "0" "${rc}" "tag-patch: Exit 0 mit BashLib"
     tag="$(git -C "${project}" tag --points-at HEAD~1 | grep '^v')"
     assertEquals "1" "$(grep -c . <<< "${tag}")" "tag-patch: Release-Tag auf dem Bump-Commit"
+    assertEquals "${msg}" "$(git -C "${project}" tag --list --format='%(contents:subject)' "${tag}")" \
+        "tag-patch: MSG unveraendert als Tag-Nachricht"
+    assertEquals "1" "$(grep -cF -- "${msg}" "${project}/CHANGELOG.md")" \
+        "tag-patch: MSG unveraendert in CHANGELOG.md"
+    assertEquals "no" "$([[ -e "${project}/PWNED" || -e "${project}/PWNED2" ]] && echo yes || echo no)" \
+        "tag-patch: nichts aus MSG ausgefuehrt"
     assertEquals "CHANGELOG.md" \
         "$(git -C "${project}" diff-tree --no-commit-id --name-only -r HEAD)" \
         "tag-patch: Changelog-Commit danach, nur CHANGELOG.md"

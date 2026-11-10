@@ -184,6 +184,10 @@ Ein Rezept für alle `tag-*`-Targets, mit dem Changelog zwischen Bump und
 Vorspulen:
 
 ```makefile
+# Ganz oben, vor dem ersten $(shell …)
+override MSG := $(value MSG)
+export MSG
+
 CHANGELOG_LANGUAGE ?= en
 export CHANGELOG_LANGUAGE
 
@@ -192,6 +196,12 @@ tag-major tag-minor tag-patch:
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit
 	@tag-version --fast-forward
 ```
+
+Die beiden `MSG`-Zeilen gehören an den Anfang des Makefiles. Make exportiert
+eine Variable von der Kommandozeile und wertet sie dabei aus, schon für das
+erste `$(shell …)` beim Einlesen: Aus `MSG='… $HOME'` würde `… OME`, und ein
+`$(shell …)` in der Nachricht liefe. `$(value MSG)` übernimmt den Text
+unausgewertet; im Rezept steht `MSG` nur als `"$${MSG:-}"`.
 
 `CHANGELOG_LANGUAGE` legt die Sprache von `CHANGELOG.md` fest, unabhängig von
 `LANG`. Ohne pipx-Paket stehen dort `"$${PROJECT_TOOLS}/bash/tag-version.sh"`

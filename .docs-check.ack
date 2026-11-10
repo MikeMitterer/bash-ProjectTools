@@ -6,9 +6,6 @@ docs/tools/changelog.md|src/python/changelog.py|88a4d3f8f240b2d4ed56a9f875092672
 docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|bc4c428f0d17db4c5ba16a1d498e5ee5355f200f|2026-11-07
 docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
-docs/tools/tag-version.md|src/bash/tag-version.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/dev-ports.md|src/bash/dev-ports.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
-docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|6c4f88b8a72779f70f8127fb22be020f71b2c4b8|2026-11-07
-docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|c79d1587a2084899eff06e65bfe5d2ec727987e2|2026-11-07
-docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|c79d1587a2084899eff06e65bfe5d2ec727987e2|2026-11-07
+docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|b679a835866c5f6fd7aa944b41157c4ac00f4209|2026-11-10

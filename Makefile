@@ -2,6 +2,12 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
+# MSG für make tag-* unausgewertet übernehmen, vor dem ersten $(shell …): Make
+# exportiert Variablen von der Kommandozeile und wertet sie dabei aus, aus $HOME
+# würde OME und $(shell …) liefe. Im Rezept nur als "$${MSG:-}".
+override MSG := $(value MSG)
+export MSG
+
 WORKSPACE    := $(CURDIR)
 WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
 PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
