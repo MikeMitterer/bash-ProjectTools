@@ -111,25 +111,38 @@ def editable(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def test_dependencies_are_declared_in_pyproject() -> None:
-    """Welche Bibliotheken mitkommen, steht nur in pyproject.toml."""
+    """Welche Bibliotheken mitkommen, steht nur in pyproject.toml.
+
+    BashLib kommt von GitHub, damit sich das Paket überall installieren lässt; auf
+    Mikes Rechner lenkt die rechnerlokale Zuordnung von DevTools auf das lokale Repo.
+    """
     dependencies = PYPROJECT["project"]["dependencies"]
     assert any(d.startswith("deno") for d in dependencies)
     bashlib = [d for d in dependencies if d.startswith("mmit-bashlib")]
-    assert bashlib and re.search(r" @ git\+\S+@v\d", bashlib[0]), bashlib
+    assert bashlib and re.fullmatch(
+        r"mmit-bashlib @ git\+https://github\.com/\S+\.git@v\d\S*", bashlib[0]
+    ), bashlib
     assert sorted(PYPROJECT["project"]["scripts"]) == sorted(COMMANDS)
 
 
-def test_pinned_bashlib_tags_only_locally() -> None:
+def test_pinned_bashlib_tags_only_locally(tmp_path: Path) -> None:
     """Der BashLib-Pin zeigt auf einen Stand, dessen semVerBump nicht pusht (ab v0.3.0).
 
-    Gelesen aus dem Repo des Pins (git+file) bzw. dem Repo hinter BASH_LIBS.
+    Geklont über devtools exec: Mit rechnerlokaler Zuordnung kommt der Tag aus dem
+    lokalen Repo, auch ungepusht, sonst von GitHub.
     """
+    if shutil.which("devtools") is None:
+        pytest.skip("devtools fehlt")
     pin = next(d for d in PYPROJECT["project"]["dependencies"] if d.startswith("mmit-bashlib"))
     url, tag = re.fullmatch(r"mmit-bashlib @ git\+(\S+)@(v\S+)", pin).groups()
-    local = url.startswith("file://")
-    repo = Path(url.removeprefix("file://")) if local else Path(BASH_LIBS).parent
-    if not (repo / ".git").exists():
-        pytest.skip(f"BashLib-Repo {repo} fehlt")
+    repo = tmp_path / "bashlib"
+    clone = subprocess.run(
+        ["devtools", "exec", "--", "git", "clone", "--quiet", "--depth", "1", "--branch", tag]
+        + [url, str(repo)],
+        capture_output=True,
+        text=True,
+    )
+    assert clone.returncode == 0, clone.stderr
     source = subprocess.run(
         ["git", "-C", str(repo), "show", f"{tag}:src/version.lib.sh"],
         capture_output=True,

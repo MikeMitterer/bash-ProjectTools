@@ -16,9 +16,17 @@ export WORKSPACE WORKSPACE_SQ PROJECT_NAME
 
 # Dieses Repo ist selbst ProjectTools: Die Targets nehmen immer die Skripte aus
 # diesem Checkout, nicht die installierten Befehle oder ein PROJECT_TOOLS aus
-# der Umgebung. Darum gibt es hier weder .dev-tools.conf.sh noch require-tools.
-# Im pre-commit-Hook ist das der vorgemerkte Stand.
+# der Umgebung. Darum gibt es hier kein require-tools. Im pre-commit-Hook ist
+# das der vorgemerkte Stand.
 export PROJECT_TOOLS := $(WORKSPACE)/src
+
+# DevTools-Tag für den Starter (Konzept DevTools T-20): Das einmal je Rechner
+# installierte devtools gibt an DEVTOOLS_TAG weiter, wenn es abweicht.
+include .dev-tools.conf.sh
+# Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit
+# Quelle und Tag aus .dev-tools.conf.sh. Im Rezept: @$(REQUIRE_STARTER)
+REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
+	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
 
 # BashLib ist Voraussetzung. Ein gesetztes BASH_LIBS geht vor, sonst
 # bashlib-path aus dem PATH (BashLib per pipx installiert), sonst aus der .venv
@@ -159,10 +167,13 @@ install: ## Befehle aus dieser Arbeitskopie auf dem Rechner (pipx, editierbar)
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: $(VENV_REQUIREMENTS)
+	@$(REQUIRE_STARTER)
 	@$(STATUS); command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { status ✗ "$${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
 	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
-	@$(STATUS); $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
-		status ✗ "Pakete nicht installiert: Netz und Paketindex prüfen; BashLib kommt über den Tag in pyproject.toml aus dem lokalen BashLib-Repo" ERR >&2; \
+	@# Über devtools exec: Mit rechnerlokaler Zuordnung kommt BashLib mit dem Tag aus
+	@# pyproject.toml aus dem lokalen Repo, auch ungepusht; sonst von GitHub.
+	@$(STATUS); devtools exec -- $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
+		status ✗ "Pakete nicht installiert: Netz, Paketindex und den BashLib-Tag aus pyproject.toml prüfen" ERR >&2; \
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
@@ -215,7 +226,7 @@ test-python: require-setup ## Nur die Python-Tests  [ARGS="-k name"]
 # Links auf den Python-Einstieg py-run.py.
 .PHONY: lint
 lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
-	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* | xargs shellcheck
+	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* .dev-tools.conf.sh | xargs shellcheck
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
 	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus ✓ "Lint sauber" OK
