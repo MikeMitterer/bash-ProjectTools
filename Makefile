@@ -28,18 +28,15 @@ include .dev-tools.conf.sh
 REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
 	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
 
-# BashLib ist Voraussetzung. Ein gesetztes BASH_LIBS geht vor, sonst
-# bashlib-path aus dem PATH (BashLib per pipx installiert), sonst aus der .venv
-# (make setup installiert BashLib über pyproject.toml).
+# BashLib ist Voraussetzung (q-12, Konzept DevTools T-20): ein gesetztes
+# BASH_LIBS geht vor, sonst bashlib-path aus .tools/ dieses Checkouts, sonst aus
+# der .venv (make setup installiert BashLib über pyproject.toml). Ein global
+# installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts.
 ifndef BASH_LIBS
-BASH_LIBS := $(shell bashlib-path 2>/dev/null || { test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; })
+BASH_LIBS := $(shell { test -x .tools/bin/bashlib-path && .tools/bin/bashlib-path; } || \
+	{ test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; } 2>/dev/null)
 endif
 export BASH_LIBS
-
-# Installationsbefehl für BashLib per pipx, mit dem Tag aus pyproject.toml (nur
-# erlaubte Zeichen übernommen); für hints, setup und require-setup.
-BASHLIB_TAG := $(shell sed -nE 's/^ *"mmit-bashlib @ [^@]*@([A-Za-z0-9.+_-]+)",?$$/\1/p' pyproject.toml 2>/dev/null)
-export BASHLIB_INSTALL := pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@$(BASHLIB_TAG)'
 
 # Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
 # version und tags, cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib
@@ -56,9 +53,8 @@ STATUS = status() { \
 	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
-# Meldung, wenn BashLib fehlt: Befund, darunter der Installationsbefehl.
-BASHLIB_MISSING = status ✗ "BashLib fehlt: per pipx installieren oder BASH_LIBS setzen, dann make setup" ERR; \
-	printf '       %s\n' "$${BASHLIB_INSTALL}"
+# Meldung, wenn BashLib fehlt: Vor make setup gibt es keins, ein globales zählt nicht.
+BASHLIB_MISSING = status ✗ "BashLib fehlt, erst einrichten: make setup" ERR
 
 # Bricht ab, wenn make.lib.sh fehlt; vor make setup kann BashLib noch fehlen.
 # Im Rezept: @$(STATUS); $(REQUIRE_MAKE_LIB)
@@ -97,11 +93,13 @@ help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 # 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@showMakeHeader "$${PROJECT_NAME}"
 	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
 info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@echo
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
@@ -122,12 +120,12 @@ RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
 hints: ## Links, Installation und Tipps für die tägliche Arbeit
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@printMakeHeading "Links"
 	@printMakeValue   "Repository"        '$(REPO_URL)'
 	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
 	@printMakeHeading "Installieren"
 	@printMakeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
-	@printMakeValue   "BashLib per pipx"  "$${BASHLIB_INSTALL}"
 	@printMakeValue   "Diese Arbeitskopie" "make install"
 	@printMakeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
 	@printMakeHeading "Im Alltag"
@@ -268,12 +266,14 @@ build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale R
 
 .PHONY: version
 version: ## Version in pyproject.toml und letzter Release-Tag
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@echo
 	@showProjectVersion
 	@echo
 
 .PHONY: tags
 tags: ## Die letzten 10 Release-Tags mit Nachricht
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
 	@echo
 	@showReleaseTags 10
 	@echo

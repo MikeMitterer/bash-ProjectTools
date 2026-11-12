@@ -20,9 +20,11 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 
 - Config-Naming: `.$(basename "$0" .sh).conf` im CWD, Override `--config` —
   Details im `code-conventions`-Skill (Abschnitt „Config-Datei — Name folgt dem Script-Namen")
-- BashLib-Einbindung via `BASH_LIBS`, sonst `bashlib-path` (BashLib per pipx):
+- BashLib-Einbindung in Skripten via `BASH_LIBS`, sonst `bashlib-path` (BashLib per pipx):
   `BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"`; kein Pfad relativ
-  zum Skript und keine `.libs`-Links
+  zum Skript und keine `.libs`-Links. Makefile und pre-commit-Hook suchen dagegen nur
+  im Checkout: `BASH_LIBS`, dann `.tools/`, dann `.venv`, ein globales zählt nicht (q-12;
+  [docs/development.md](docs/development.md#voraussetzungen))
 - Kein Argument → `--help`; shellcheck-clean; kebab-case-Dateinamen
 
 ## Tools

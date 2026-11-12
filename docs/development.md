@@ -24,7 +24,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub. Eine per pipx installierte BashLib geht damit der gepinnten Fassung in der `.venv` vor und muss selbst aktuell gehalten werden |
+| BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
 | DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup` installiert die Pakete darüber. Den Tag nennt `.dev-tools.conf.sh`; fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
@@ -33,13 +33,6 @@ Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 ([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)), und
 `make setup` legt die venv ohne `PYTHON_BOOTSTRAP` mit `python<Mindestversion>`
 an, derzeit `python3.14`.
-
-Ohne `BASH_LIBS` und ohne das lokale BashLib-Repo kommt BashLib per pipx von
-GitHub, mit dem Tag aus `pyproject.toml`; `make hints` zeigt den vollen Befehl:
-
-```bash
-pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@<tag>'
-```
 
 [↑ Übersicht](#übersicht)
 
@@ -57,7 +50,7 @@ Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz für Deno
 und den BashLib-Tag: mit der rechnerlokalen Zuordnung von DevTools im lokalen
 BashLib-Repo, sonst auf GitHub. In `pyproject.toml` steht immer die
 GitHub-Quelle, nie ein lokaler Pfad. Die Make-Targets finden BashLib dann über `bashlib-path`
-und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
+der `.venv` und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
 aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
 Doku mit `make docs-check`.
 
@@ -67,7 +60,8 @@ beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
 `pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. `make test`, `make test-python` und
 `make lint` richten nichts selbst ein: Fehlt die Einrichtung oder ist sie
 veraltet, brechen sie mit dem Hinweis auf `make setup` ab. Fehlt BashLib,
-nennen sie zusätzlich den Befehl für pipx.
+nennen `make help`, `make info`, `make hints` und die Prüf-Targets ebenfalls
+`make setup` als nächsten Schritt.
 
 Die Make-Targets verwenden immer die Skripte aus diesem Checkout, nicht die
 aus `PROJECT_TOOLS` der Umgebung.
