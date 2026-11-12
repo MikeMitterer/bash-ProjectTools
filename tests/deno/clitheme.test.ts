@@ -88,7 +88,7 @@ function docsCheckWithStub(...args: string[]): string {
           THEME_NOTICE: "",
           THEME_INDENT_GROUP: ">>  ",
           THEME_INDENT_TARGET: "    ",
-          THEME_INDENT_HINT: "    ",
+          THEME_INDENT_HINT: "~~~~   ",
           THEME_WIDTH_TARGET: 21,
           THEME_COLUMN_GAP: 2,
           THEME_GROUP_SPACING: 0,
@@ -119,11 +119,11 @@ Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt The
   const text = docsCheckWithStub("--require", "./fehlt-hier.md", "README.md");
   assertEquals(text.startsWith(">>  Dokumentprüfung: 1 Dokument"), true, text);
   assertEquals(text.includes("\n>>  ✓ README.md"), true, text);
-  // Der Rat steht in der Spalte des Texts, den er erklärt, auch bei breiterer Einrückung.
+  // Der Rat steht unter seiner Zeile, eingerückt mit THEME_INDENT_HINT des Themes (T-70).
   const lines = text.split("\n");
   const row = lines.find((line) => line.startsWith(">>  ✗ ./fehlt-hier.md")) ?? "";
   const advice = lines[lines.indexOf(row) + 1] ?? "";
-  assertEquals(advice.indexOf("→"), row.indexOf("fehlt", ">>  ✗ ./fehlt-hier.md".length), text);
+  assertEquals(advice.startsWith("~~~~   → Datei anlegen"), true, text);
 });
 
 Deno.test("docs-check --ack rückt wie die übrigen Statuszeilen aus dem Theme ein", () => {
