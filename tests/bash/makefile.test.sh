@@ -313,6 +313,20 @@ testSetupOhneIndexKlar() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
+# Ohne den DevTools-Starter bricht setup ab, nennt den Installationsbefehl mit
+# Quelle und Tag aus .dev-tools.conf.sh und legt keine .venv an.
+testSetupOhneStarter() {
+    local tag
+    tag="$(sed -n 's/^DEVTOOLS_TAG=//p' "${fixture}/project/.dev-tools.conf.sh")"
+    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake setup
+    assertFailed "setup: ohne devtools Abbruch"
+    assertOutputContains "devtools fehlt: pipx install 'git+https://github.com/MikeMitterer/python-devtools.git@${tag}'" \
+        "setup: nennt den Starter mit Tag aus .dev-tools.conf.sh"
+    assertEquals "no" "$([[ -e "${fixture}/project/.venv" ]] && echo yes || echo no)" \
+        "setup: keine .venv ohne devtools"
+    command rm -rf -- "${fixture}/project/.venv"
+}
+
 # Das Rezept von tag-* verknuepft drei Schritte in dieser Reihenfolge:
 # tag-version, changelog --commit, tag-version --fast-forward. Danach steht der
 # Tag auf dem Bump-Commit, der letzte Commit enthaelt nur CHANGELOG.md, develop
@@ -432,6 +446,7 @@ runAll() {
     testPfadMitSonderzeichen
     testDenoAusVenv
     testSetupOhneIndexKlar
+    testSetupOhneStarter
     testTagPatchVerknuepftDieSchritte
     testInstallMitPipx
     testCleanEntferntBuildReste

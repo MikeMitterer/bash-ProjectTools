@@ -24,7 +24,8 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
-| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie aus dem lokalen Repo `/Volumes/DevLocal/DevBash/Production/BashLib` mit dem Tag aus `pyproject.toml`. Eine per pipx installierte BashLib geht damit der gepinnten Fassung in der `.venv` vor und muss selbst aktuell gehalten werden |
+| BashLib | Voraussetzung. Das Makefile nimmt ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus dem PATH (BashLib per pipx installiert, siehe unten), sonst aus der `.venv`. Dorthin installiert `make setup` sie mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub. Eine per pipx installierte BashLib geht damit der gepinnten Fassung in der `.venv` vor und muss selbst aktuell gehalten werden |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup` installiert die Pakete darüber. Den Tag nennt `.dev-tools.conf.sh`; fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -53,8 +54,9 @@ den pre-commit-Hook aus `.githooks/`; Links auf Bibliotheks-Repos legt es
 nicht an. `requirements-dev.txt` installiert
 ProjectTools selbst editierbar (`-e .`). Damit kommen BashLib und Deno aus den
 Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz für Deno
-und den Tag im lokalen BashLib-Repo (noch nicht von GitHub, solange nur auf
-diesem Rechner entwickelt wird). Die Make-Targets finden BashLib dann über `bashlib-path`
+und den BashLib-Tag: mit der rechnerlokalen Zuordnung von DevTools im lokalen
+BashLib-Repo, sonst auf GitHub. In `pyproject.toml` steht immer die
+GitHub-Quelle, nie ein lokaler Pfad. Die Make-Targets finden BashLib dann über `bashlib-path`
 und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
 aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
 Doku mit `make docs-check`.
