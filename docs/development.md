@@ -74,7 +74,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 |---|---|
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
-| `make hints` | Repo-Link, Installationsbefehle (auch für BashLib) und Tipps |
+| `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps |
 | `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren (`installEditablePackage` aus BashLib `make.lib.sh`); die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
@@ -83,7 +83,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make build` | Wheel und sdist für externe User unter `dist/` bauen; `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
-| `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --version`. Scheitert es, nennt es die verlangten Git-Tags |
+| `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --help`. Scheitert es, nennt es die verlangten Git-Tags |
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
 | `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
