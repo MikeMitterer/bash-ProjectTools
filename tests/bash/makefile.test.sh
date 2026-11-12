@@ -109,7 +109,7 @@ assertFailed() {
 # Startet make in der Kopie mit leerer Umgebung und BASH_LIBS dieser Suite;
 # Ausgabe ohne Farbcodes in ${output}, Exit-Code in ${rc}. MAKE_PATH ersetzt den
 # PATH, MAKE_ENV (Array) setzt weitere Variablen und geht vor, auch BASH_LIBS=
-# (dann bashlib-path aus der .venv).
+# (dann BashLib aus .tools/ oder der .venv).
 runMake() {
     runMakeIn "${fixture}/project" "$@"
 }
@@ -179,8 +179,19 @@ testRequireSetup() {
     assertFailed "require-setup: ohne BashLib Abbruch"
     assertOutputContains "BashLib fehlt" "require-setup: meldet fehlende BashLib"
     assertOutputContains "make setup" "require-setup: nennt make setup"
-    assertOutputContains "pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@v" \
-        "require-setup: nennt pipx install der BashLib mit Tag"
+    assertEquals "no" "$([[ "${output}" == *"pipx install"* ]] && echo yes || echo no)" \
+        "require-setup: kein globales BashLib per pipx als Ausweg (q-12)"
+    # help und info nennen vor make setup ebenfalls make setup, ohne rohe Fehler.
+    local target
+    for target in help info; do
+        MAKE_ENV=(BASH_LIBS=)
+        MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake "${target}"
+        MAKE_ENV=()
+        assertFailed "${target}: ohne BashLib Abbruch"
+        assertOutputContains "BashLib fehlt, erst einrichten: make setup" "${target}: nennt make setup"
+        assertEquals "no" "$([[ "${output}" == *"No such file"* || "${output}" == *"not found"* ]] && echo yes || echo no)" \
+            "${target}: ohne BashLib keine rohen Fehler"
+    done
     # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
     assertEquals "no" "$([[ "${output}" == *"tools.lib.sh"* ]] && echo yes || echo no)" \
         "require-setup: ohne BashLib keine rohen Fehler von repo-info"
@@ -201,29 +212,49 @@ testEinrichtungHaengtAnPyproject() {
     command rm -rf -- "${fixture}/project/.venv"
 }
 
-# Ohne BASH_LIBS nimmt das Makefile bashlib-path aus dem PATH (pipx), sonst
-# aus der .venv. setup nennt die BashLib und legt keine .libs-Links an.
-testSetupMitBashLibAusVenv() {
-    local project="${fixture}/project" lib="${fixture}/venvlib" pipx_lib="${fixture}/pipxlib"
-    local pipx_bin="${fixture}/pipxbin"
+# Legt in $1 ein bashlib-path an, das $2 ausgibt.
+fakeBashlibPath() {
+    mkdir -p "$1"
+    printf '#!/bin/sh\necho "%s"\n' "$2" > "$1/bashlib-path"
+    chmod +x "$1/bashlib-path"
+}
+
+# BashLib in der Reihenfolge nach q-12 (DevTools T-20): gesetztes BASH_LIBS,
+# dann .tools/ des Checkouts, dann .venv. Ein bashlib-path im PATH (globales
+# pipx) zaehlt nicht, auch wenn es vorn steht. Belegt ueber make info und setup;
+# setup legt keine .libs-Links an.
+testBashLibReihenfolge() {
+    local project="${fixture}/project" pipx_bin="${fixture}/pipxbin" dir
+    local env_lib="${fixture}/envlib" tools_lib="${fixture}/toolslib"
+    local venv_lib="${fixture}/venvlib" pipx_lib="${fixture}/pipxlib"
     git -C "${project}" init -q
-    mkdir -p "${lib}" "${pipx_lib}" "${pipx_bin}" "${project}/.venv/bin"
-    : > "${lib}/tools.lib.sh"
-    : > "${pipx_lib}/tools.lib.sh"
-    printf '#!/bin/sh\necho "%s"\n' "${lib}" > "${project}/.venv/bin/bashlib-path"
-    printf '#!/bin/sh\necho "%s"\n' "${pipx_lib}" > "${pipx_bin}/bashlib-path"
-    chmod +x "${project}/.venv/bin/bashlib-path" "${pipx_bin}/bashlib-path"
+    for dir in "${env_lib}" "${tools_lib}" "${venv_lib}" "${pipx_lib}"; do
+        mkdir -p "${dir}"
+        ln -s "${BASH_LIBS}"/*.lib.sh "${dir}/"
+    done
+    fakeBashlibPath "${pipx_bin}" "${pipx_lib}"
+    fakeBashlibPath "${project}/.tools/bin" "${tools_lib}"
+    fakeBashlibPath "${project}/.venv/bin" "${venv_lib}"
     touch "${project}/.venv/.installed"
+    local -r path_with_pipx="${pipx_bin}:${PATH}"
+
+    MAKE_ENV=(BASH_LIBS="${env_lib}")
+    MAKE_PATH="${path_with_pipx}" runMake info
+    assertOutputContains "${env_lib}" "info: gesetztes BASH_LIBS geht vor"
     MAKE_ENV=(BASH_LIBS=)
-    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake setup
-    assertEquals "0" "${rc}" "setup: Exit 0 mit BashLib aus der venv"
-    assertOutputContains "BashLib: ${lib}" "setup: nennt die BashLib aus der venv"
-    MAKE_PATH="${pipx_bin}:${bash_dir}:/usr/bin:/bin" runMake setup
+    MAKE_PATH="${path_with_pipx}" runMake info
+    assertOutputContains "${tools_lib}" "info: ohne BASH_LIBS BashLib aus .tools/, nicht aus dem PATH"
+    command rm -rf -- "${project}/.tools"
+    MAKE_PATH="${path_with_pipx}" runMake info
+    assertOutputContains "${venv_lib}" "info: ohne .tools/ BashLib aus der .venv, nicht aus dem PATH"
+    MAKE_PATH="${path_with_pipx}" runMake setup
     MAKE_ENV=()
-    assertOutputContains "BashLib: ${pipx_lib}" "setup: bashlib-path aus dem PATH geht der venv vor"
+    assertEquals "0" "${rc}" "setup: Exit 0 mit BashLib aus der .venv"
+    assertOutputContains "BashLib: ${venv_lib}" "setup: nennt die BashLib aus der .venv"
     assertEquals "no" "$([[ -e "${project}/.libs" ]] && echo yes || echo no)" \
         "setup: legt kein .libs/ an"
-    command rm -rf -- "${project}/.venv" "${project}/.git" "${lib}" "${pipx_lib}" "${pipx_bin}"
+    command rm -rf -- "${project}/.venv" "${project}/.git" "${env_lib}" "${tools_lib}" \
+        "${venv_lib}" "${pipx_lib}" "${pipx_bin}"
 }
 
 # PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
@@ -440,7 +471,7 @@ runAll() {
 
     testRequireSetup
     testEinrichtungHaengtAnPyproject
-    testSetupMitBashLibAusVenv
+    testBashLibReihenfolge
     testPythonBootstrapAusRequiresPython
     testPythonBootstrapNurAusUmgebung
     testPfadMitSonderzeichen
