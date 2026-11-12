@@ -503,6 +503,22 @@ testInstallUndUninstall() {
     assertOutputContains "make install nur im Hauptcheckout: make -C '${project}' install" \
         "install: nennt den Hauptcheckout"
 
+    # Mit Apostroph und Leerzeichen im Pfad bleibt der genannte Befehl kopierbar.
+    local odd="${fixture}/it's main" oddwt="${fixture}/oddwt" command
+    command cp -R "${project}" "${odd}"
+    git -C "${odd}" worktree prune
+    git -C "${odd}" worktree add -q "${oddwt}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMakeIn "${oddwt}" install
+    command="$(sed -n 's/.*make install nur im Hauptcheckout: //p' <<< "${output}" | head -1)"
+    assertEquals "0" "$(bash -n -c "${command}" 2>/dev/null && echo 0 || echo 1)" \
+        "install: Befehl mit Apostroph im Pfad ist gueltige Shell"
+    # Ohne Backslash: BashLib bis v0.10 gibt Meldungen mit printf %b aus, das \' verschluckte.
+    assertEquals "no" "$([[ "${command}" == *\\* ]] && echo yes || echo no)" \
+        "install: Befehl ohne Backslash, uebersteht printf %b"
+    eval "set -- ${command}"
+    assertEquals "${odd}" "${3:-}" "install: Befehl nennt den Hauptcheckout unveraendert"
+    command rm -rf -- "${odd}" "${oddwt}"
+
     : > "${log}"
     MAKE_ENV=(BASH_LIBS= "PIPX_LIST=mmit-projecttools 0.8.0")
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall

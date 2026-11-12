@@ -159,11 +159,13 @@ install: require-main-checkout install-starter ## Befehle dieser Arbeitskopie ü
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim
 # Aufräumen und hinterließe eine kaputte Installation. Ohne Git nichts zu prüfen.
+# Den Pfad ohne Backslash quoten (' wird '"'"'): BashLib bis v0.10 gibt Meldungen
+# mit printf %b aus, das \' verschluckte, und der Befehl wäre nicht kopierbar.
 .PHONY: require-main-checkout
 require-main-checkout:
 	@$(STATUS); common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; \
 		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == "$$common" ]] || { \
-		main=$$(dirname "$$common" | sed "s/'/'\\\\''/g"); \
+		main=$$(dirname "$$common" | sed "s/'/'\"'\"'/g"); \
 		status ✗ "make install nur im Hauptcheckout: make -C '$$main' install" ERR >&2; exit 1; }
 
 # Ohne Hilfeeintrag: Fehlt der Starter, installiert install ihn einmal je Rechner
