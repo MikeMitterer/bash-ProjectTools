@@ -10,6 +10,8 @@
  * Ausgabe auftauchen, auch nicht, wenn die Datei versioniert ist.
  */
 
+import { loadValues } from "../../src/deno/clitheme/mod.ts";
+
 const SCRIPT = new URL("../../src/deno/docs-check.ts", import.meta.url).pathname;
 
 function assert(condition: boolean, message: string): void {
@@ -914,6 +916,35 @@ Deno.test("Abhängige Dokumente: Zeiten aus git, Frist in Tagen", () => {
     assert(result.code === 1, "überfällige Abhängigkeit scheitert");
     const bad = run("--root", repo, "--depends", "a.md|b.md|bald");
     assert(bad.code === 2 && bad.output.includes("ganze Zahl von Tagen"), bad.output);
+  } finally {
+    Deno.removeSync(repo, { recursive: true });
+  }
+});
+
+Deno.test("Handlungshinweise eingerückt unter der Zeile, Befehle in eigener Zeile", () => {
+  const repo = dependsFixture();
+  try {
+    const values = loadValues();
+    const lines = run("--root", repo, ...DEPENDS_ARGS).output.split("\n");
+    const ack = lines.findIndex((line) => line.trim() === "docs-check.sh --ack late/dependent.md");
+    assert(ack > 0, `Quittung nicht in eigener Zeile:\n${lines.join("\n")}`);
+    assert(
+      lines[ack - 1] === `${values.THEME_INDENT_HINT}→ Nichts zu tun:`,
+      lines[ack - 1],
+    );
+    const advice = lines.filter((line) => line.trim().startsWith("→ "));
+    assert(advice.length > 0, "keine Handlungshinweise");
+    for (const line of advice) {
+      assert(
+        line.startsWith(`${values.THEME_INDENT_HINT}→ `),
+        `Einrückung: „${line}“`,
+      );
+    }
+    // Ohne Terminal kein Umbruch: jede Meldung bleibt am Stück, für Hooks und grep.
+    assert(
+      lines.some((line) => line.includes("überfällig, Frist") && line.includes("Übersetzung")),
+      "Meldung und Grund in einer Zeile",
+    );
   } finally {
     Deno.removeSync(repo, { recursive: true });
   }

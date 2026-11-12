@@ -1970,9 +1970,11 @@ export function acknowledge(
   }
   for (const result of accepted) {
     console.log(
-      `${indent}${paint("SUCCESS", "✓")} ${result.dependency.dependent}   quittiert für Stand ${
-        result.base!.commit!.slice(0, 7)
-      } von ${result.dependency.base}`,
+      `${indent}${paint("SUCCESS", "✓")} ${
+        paint("TARGET", result.dependency.dependent)
+      }   quittiert für Stand ${paint("VALUE", result.base!.commit!.slice(0, 7))} von ${
+        paint("TARGET", result.dependency.base)
+      }`,
     );
   }
   for (const result of refused) {
@@ -1980,11 +1982,17 @@ export function acknowledge(
       ? "gehört in denselben Commit wie die Basis; neu erzeugen oder anpassen statt quittieren"
       : "Basis ist uncommittet; erst committen, dann quittieren";
     console.log(
-      `${indent}${paint("DANGER", "✗")} ${result.dependency.dependent}   ${paint("DANGER", why)}`,
+      `${indent}${paint("DANGER", "✗")} ${paint("TARGET", result.dependency.dependent)}   ${
+        paint("DANGER", why)
+      }`,
     );
   }
   for (const path of unmatched) {
-    console.log(`${indent}${paint("WARNING", "?")} ${path}   nichts zu quittieren`);
+    console.log(
+      `${indent}${paint("WARNING", "?")} ${paint("TARGET", path)}   ${
+        paint("WARNING", "nichts zu quittieren")
+      }`,
+    );
   }
   if (!candidates.length && !wanted.length) console.log("Nichts zu quittieren.");
   if (accepted.length) {
@@ -2389,6 +2397,28 @@ function main(args: string[]): number {
   const theme = Theme.load();
   const paint: Paint = (role, text) => theme.style(text, role);
   const rowIndent = theme.values.THEME_INDENT_GROUP;
+  /** Prüfzeile im Theme: Zeichen, Name, Detail in seiner Rolle, Zusatz als Hinweis. */
+  const row = (
+    status: "OK" | "WARN" | "ERR",
+    name: string,
+    width: number,
+    detail: string,
+    role: Role = "DESC",
+    extra = "",
+  ) =>
+    console.log(
+      theme.check(
+        status === "OK" ? "✓" : status === "WARN" ? "?" : "✗",
+        status,
+        name,
+        width,
+        detail,
+        role,
+        extra,
+      ),
+    );
+  /** Handlungshinweis unter der Zeile; ein Befehl zum Kopieren in eigener Zeile. */
+  const advise = (text: string, command = "") => console.log(theme.advice(text, command));
   const notice = theme.notice();
   if (notice) console.error(notice);
   if (options.changes) {
@@ -2474,22 +2504,19 @@ function main(args: string[]): number {
     ...results.map((result) => result.name.length),
     ...missing.map(({ input }) => input.length),
   );
-  for (const { input, reason } of missing) {
-    console.log(
-      `${rowIndent}${paint("DANGER", "✗")} ${input.padEnd(width)}   ${paint("DANGER", reason)}`,
-    );
-  }
+  for (const { input, reason } of missing) row("ERR", input, width, reason, "DANGER");
   for (const { name, findings } of results) {
     const failed = findings.some((finding) => finding.level === "problem");
     const open = findings.some((finding) =>
       finding.level === "check" || finding.level === "unchecked"
     );
-    const mark = failed
-      ? paint("DANGER", "✗")
-      : open
-      ? paint("WARNING", "?")
-      : paint("SUCCESS", "✓");
-    console.log(`${rowIndent}${mark} ${name.padEnd(width)}   ${tally(findings)}`);
+    row(
+      failed ? "ERR" : open ? "WARN" : "OK",
+      name,
+      width,
+      tally(findings),
+      failed ? "DANGER" : open ? "WARNING" : "DESC",
+    );
   }
 
   // Pflichtdateien: je Eintrag die gefundenen Dateien oder warum keine zählt.
@@ -2498,26 +2525,30 @@ function main(args: string[]): number {
     console.log(theme.heading(`Pflichtdateien: ${requiredResults.length}${source}`));
     const entryWidth = Math.max(...requiredResults.map((result) => result.required.entry.length));
     for (const { required, found, failure } of requiredResults) {
-      const name = required.entry.padEnd(entryWidth);
+      const name = required.entry;
       if (!failure) {
         // Bei einem genauen Pfad nur „vorhanden“, sonst die gefundenen Dateien.
         const exact = found.length === 1 && found[0] === required.entry.replace(/^\.\//, "");
         const shown = exact ? "vorhanden" : found.slice(0, 3).join(", ") +
           (found.length > 3 ? ` (+${found.length - 3} weitere)` : "");
-        console.log(`${rowIndent}${paint("SUCCESS", "✓")} ${name}   ${shown}`);
+        row("OK", name, entryWidth, shown);
         continue;
       }
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${paint("DANGER", failure)}${
-          required.reason ? ` · Grund: ${required.reason}` : ""
-        }`,
+      row(
+        "ERR",
+        name,
+        entryWidth,
+        failure,
+        "DANGER",
+        required.reason ? `Grund: ${required.reason}` : "",
       );
-      const advice = failure.startsWith("fehlt")
-        ? "Datei anlegen und committen; eine Datei nur auf der Platte zählt nicht."
-        : failure.includes("Überschrift")
-        ? "Eine Überschrift ergänzen, z. B. „# Titel“."
-        : "Inhalt ergänzen.";
-      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + entryWidth)}→ ${advice}`));
+      advise(
+        failure.startsWith("fehlt")
+          ? "Datei anlegen und committen; eine Datei nur auf der Platte zählt nicht."
+          : failure.includes("Überschrift")
+          ? "Eine Überschrift ergänzen, z. B. „# Titel“."
+          : "Inhalt ergänzen.",
+      );
     }
   }
 
@@ -2537,16 +2568,9 @@ function main(args: string[]): number {
     screenshot: boolean,
   ) => {
     const { dependency, missing, base, dependent, behind, acked, due, overdue } = result;
-    const name = label.padEnd(width);
-    const reason = dependency.reason ? ` · ${dependency.reason}` : "";
-    const advise = (text: string) =>
-      console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + width)}→ ${text}`));
+    const reason = dependency.reason ?? "";
     if (missing !== undefined) {
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
-          paint("DANGER", `${missing} fehlt oder ist nicht in git`)
-        }`,
-      );
+      row("ERR", label, width, `${missing} fehlt oder ist nicht in git`, "DANGER");
       advise(
         `Datei anlegen und committen oder Eintrag in ${
           screenshot ? "SCREENSHOTS" : "DEPENDS"
@@ -2555,17 +2579,12 @@ function main(args: string[]): number {
       return;
     }
     if (acked) {
-      console.log(
-        `${rowIndent}${paint("SUCCESS", "✓")} ${name}   quittiert am ${acked.date}${reason}`,
-      );
+      row("OK", label, width, `quittiert am ${acked.date}`, "DESC", reason);
       return;
     }
     if (!behind) {
-      console.log(
-        `${rowIndent}${paint("SUCCESS", "✓")} ${name}   ${
-          screenshot ? "aktuell" : "nachgezogen"
-        } (${changeLabel(dependent!)})${reason}`,
-      );
+      const state = `${screenshot ? "aktuell" : "nachgezogen"} (${changeLabel(dependent!)})`;
+      row("OK", label, width, state, "DESC", reason);
       return;
     }
     const state = screenshot
@@ -2577,11 +2596,13 @@ function main(args: string[]): number {
       ? ` · ${overdue ? "überfällig, " : ""}Frist ${new Date(due!).toISOString().slice(0, 10)}`
       : " · gehört in denselben Commit";
     const problem = dependencyProblem(result);
-    const color = problem ? "DANGER" : "WARNING";
-    console.log(
-      `${rowIndent}${paint(color, problem ? "✗" : "?")} ${name}   ${
-        paint(color, state + deadline)
-      }${reason}`,
+    row(
+      problem ? "ERR" : "WARN",
+      label,
+      width,
+      state + deadline,
+      problem ? "DANGER" : "WARNING",
+      reason,
     );
     const changes = base!.pending
       ? `git diff HEAD -- ${dependency.base.replaceAll(",", " ")}`
@@ -2591,9 +2612,9 @@ function main(args: string[]): number {
         ? "Prüfen, ob das Bild die aktuelle Oberfläche zeigt; sonst neu aufnehmen."
         : `${dependency.dependent} an ${dependency.base} angleichen und committen.`,
     );
-    advise(`Änderungen: ${changes}`);
+    advise("Änderungen:", changes);
     if (ackable(result)) {
-      advise(`Nichts zu tun: docs-check.sh --ack ${dependency.dependent}`);
+      advise("Nichts zu tun:", `docs-check.sh --ack ${dependency.dependent}`);
     } else if (dependency.maxLagDays !== 0) {
       advise("Nichts zu tun: erst die Basis committen, dann mit --ack quittieren.");
     }
@@ -2610,46 +2631,18 @@ function main(args: string[]): number {
       ...screenshots.missingExcludes.map((exclude) => exclude.length),
     );
     for (const entry of screenshots.missing) {
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${entry.images.padEnd(shotWidth)}   ${
-          paint("DANGER", "trifft kein Bild")
-        }`,
-      );
-      console.log(
-        paint(
-          "HINT",
-          `${
-            " ".repeat(rowIndent.length + 5 + shotWidth)
-          }→ Eintrag in SCREENSHOTS korrigieren oder entfernen.`,
-        ),
-      );
+      row("ERR", entry.images, shotWidth, "trifft kein Bild", "DANGER");
+      advise("Eintrag in SCREENSHOTS korrigieren oder entfernen.");
     }
     for (const exclude of screenshots.missingExcludes) {
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${exclude.padEnd(shotWidth)}   ${
-          paint("DANGER", "fehlt oder ist nicht in git")
-        }`,
-      );
-      console.log(
-        paint(
-          "HINT",
-          `${
-            " ".repeat(rowIndent.length + 5 + shotWidth)
-          }→ Bild anlegen und committen oder Eintrag in ` +
-            "SCREENSHOTS_EXCLUDE korrigieren.",
-        ),
-      );
+      row("ERR", exclude, shotWidth, "fehlt oder ist nicht in git", "DANGER");
+      advise("Bild anlegen und committen oder Eintrag in SCREENSHOTS_EXCLUDE korrigieren.");
     }
     for (const result of screenshots.results) {
       printFollower(result, result.dependency.dependent, shotWidth, true);
     }
     for (const { path, entry } of screenshots.unaged) {
-      const reason = entry.reason ? ` · ${entry.reason}` : "";
-      console.log(
-        `${rowIndent}${paint("SUCCESS", "✓")} ${
-          path.padEnd(shotWidth)
-        }   vorhanden (ohne Altersprüfung)${reason}`,
-      );
+      row("OK", path, shotWidth, "vorhanden (ohne Altersprüfung)", "DESC", entry.reason ?? "");
     }
   }
 
@@ -2673,28 +2666,19 @@ function main(args: string[]): number {
     );
     const pairWidth = Math.max(0, ...pairs.map((pair) => pair.length));
     translations.forEach(({ translation, missing, findings }, index) => {
-      const name = pairs[index].padEnd(pairWidth);
-      const reason = translation.reason ? ` · ${translation.reason}` : "";
-      const advise = (text: string) =>
-        console.log(paint("HINT", `${" ".repeat(rowIndent.length + 5 + pairWidth)}→ ${text}`));
+      const name = pairs[index];
+      const reason = translation.reason ?? "";
       if (missing) {
-        console.log(
-          `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
-            paint("DANGER", `${missing} fehlt oder ist nicht in git`)
-          }`,
-        );
+        row("ERR", name, pairWidth, `${missing} fehlt oder ist nicht in git`, "DANGER");
         advise("Datei anlegen und committen oder Eintrag in TRANSLATIONS korrigieren.");
         return;
       }
       if (!findings.length) {
-        console.log(`${rowIndent}${paint("SUCCESS", "✓")} ${name}   gleich gegliedert${reason}`);
+        row("OK", name, pairWidth, "gleich gegliedert", "DESC", reason);
         return;
       }
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${name}   ${
-          paint("DANGER", count(findings.length, "Abweichung", "Abweichungen"))
-        }${reason}`,
-      );
+      const deviations = count(findings.length, "Abweichung", "Abweichungen");
+      row("ERR", name, pairWidth, deviations, "DANGER", reason);
       for (const finding of findings) advise(finding.message);
       advise(findings[0].advice);
     });
@@ -2725,65 +2709,28 @@ function main(args: string[]): number {
       ...codeVariables.staleInternal.map((name) => name.length),
     );
     for (const entry of codeVariables.missing) {
-      console.log(
-        `${rowIndent}${paint("DANGER", "✗")} ${entry.padEnd(nameWidth)}   ${
-          paint("DANGER", "trifft keine Codedatei")
-        }`,
-      );
-      console.log(
-        paint(
-          "HINT",
-          `${
-            " ".repeat(rowIndent.length + 5 + nameWidth)
-          }→ Eintrag in CODE_VARIABLES korrigieren oder entfernen.`,
-        ),
-      );
+      row("ERR", entry, nameWidth, "trifft keine Codedatei", "DANGER");
+      advise("Eintrag in CODE_VARIABLES korrigieren oder entfernen.");
     }
     for (const { name, readIn, documentedIn, internal } of codeVariables.results) {
       if (documentedIn.length) {
         const shown = documentedIn.slice(0, 3).join(", ") +
           (documentedIn.length > 3 ? ` (+${documentedIn.length - 3} weitere)` : "");
-        console.log(
-          `${rowIndent}${paint("SUCCESS", "✓")} ${
-            name.padEnd(nameWidth)
-          }   dokumentiert in ${shown}`,
-        );
+        row("OK", name, nameWidth, `dokumentiert in ${shown}`);
       } else if (internal !== undefined) {
-        console.log(
-          `${rowIndent}${paint("SUCCESS", "✓")} ${name.padEnd(nameWidth)}   intern${
-            internal ? `: ${internal}` : ""
-          }`,
-        );
+        row("OK", name, nameWidth, `intern${internal ? `: ${internal}` : ""}`);
       } else {
-        console.log(
-          `${rowIndent}${paint("DANGER", "✗")} ${name.padEnd(nameWidth)}   ${
-            paint("DANGER", "in keinem Dokument genannt")
-          } · gelesen in ${readIn.slice(0, 2).join(", ")}`,
-        );
-        console.log(
-          paint(
-            "HINT",
-            `${
-              " ".repeat(rowIndent.length + 5 + nameWidth)
-            }→ In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.`,
-          ),
+        const where = `gelesen in ${readIn.slice(0, 2).join(", ")}`;
+        row("ERR", name, nameWidth, "in keinem Dokument genannt", "DANGER", where);
+        advise(
+          "In der Nutzer- oder Entwicklerdoku beschreiben oder mit Grund in INTERNAL_VARIABLES aufnehmen.",
         );
       }
     }
     for (const name of codeVariables.staleInternal) {
-      console.log(
-        `${rowIndent}${paint("WARNING", "?")} ${name.padEnd(nameWidth)}   ${
-          paint("WARNING", "steht in INTERNAL_VARIABLES, der Code liest sie nicht mehr")
-        }`,
-      );
-      console.log(
-        paint(
-          "HINT",
-          `${
-            " ".repeat(rowIndent.length + 5 + nameWidth)
-          }→ Eintrag aus INTERNAL_VARIABLES entfernen.`,
-        ),
-      );
+      const stale = "steht in INTERNAL_VARIABLES, der Code liest sie nicht mehr";
+      row("WARN", name, nameWidth, stale, "WARNING");
+      advise("Eintrag aus INTERNAL_VARIABLES entfernen.");
     }
   }
 
@@ -2796,18 +2743,24 @@ function main(args: string[]): number {
   };
   const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length));
   // Unter dem Text: Einrückung + Kategorie + zwei Leerzeichen.
-  const indent = " ".repeat(rowIndent.length + labelWidth + 2);
+  const column = rowIndent.length + labelWidth + 2;
+  const indent = " ".repeat(column);
   for (const { name, findings } of results) {
     if (!findings.length) continue;
     console.log(theme.heading(name));
     for (const { lines, level, message, advice } of findings) {
       const where = lines.length
-        ? `${lines.length === 1 ? "Zeile" : "Zeilen"} ${lines.join(", ")} · `
-        : "";
+        ? [{
+          text: `${lines.length === 1 ? "Zeile" : "Zeilen"} ${lines.join(", ")} ·`,
+          role: "HINT" as Role,
+        }]
+        : [];
       console.log(
-        `${rowIndent}${paint(colors[level], LABELS[level].padEnd(labelWidth))}  ${where}${message}`,
+        `${rowIndent}${paint(colors[level], LABELS[level].padEnd(labelWidth))}  ${
+          theme.flow([...where, { text: message, role: "DESC" }], column, column)
+        }`,
       );
-      console.log(paint("HINT", `${indent}→ ${advice}`));
+      console.log(theme.advice(advice, "", indent));
     }
   }
 
@@ -2837,17 +2790,19 @@ function main(args: string[]): number {
   const verdict = problems
     ? paint("DANGER", count(problems, "Problem", "Probleme"))
     : paint("SUCCESS", "keine Probleme");
-  const checkedText = checked.length > 1
-    ? `${checked.slice(0, -1).join(", ")} und ${checked[checked.length - 1]}`
-    : checked[0];
+  // Zahlen in VALUE; „Ergebnis:“ bleibt ungefärbt am Zeilenanfang, die Hooks suchen danach.
+  const counted = checked.map((text) => text.replace(/^\d+/, (number) => paint("VALUE", number)));
+  const checkedText = counted.length > 1
+    ? `${counted.slice(0, -1).join(", ")} und ${counted[counted.length - 1]}`
+    : counted[0];
   console.log(
     `\nErgebnis: ${checkedText} geprüft · ${verdict}` +
-      (open ? ` · ${count(open, "Hinweis", "Hinweise")} zum Ansehen` : ""),
+      (open ? ` · ${paint("WARNING", count(open, "Hinweis", "Hinweise"))} zum Ansehen` : ""),
   );
   if (open && !problems) {
-    console.log(
-      "Hinweise sind keine Fehler, die Prüfung ist bestanden. Ob du etwas änderst, entscheidest du.",
-    );
+    const note =
+      "Hinweise sind keine Fehler, die Prüfung ist bestanden. Ob du etwas änderst, entscheidest du.";
+    console.log(theme.flow([{ text: note, role: "HINT" }], 0, 0));
   }
   return problems ? 1 : 0;
 }

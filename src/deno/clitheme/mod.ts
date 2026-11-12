@@ -5,8 +5,10 @@
  * Theme). Überschrift, Zeile, Bezeichnung · Wert, Statuszeile und Hinweis sehen
  * aus wie die gleichnamigen Helfer in BashLib cli.lib.sh (printThemeHeading,
  * printThemeRow, printThemeValue, printThemeStatus, printThemeHint), die auch
- * make.lib.sh für Makefiles nutzt. Farben nur am Terminal, ohne NO_COLOR und
- * ohne TERM=dumb; sonst die Zeilen ohne Escape-Folgen, mit denselben Abständen.
+ * make.lib.sh für Makefiles nutzt. Dazu Prüfzeile und Handlungshinweis für
+ * Prüfwerkzeuge wie docs-check; sie brechen Wörter um, damit keine Zeile breiter
+ * wird als THEME_WIDTH_HELP. Farben nur am Terminal, ohne NO_COLOR und ohne
+ * TERM=dumb; sonst die Zeilen ohne Escape-Folgen, mit denselben Abständen.
  *
  * Das Package hängt nur von Deno und clitheme ab und lässt sich so, wie es ist,
  * in ein eigenes Repo auslagern. Berechtigungen: --allow-run=clitheme, für
@@ -38,6 +40,7 @@ export interface ThemeValues {
   THEME_INDENT_HINT: string;
   THEME_WIDTH_TARGET: number;
   THEME_COLUMN_GAP: number;
+  THEME_WIDTH_HELP: number;
   THEME_GROUP_SPACING: number;
   [name: string]: string | number;
 }
@@ -47,11 +50,24 @@ export interface LoadOptions {
   command?: string[];
   /** Farben erzwingen oder abschalten; ohne Angabe wie BashLib (Terminal, NO_COLOR, TERM). */
   color?: boolean;
+  /** Lange Zeilen umbrechen; ohne Angabe nur am Terminal, damit Pipes jede Meldung am Stück sehen. */
+  wrap?: boolean;
 }
 
 const RESET = "\x1b[0m";
 // deno-lint-ignore no-control-regex -- Escape-Folgen sind genau, was hier entfernt wird.
 const ANSI = /\x1b\[[0-9;]*m/g;
+
+/** Teil einer Zeile; ohne Rolle ungefärbt. */
+export interface Piece {
+  text: string;
+  role?: Role;
+}
+
+/** Breite ohne Escape-Folgen, Umlaute und Pfeile als ein Zeichen. */
+function visible(text: string): number {
+  return [...plain(text)].length;
+}
 
 /** Text ohne Farb-Escape-Folgen. */
 export function plain(text: string): string {
@@ -87,16 +103,22 @@ export function loadValues(command = ["clitheme", "export", "--json"]): ThemeVal
 export class Theme {
   readonly values: ThemeValues;
   readonly color: boolean;
+  readonly wrap: boolean;
   #noticeShown = false;
 
-  constructor(values: ThemeValues, color: boolean) {
+  constructor(values: ThemeValues, color: boolean, wrap = true) {
     this.values = values;
     this.color = color;
+    this.wrap = wrap;
   }
 
   /** Theme aus clitheme; `color` wie BashLib, wenn nicht angegeben. */
   static load(options: LoadOptions = {}): Theme {
-    return new Theme(loadValues(options.command), options.color ?? colorWanted());
+    return new Theme(
+      loadValues(options.command),
+      options.color ?? colorWanted(),
+      options.wrap ?? Deno.stdout.isTerminal(),
+    );
   }
 
   /** Escape-Folge einer Rolle; leer, wenn das Theme keine Farbe dafür hat. */
@@ -125,7 +147,8 @@ export class Theme {
   /** Überschrift (printThemeHeading): Leerzeilen davor aus THEME_GROUP_SPACING. */
   heading(text: string): string {
     const spacing = Math.max(0, Number(this.values.THEME_GROUP_SPACING) || 0);
-    return "\n".repeat(spacing) + this.values.THEME_INDENT_GROUP + this.style(text, "GROUP");
+    return "\n".repeat(spacing) + this.values.THEME_INDENT_GROUP +
+      this.style(text, "GROUP");
   }
 
   /** Zeile Beschriftung · Beschreibung (printThemeRow); `extra` verbreitert die erste Spalte. */
@@ -148,14 +171,122 @@ export class Theme {
 
   /** Statuszeile „✓ Text“ (printThemeStatus) in der Rolle, etwa OK, WARN oder ERR. */
   status(symbol: string, message: string, role: StatusRole): string {
-    const resolved: Role = role === "OK"
+    return this.values.THEME_INDENT_GROUP +
+      this.style(`${symbol} ${message}`, Theme.statusRole(role));
+  }
+
+  /** Rolle einer Statuskurzform: OK, WARN und ERR wie bei printThemeStatus. */
+  static statusRole(role: StatusRole): Role {
+    return role === "OK"
       ? "SUCCESS"
       : role === "WARN"
       ? "WARNING"
       : role === "ERR"
       ? "DANGER"
       : role;
-    return this.values.THEME_INDENT_GROUP + this.style(`${symbol} ${message}`, resolved);
+  }
+
+  /** Größte Zeilenbreite: THEME_WIDTH_HELP, am Terminal höchstens dessen Spalten; ohne wrap unbegrenzt. */
+  lineWidth(): number {
+    if (!this.wrap) return Infinity;
+    const help = Number(this.values.THEME_WIDTH_HELP) || 120;
+    if (!Deno.stdout.isTerminal()) return help;
+    try {
+      return Math.min(help, Deno.consoleSize().columns);
+    } catch {
+      return help;
+    }
+  }
+
+  /**
+   * Teile ab Spalte `start` als Fließtext; was nicht mehr in die Zeile passt, kommt in
+   * Folgezeilen ab Spalte `follow`. Gebrochen wird nur an Leerzeichen; ein einzelnes Wort
+   * breiter als die Zeile bleibt ganz. Jede Zeile färbt gleiche Rollen am Stück.
+   */
+  flow(pieces: Piece[], start: number, follow: number): string {
+    const width = this.lineWidth();
+    const lines: Piece[][] = [[]];
+    let column = start;
+    for (const { text, role } of pieces) {
+      for (const word of plain(text).split(" ").filter(Boolean)) {
+        const line = lines[lines.length - 1];
+        const need = (line.length ? 1 : 0) + visible(word);
+        if (line.length && column + need > width) {
+          lines.push([{ text: word, role }]);
+          column = follow + visible(word);
+          continue;
+        }
+        line.push({ text: word, role });
+        column += need;
+      }
+    }
+    return lines.map((line) => this.#runs(line)).join(
+      `\n${" ".repeat(follow)}`,
+    );
+  }
+
+  /** Wörter einer Zeile, gleiche Rollen am Stück gefärbt, getrennt durch Leerzeichen. */
+  #runs(words: Piece[]): string {
+    const runs: Piece[] = [];
+    for (const word of words) {
+      const last = runs[runs.length - 1];
+      if (last && last.role === word.role) last.text += ` ${word.text}`;
+      else runs.push({ ...word });
+    }
+    return runs.map(({ text, role }) => role ? this.style(text, role) : text)
+      .join(" ");
+  }
+
+  /**
+   * Prüfzeile „✓ Name   Detail · Zusatz“: Zeichen in der Statusrolle, Name in TARGET auf
+   * `width` Zeichen aufgefüllt, Detail in `role`, Zusatz in HINT. Passt das nicht in eine
+   * Zeile, steht der Zusatz ohne „·“ in einer eigenen Zeile unter dem Detail, und zu langes
+   * Detail bricht um. Bleiben neben dem Namen keine 20 Spalten, beginnt das Detail in der
+   * Zeile darunter, eingerückt unter dem Namen.
+   */
+  check(
+    symbol: string,
+    status: StatusRole,
+    name: string,
+    width: number,
+    detail: string,
+    role: Role = "DESC",
+    extra = "",
+  ): string {
+    const indent = this.values.THEME_INDENT_GROUP;
+    const nameColumn = indent.length + visible(symbol) + 1;
+    const column = nameColumn + Math.max(width, visible(name)) + 3;
+    const narrow = this.lineWidth() - column < 20;
+    const start = narrow ? nameColumn + 2 : column;
+    const symbolText = `${indent}${this.style(symbol, Theme.statusRole(status))} `;
+    const head = narrow
+      ? symbolText + this.flow([{ text: name, role: "TARGET" }], nameColumn, start) +
+        `\n${" ".repeat(start)}`
+      : symbolText + this.style(name, "TARGET") +
+        " ".repeat(column - nameColumn - visible(name));
+    const whole = start + visible(detail) + (extra ? 3 + visible(extra) : 0);
+    if (!extra || whole <= this.lineWidth()) {
+      const pieces: Piece[] = [{ text: detail, role }];
+      if (extra) pieces.push({ text: "·" }, { text: extra, role: "HINT" });
+      return head + this.flow(pieces, start, start);
+    }
+    return head + this.flow([{ text: detail, role }], start, start) + "\n" +
+      " ".repeat(start) + this.flow([{ text: extra, role: "HINT" }], start, start);
+  }
+
+  /**
+   * Handlungshinweis „→ Text“ in HINT, eingerückt mit THEME_INDENT_HINT oder `indent`;
+   * ein Befehl zum Kopieren steht ungebrochen in der Zeile darunter, in ACCENT.
+   */
+  advice(
+    text: string,
+    command = "",
+    indent = this.values.THEME_INDENT_HINT,
+  ): string {
+    const follow = indent.length + 2;
+    const advice = indent +
+      this.flow([{ text: `→ ${text}`, role: "HINT" }], indent.length, follow);
+    return command ? `${advice}\n${" ".repeat(follow)}${this.style(command, "ACCENT")}` : advice;
   }
 
   /** Hinweiszeile (printThemeHint), etwa der nächste Befehl. */

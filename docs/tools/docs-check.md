@@ -92,6 +92,22 @@ Ergebnis: 4 Dokumente geprüft · keine Probleme · 1 Hinweis zum Ansehen
 Hinweise sind keine Fehler, die Prüfung ist bestanden. Ob du etwas änderst, entscheidest du.
 ```
 
+Am Terminal färbt docs-check jede Zeile nach den Rollen des Themes: Namen und
+Pfade wie Targets in `make help`, Probleme und Hinweise in den Farben für
+Gefahr und Warnung, Zusatzangaben gedimmt, Befehle zum Kopieren hervorgehoben.
+Ein Befehl steht in einer eigenen Zeile unter seinem Hinweis:
+
+```text
+       → Nichts zu tun:
+         docs-check.sh --ack docs/tools/repo-info.md
+```
+
+Lange Zeilen bricht docs-check am Terminal an der Breite des Themes
+(`THEME_WIDTH_HELP`) oder des schmaleren Terminals um. Ganz bleiben Befehle zum
+Kopieren und die Ergebniszeile. In eine Datei oder Pipe schreibt docs-check
+ohne Farben und ohne Umbruch, jede Meldung in einer Zeile; so finden Hooks und
+`grep` sie.
+
 | Kategorie | Bedeutung |
 |---|---|
 | **Problem** | Stimmt nicht mit dem Projekt überein; Exit-Code 1 |
