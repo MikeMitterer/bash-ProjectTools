@@ -23,10 +23,16 @@ export PROJECT_TOOLS := $(WORKSPACE)/src
 # DevTools-Tag für den Starter (Konzept DevTools T-20): Das einmal je Rechner
 # installierte devtools gibt an DEVTOOLS_TAG weiter, wenn es abweicht.
 include .dev-tools.conf.sh
+# Alle Aufrufe über den Starter mit --project (Konzept DevTools T-43): Werkzeuge
+# kommen nach .tools/ dieses Checkouts. Ohne die Git-Variablen eines Hooks, sonst
+# klonte pip beim Weitergeben an den gepinnten Tag in den Index dieses Repos.
+DEV_TOOLS := env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE devtools --project
 # Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit
-# Quelle und Tag aus .dev-tools.conf.sh. Im Rezept: @$(REQUIRE_STARTER)
+# Quelle und Tag aus .dev-tools.conf.sh. Im Rezept: @$(REQUIRE_STARTER); $(DEV_TOOLS) …
 REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
 	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
+# Paketname für install und uninstall, nur aus pyproject.toml (nur erlaubte Zeichen).
+PACKAGE := $(shell sed -nE 's/^name *= *"([a-z0-9-]+)"$$/\1/p' pyproject.toml 2>/dev/null)
 
 # BashLib ist Voraussetzung (q-12, Konzept DevTools T-20): ein gesetztes
 # BASH_LIBS geht vor, sonst bashlib-path aus .tools/ dieses Checkouts, sonst aus
@@ -67,6 +73,8 @@ PYTHON_MINIMUM   := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+
 PYTHON_BOOTSTRAP ?= python$(PYTHON_MINIMUM)
 export PYTHON_BOOTSTRAP
 VENV := .venv
+# Was setup herstellt und require-setup prüft; build hängt daran (Konzept DevTools T-43).
+SETUP_STAMPS := $(VENV)/.installed
 # Abhängigkeitsdateien der Entwicklungs-venv; requirements-dev.txt bindet die
 # des Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
 # Einrichtung als veraltet.
@@ -140,20 +148,49 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 
 ##@ Setup
 
-# Installiert diese Arbeitskopie editierbar mit pipx (installEditablePackage aus
-# BashLib make.lib.sh): Die Befehle zeigen danach auf src/ dieses Checkouts und
-# ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim
-# Installieren an; danach erneut aufrufen.
+# Nach Konzept DevTools T-43: ProjectTools für den User, editierbar aus dieser
+# Arbeitskopie; die Befehle zeigen auf src/, --force ersetzt eine Installation per
+# Release-Tag. Über devtools exec kommt BashLib mit rechnerlokaler Zuordnung aus
+# dem lokalen Repo, sonst von GitHub. Braucht weder setup noch BashLib. Neue
+# Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
 .PHONY: install
-install: ## Befehle dieser Arbeitskopie überall nutzbar; Änderungen wirken sofort
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
-	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
+install: require-main-checkout install-starter ## Befehle dieser Arbeitskopie überall nutzbar; Änderungen wirken sofort
+	@$(DEV_TOOLS) exec -- pipx install --force -e "$${WORKSPACE}"
+
+# Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim
+# Aufräumen und hinterließe eine kaputte Installation. Ohne Git nichts zu prüfen.
+# Den Pfad ohne Backslash quoten (' wird '"'"'): BashLib bis v0.10 gibt Meldungen
+# mit printf %b aus, das \' verschluckte, und der Befehl wäre nicht kopierbar.
+.PHONY: require-main-checkout
+require-main-checkout:
+	@$(STATUS); common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; \
+		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == "$$common" ]] || { \
+		main=$$(dirname "$$common" | sed "s/'/'\"'\"'/g"); \
+		status ✗ "make install nur im Hauptcheckout: make -C '$$main' install" ERR >&2; exit 1; }
+
+# Ohne Hilfeeintrag: Fehlt der Starter, installiert install ihn einmal je Rechner
+# mit Quelle und Tag aus .dev-tools.conf.sh (Konzept DevTools T-43); die übrigen
+# Targets nennen nur den Befehl (REQUIRE_STARTER).
+.PHONY: install-starter
+install-starter:
+	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
+
+# Gegenstück zu install; ohne Installation sagt es das, ohne Fehler.
+.PHONY: uninstall
+uninstall: ## ProjectTools vom Rechner entfernen (Gegenstück zu install)
+	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
+		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
 # Idempotent: Die .venv wird nur neu abgeglichen, wenn eine Abhängigkeitsdatei
-# neuer ist als die Stempeldatei. Legt keine Links auf Bibliotheks-Repos an.
+# neuer ist als die Stempeldatei. Werkzeuge aus .dev-tools.conf.sh kommen nach
+# .tools/ (heute keine: q-34, BashLib nur in der .venv). Legt keine Links an und
+# ändert nichts außerhalb des Checkouts.
 .PHONY: setup
-setup: $(VENV)/.installed ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Git-Hook
+setup: $(SETUP_STAMPS) ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Git-Hook
 	@git config core.hooksPath .githooks
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) install
 	@lib="$${BASH_LIBS:-$$($(VENV)/bin/bashlib-path 2>/dev/null)}"; \
 	$(STATUS); \
 	if [[ -r "$$lib/tools.lib.sh" ]]; then \
@@ -170,7 +207,7 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
 	@# Über devtools exec: Mit rechnerlokaler Zuordnung kommt BashLib mit dem Tag aus
 	@# pyproject.toml aus dem lokalen Repo, auch ungepusht; sonst von GitHub.
-	@$(STATUS); devtools exec -- $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
+	@$(STATUS); $(DEV_TOOLS) exec -- $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
 		status ✗ "Pakete nicht installiert: Netz, Paketindex und den BashLib-Tag aus pyproject.toml prüfen" ERR >&2; \
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
@@ -182,7 +219,7 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 .PHONY: require-setup
 require-setup:
 	@$(STATUS); $(REQUIRE_MAKE_LIB)
-	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(VENV)/.installed
+	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(SETUP_STAMPS)
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -244,11 +281,11 @@ clean: ## Caches und Build-Reste löschen; .venv bleibt
 # Metadaten auf lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept
 # DevTools T-20. Den Ablauf beschreibt docs/development.md.
 .PHONY: build
-build: require-setup ## Paket für externe User unter dist/ bauen und prüfen
+build: $(SETUP_STAMPS) ## Paket für externe User unter dist/ bauen und prüfen
 	@rm -rf dist
 	@$(STATUS); out=$$($(VENV)/bin/python -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
 		status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
-	@$(REQUIRE_STARTER); devtools check-dist dist/*
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) check-dist dist/*
 
 # Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
 .PHONY: build-check
