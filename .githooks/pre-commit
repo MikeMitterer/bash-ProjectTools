@@ -35,6 +35,11 @@ readonly OUTPUT
 trap 'command rm -rf -- "${SNAPSHOT}" "${OUTPUT}"' EXIT
 
 git checkout-index --all --prefix="${SNAPSHOT}/"
+# BashLib und deno aus .tools/ und .venv dieses Checkouts auch in der Kopie: Das
+# Makefile sucht BashLib nur dort, ein globales zählt nicht (q-12).
+for dir in .tools .venv; do
+    if [[ -e "${ROOT}/${dir}" ]]; then ln -s "${ROOT}/${dir}" "${SNAPSHOT}/${dir}"; fi
+done
 
 GIT_DIR="$(git rev-parse --absolute-git-dir)"
 export GIT_DIR
