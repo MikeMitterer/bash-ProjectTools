@@ -2,6 +2,34 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.9.0+261112.1939.51a71 — 2026-11-12
+
+Herkunft der Abhängigkeiten und einheitliches install, setup und build: BashLib über die GitHub-Quelle, make build und build-check für externe User, make install aus der Arbeitskopie über devtools exec, docs-check-Ausgabe im Theme von clitheme
+
+### Features
+
+- URL und Release-Tag in einem Aufruf (T-64) (`465b7d3`)
+- BashLib über GitHub-Quelle, make setup über devtools exec (T-65) (`e2e9709`)
+- BashLib nur aus BASH\_LIBS, .tools/ oder .venv (T-67) (`d1bf783`)
+- make build und make build-check für externe User (T-68) (`9fb615b`)
+- Ausgabe nach clitheme gestaltet (T-70) (`c03c9ab`)
+- install, setup und build nach Konzept DevTools T-43 (T-69) (`5cc7618`)
+
+### Fixes
+
+- MSG für tag-\* unausgewertet übernehmen (T-63) (`b679a83`)
+- build-check ruft --help auf und verträgt Leerzeichen im Pfad (T-68) (`c535c9a`)
+- lange Pfade, Überschriften und --ack brechen um, Rat am Theme-Einzug (T-70) (`ea57b7b`)
+- Hauptcheckout-Pfad im Worktree-Hinweis ohne Backslash quoten (T-69) (`d2d6759`)
+
+### Other changes
+
+- Maintainer-Marke entfernt, install vor setup (T-66) (`41d57f8`)
+
+### Documentation
+
+- cli-themes.md nach MSG im Makefile gesehen (T-63) (`237ce1b`)
+
 ## v0.8.0+261107.2230.e7553 — 2026-11-07
 
 repo-info braucht BashLib wie die übrigen Bash-Skripte (kein Ersatzweg mehr); Makefile mit schlichter Ausgabe nur noch vor make setup
