@@ -126,6 +126,14 @@ Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt The
   assertEquals(advice.startsWith("~~~~   → Datei anlegen"), true, text);
 });
 
+Deno.test("Ratschläge zu Befunden im Dokument rücken mit THEME_INDENT_HINT ein", () => {
+  const text = docsCheckWithStub("--forbid", "ProjectTools", "README.md");
+  const lines = text.split("\n");
+  const finding = lines.findIndex((line) => /^>> {2}Problem\s/.test(line));
+  assertEquals(finding >= 0, true, text);
+  assertEquals(lines[finding + 1].startsWith("~~~~   → "), true, text);
+});
+
 Deno.test("docs-check --ack rückt wie die übrigen Statuszeilen aus dem Theme ein", () => {
   const text = docsCheckWithStub("--depends-hint", "README.md|README.de.md|30", "--ack", "nix.md");
   assertEquals(text.includes(">>  ? nix.md   nichts zu quittieren"), true, text);

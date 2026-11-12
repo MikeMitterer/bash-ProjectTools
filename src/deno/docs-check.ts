@@ -1931,9 +1931,8 @@ export function acknowledge(
   results: DependencyResult[],
   paths: string[],
   existing: Ack[],
-  paint: Paint = (_role, text) => text,
+  theme: Theme,
   now = Date.now(),
-  indent = "  ",
 ): number {
   const wanted = paths.map(normalize);
   const matches = (path: string, dependent: string) =>
@@ -1968,31 +1967,25 @@ export function acknowledge(
     ];
     Deno.writeTextFileSync(`${root}/${ACK_FILE}`, `${lines.join("\n")}\n`);
   }
+  // Zeilen im Theme wie die Prüfausgabe; Namen bündig über alle drei Gruppen.
+  const width = Math.max(
+    0,
+    ...[...accepted, ...refused].map((result) => result.dependency.dependent.length),
+    ...unmatched.map((path) => path.length),
+  );
   for (const result of accepted) {
-    console.log(
-      `${indent}${paint("SUCCESS", "✓")} ${
-        paint("TARGET", result.dependency.dependent)
-      }   quittiert für Stand ${paint("VALUE", result.base!.commit!.slice(0, 7))} von ${
-        paint("TARGET", result.dependency.base)
-      }`,
-    );
+    const stand = `quittiert für Stand ${result.base!.commit!.slice(0, 7)}`;
+    const detail = `${stand} von ${result.dependency.base}`;
+    console.log(theme.check("✓", "OK", result.dependency.dependent, width, detail));
   }
   for (const result of refused) {
     const why = result.dependency.maxLagDays === 0
       ? "gehört in denselben Commit wie die Basis; neu erzeugen oder anpassen statt quittieren"
       : "Basis ist uncommittet; erst committen, dann quittieren";
-    console.log(
-      `${indent}${paint("DANGER", "✗")} ${paint("TARGET", result.dependency.dependent)}   ${
-        paint("DANGER", why)
-      }`,
-    );
+    console.log(theme.check("✗", "ERR", result.dependency.dependent, width, why, "DANGER"));
   }
   for (const path of unmatched) {
-    console.log(
-      `${indent}${paint("WARNING", "?")} ${paint("TARGET", path)}   ${
-        paint("WARNING", "nichts zu quittieren")
-      }`,
-    );
+    console.log(theme.check("?", "WARN", path, width, "nichts zu quittieren", "WARNING"));
   }
   if (!candidates.length && !wanted.length) console.log("Nichts zu quittieren.");
   if (accepted.length) {
@@ -2455,7 +2448,7 @@ function main(args: string[]): number {
         .results,
       ...checkDependencies(project.root, options.dependencies, acks),
     ];
-    return acknowledge(project.root, results, options.ack, acks, paint, Date.now(), rowIndent);
+    return acknowledge(project.root, results, options.ack, acks, theme);
   }
   // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem Pfad gelesen.
   // Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
@@ -2496,7 +2489,9 @@ function main(args: string[]): number {
       theme.heading(`Dokumentprüfung: ${count(results.length, "Dokument", "Dokumente")}${source}`),
     );
     if (options.excludes.length) {
-      console.log(paint("HINT", `${rowIndent}Ausgenommen: ${options.excludes.join(", ")}`));
+      const excluded = `Ausgenommen: ${options.excludes.join(", ")}`;
+      const column = rowIndent.length;
+      console.log(rowIndent + theme.flow([{ text: excluded, role: "HINT" }], column, column + 2));
     }
   }
   const width = Math.max(
@@ -2744,7 +2739,6 @@ function main(args: string[]): number {
   const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length));
   // Unter dem Text: Einrückung + Kategorie + zwei Leerzeichen.
   const column = rowIndent.length + labelWidth + 2;
-  const indent = " ".repeat(column);
   for (const { name, findings } of results) {
     if (!findings.length) continue;
     console.log(theme.heading(name));
@@ -2760,7 +2754,7 @@ function main(args: string[]): number {
           theme.flow([...where, { text: message, role: "DESC" }], column, column)
         }`,
       );
-      console.log(theme.advice(advice, "", indent));
+      console.log(theme.advice(advice));
     }
   }
 

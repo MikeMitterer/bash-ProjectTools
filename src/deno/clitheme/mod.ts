@@ -64,6 +64,24 @@ export interface Piece {
   role?: Role;
 }
 
+/** Wort in einer Zeile; `glue`: Teil des vorigen Worts, ohne Leerzeichen davor. */
+interface Word extends Piece {
+  glue: boolean;
+}
+
+/**
+ * Teilt ein Wort in Stücke von höchstens `room` Zeichen, bevorzugt nach „/“ oder „,“
+ * (Pfade, Pfadlisten), sonst mitten im Wort.
+ */
+function splitWord(word: string, room: number): string[] {
+  const parts: string[] = [];
+  for (const segment of word.match(/[^/,]*[/,]|[^/,]+$/g) ?? [word]) {
+    const chars = [...segment];
+    for (let at = 0; at < chars.length; at += room) parts.push(chars.slice(at, at + room).join(""));
+  }
+  return parts;
+}
+
 /** Breite ohne Escape-Folgen, Umlaute und Pfeile als ein Zeichen. */
 function visible(text: string): number {
   return [...plain(text)].length;
@@ -144,11 +162,12 @@ export class Theme {
     return this.inline(text, "SERVER", this.color ? this.code(back) : "");
   }
 
-  /** Überschrift (printThemeHeading): Leerzeilen davor aus THEME_GROUP_SPACING. */
+  /** Überschrift (printThemeHeading): Leerzeilen davor aus THEME_GROUP_SPACING; bricht um wie flow. */
   heading(text: string): string {
     const spacing = Math.max(0, Number(this.values.THEME_GROUP_SPACING) || 0);
-    return "\n".repeat(spacing) + this.values.THEME_INDENT_GROUP +
-      this.style(text, "GROUP");
+    const indent = this.values.THEME_INDENT_GROUP;
+    return "\n".repeat(spacing) + indent +
+      this.flow([{ text, role: "GROUP" }], indent.length, indent.length);
   }
 
   /** Zeile Beschriftung · Beschreibung (printThemeRow); `extra` verbreitert die erste Spalte. */
@@ -200,41 +219,55 @@ export class Theme {
 
   /**
    * Teile ab Spalte `start` als Fließtext; was nicht mehr in die Zeile passt, kommt in
-   * Folgezeilen ab Spalte `follow`. Gebrochen wird nur an Leerzeichen; ein einzelnes Wort
-   * breiter als die Zeile bleibt ganz. Jede Zeile färbt gleiche Rollen am Stück.
+   * Folgezeilen ab Spalte `follow`. Gebrochen wird an Leerzeichen; ein Wort, das auch in
+   * einer Folgezeile keinen Platz hat (etwa ein langer Pfad), wird nach „/“ oder „,“
+   * geteilt, notfalls mitten im Wort. Jede Zeile färbt gleiche Rollen am Stück.
    */
   flow(pieces: Piece[], start: number, follow: number): string {
     const width = this.lineWidth();
-    const lines: Piece[][] = [[]];
+    const room = Math.max(1, width - follow);
+    const lines: Word[][] = [[]];
     let column = start;
     for (const { text, role } of pieces) {
       for (const word of plain(text).split(" ").filter(Boolean)) {
-        const line = lines[lines.length - 1];
-        const need = (line.length ? 1 : 0) + visible(word);
-        if (line.length && column + need > width) {
-          lines.push([{ text: word, role }]);
-          column = follow + visible(word);
-          continue;
-        }
-        line.push({ text: word, role });
-        column += need;
+        const parts = visible(word) > room ? splitWord(word, room) : [word];
+        parts.forEach((part, index) => {
+          const line = lines[lines.length - 1];
+          const glue = index > 0;
+          const need = (line.length && !glue ? 1 : 0) + visible(part);
+          if (line.length && column + need > width) {
+            lines.push([{ text: part, role, glue: false }]);
+            column = follow + visible(part);
+            return;
+          }
+          line.push({ text: part, role, glue });
+          column += need;
+        });
       }
     }
-    return lines.map((line) => this.#runs(line)).join(
-      `\n${" ".repeat(follow)}`,
-    );
+    return lines.map((line) => this.#runs(line)).join(`\n${" ".repeat(follow)}`);
   }
 
-  /** Wörter einer Zeile, gleiche Rollen am Stück gefärbt, getrennt durch Leerzeichen. */
-  #runs(words: Piece[]): string {
-    const runs: Piece[] = [];
-    for (const word of words) {
-      const last = runs[runs.length - 1];
-      if (last && last.role === word.role) last.text += ` ${word.text}`;
-      else runs.push({ ...word });
-    }
-    return runs.map(({ text, role }) => role ? this.style(text, role) : text)
-      .join(" ");
+  /** Wörter einer Zeile, gleiche Rollen am Stück gefärbt; geteilte Wörter ohne Leerzeichen. */
+  #runs(words: Word[]): string {
+    let text = "";
+    let run = "";
+    let role: Role | undefined;
+    const flush = () => {
+      text += role ? this.style(run, role) : run;
+      run = "";
+    };
+    words.forEach((word, index) => {
+      const gap = index === 0 || word.glue ? "" : " ";
+      if (index > 0 && word.role !== role) {
+        flush();
+        text += gap;
+        run = word.text;
+      } else run += gap + word.text;
+      role = word.role;
+    });
+    flush();
+    return text;
   }
 
   /**

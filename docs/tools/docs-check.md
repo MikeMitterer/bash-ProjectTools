@@ -103,7 +103,8 @@ Ein Befehl steht in einer eigenen Zeile unter seinem Hinweis:
 ```
 
 Lange Zeilen bricht docs-check am Terminal an der Breite des Themes
-(`THEME_WIDTH_HELP`) oder des schmaleren Terminals um. Ganz bleiben Befehle zum
+(`THEME_WIDTH_HELP`) oder des schmaleren Terminals um; ein Pfad, der nicht in
+eine Zeile passt, wird nach „/“ oder „,“ geteilt. Ganz bleiben Befehle zum
 Kopieren und die Ergebniszeile. In eine Datei oder Pipe schreibt docs-check
 ohne Farben und ohne Umbruch, jede Meldung in einer Zeile; so finden Hooks und
 `grep` sie.

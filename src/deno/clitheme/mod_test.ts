@@ -125,6 +125,33 @@ Deno.test("Prüfzeile: neben dem Namen keine 20 Spalten, dann Detail eingerückt
   );
 });
 
+Deno.test("Fließtext: ein Pfad länger als die Zeile bricht nach „/“, keine Zeile breiter als THEME_WIDTH_HELP", () => {
+  const theme = new Theme({ ...CLASSIC, THEME_WIDTH_HELP: 40 }, false);
+  const path = "docs/handbuch/kapitel-zwei/abschnitte/einrichtung/ueberblick.md";
+  const text = theme.check("✓", "OK", path, 0, "in Ordnung");
+  const lines = text.split("\n");
+  for (const line of lines) assertEquals([...line].length <= 40, true, text);
+  assertEquals(lines[0], "  ✓ docs/handbuch/kapitel-zwei/", text);
+  assertEquals(lines.slice(0, -1).map((line) => line.trim()).join("").slice(2), path, text);
+  assertEquals(lines[lines.length - 1], "      in Ordnung", text);
+});
+
+Deno.test("Fließtext: ein Wort ohne „/“ und „,“ wird mitten im Wort geteilt", () => {
+  const theme = new Theme({ ...CLASSIC, THEME_WIDTH_HELP: 20 }, false);
+  assertEquals(
+    theme.flow([{ text: "a".repeat(50) }], 0, 0),
+    `${"a".repeat(20)}\n${"a".repeat(20)}\n${"a".repeat(10)}`,
+  );
+});
+
+Deno.test("Überschrift: zu breit, dann umbrochen unter der Einrückung der Gruppe", () => {
+  const theme = new Theme({ ...CLASSIC, THEME_WIDTH_HELP: 30 }, false);
+  assertEquals(
+    theme.heading("Abhängige Dokumente: 16 laut .docs-check.conf.sh"),
+    "\n  Abhängige Dokumente: 16 laut\n  .docs-check.conf.sh",
+  );
+});
+
 Deno.test("Ohne wrap bleibt jede Prüfzeile eine Zeile, auch über THEME_WIDTH_HELP", () => {
   const theme = new Theme({ ...CLASSIC, THEME_WIDTH_HELP: 20 }, false, false);
   assertEquals(
