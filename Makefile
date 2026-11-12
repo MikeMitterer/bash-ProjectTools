@@ -134,10 +134,19 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 
 ##@ Setup
 
+# Installiert diese Arbeitskopie editierbar mit pipx (installEditablePackage aus
+# BashLib make.lib.sh): Die Befehle zeigen danach auf src/ dieses Checkouts und
+# ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim
+# Installieren an; danach erneut aufrufen.
+.PHONY: install
+install: ## Befehle dieser Arbeitskopie überall nutzbar; Änderungen wirken sofort
+	@$(STATUS); $(REQUIRE_MAKE_LIB)
+	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
+
 # Idempotent: Die .venv wird nur neu abgeglichen, wenn eine Abhängigkeitsdatei
 # neuer ist als die Stempeldatei. Legt keine Links auf Bibliotheks-Repos an.
 .PHONY: setup
-setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, pre-commit-Hook
+setup: $(VENV)/.installed ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Git-Hook
 	@git config core.hooksPath .githooks
 	@lib="$${BASH_LIBS:-$$($(VENV)/bin/bashlib-path 2>/dev/null)}"; \
 	$(STATUS); \
@@ -146,15 +155,6 @@ setup: $(VENV)/.installed ## Einrichten: .venv mit Prüfwerkzeugen und BashLib, 
 	else \
 		$(BASHLIB_MISSING); \
 	fi
-
-# Installiert diese Arbeitskopie editierbar mit pipx (installEditablePackage aus
-# BashLib make.lib.sh): Die Befehle zeigen danach auf src/ dieses Checkouts und
-# ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim
-# Installieren an; danach erneut aufrufen.
-.PHONY: install
-install: ## Befehle aus dieser Arbeitskopie auf dem Rechner (pipx, editierbar)
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
-	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
 # es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
@@ -180,7 +180,7 @@ require-setup:
 ##@ Status
 
 .PHONY: status
-status: ## Git-Stand des Repos und offene Blocker-Issues — Maintainer
+status: ## Git-Stand des Repos und offene Blocker-Issues
 	@bash "$${PROJECT_TOOLS}/bash/repo-status.sh" --show
 
 # ─── Tests ───────────────────────────────────────────────────────────────────
@@ -237,13 +237,13 @@ clean: ## Caches und Build-Reste löschen; .venv bleibt
 ##@ Versionierung
 
 .PHONY: version
-version: ## Version in pyproject.toml und letzter Release-Tag — Maintainer
+version: ## Version in pyproject.toml und letzter Release-Tag
 	@echo
 	@showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: ## Die letzten 10 Release-Tags mit Nachricht — Maintainer
+tags: ## Die letzten 10 Release-Tags mit Nachricht
 	@echo
 	@showReleaseTags 10
 	@echo
@@ -253,9 +253,9 @@ changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
 	@"$${PROJECT_TOOLS}/bash/changelog.sh" --generate
 
 .PHONY: tag-major tag-minor tag-patch
-tag-major: ## Release {major}, inkompatibel  [MSG="..."] — Maintainer
-tag-minor: ## Release {minor}, neue Funktion  [MSG="..."] — Maintainer
-tag-patch: ## Release {patch}, Korrektur  [MSG="..."] — Maintainer
+tag-major: ## Release {major}, inkompatibel  [MSG="..."]
+tag-minor: ## Release {minor}, neue Funktion  [MSG="..."]
+tag-patch: ## Release {patch}, Korrektur  [MSG="..."]
 
 # Sprache von CHANGELOG.md, unabhängig von der Locale der Shell (changelog folgt
 # sonst LANG). Überschreiben: make tag-patch CHANGELOG_LANGUAGE=de
