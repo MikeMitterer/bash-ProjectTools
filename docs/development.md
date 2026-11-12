@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
-| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup` installiert die Pakete darüber. Den Tag nennt `.dev-tools.conf.sh`; fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install` und `make build` rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (ab v0.6.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -50,8 +50,11 @@ Abhängigkeiten in `pyproject.toml`; `make setup` braucht dafür Netz für Deno
 und den BashLib-Tag: mit der rechnerlokalen Zuordnung von DevTools im lokalen
 BashLib-Repo, sonst auf GitHub. In `pyproject.toml` steht immer die
 GitHub-Quelle, nie ein lokaler Pfad. Die Make-Targets finden BashLib dann über `bashlib-path`
-der `.venv` und Deno über `.venv/tools`. Ein frischer Klon braucht so nur die Werkzeuge
-aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
+der `.venv` und Deno über `.venv/tools`. Danach bringt `devtools --project install`
+die Werkzeuge aus `.dev-tools.conf.sh` nach `.tools/`; die Datei nennt keins,
+weil BashLib nur in der `.venv` liegt, und devtools meldet „nichts zu tun“.
+Außerhalb des Checkouts ändert `make setup` nichts. Ein frischer Klon braucht so
+nur die Werkzeuge aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
 Doku mit `make docs-check`.
 
 `make setup` ist der einzige Weg, das Projekt einzurichten, und lässt sich
@@ -75,14 +78,15 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
 | `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps |
-| `make install` | Diese Arbeitskopie mit `pipx install -e --force` auf dem Rechner installieren (`installEditablePackage` aus BashLib `make.lib.sh`); die Befehle aus `[project.scripts]` zeigen danach auf `src/` und ersetzen eine Installation per Release-Tag. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
+| `make install` | ProjectTools für den User aus dieser Arbeitskopie installieren, editierbar über `devtools exec -- pipx install --force -e`: Die Befehle aus `[project.scripts]` zeigen auf `src/` und ersetzen eine Installation per Release-Tag, BashLib kommt mit rechnerlokaler Zuordnung aus dem lokalen Repo. Braucht weder `make setup` noch BashLib; fehlt der Starter, installiert es ihn zuerst. Nur im Hauptcheckout, in einem Worktree bricht es ab und nennt den Hauptcheckout. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
+| `make uninstall` | ProjectTools mit `pipx uninstall` entfernen; ist es nicht installiert, sagt es das und endet ohne Fehler |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make lint` | Shellcheck, `deno lint` und Ruff |
 | `make docs-check` | Nur die Doku-Prüfung |
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
-| `make build` | Wheel und sdist für externe User unter `dist/` bauen; `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
+| `make build` | Wheel und sdist für externe User unter `dist/` bauen; fehlt die Einrichtung, holt es sie nach, statt mit „make setup“ abzubrechen. `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
 | `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --help`. Scheitert es, nennt es die verlangten Git-Tags |
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
 | `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |

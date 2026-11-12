@@ -409,28 +409,114 @@ testTagPatchVerknuepftDieSchritte() {
     command rm -rf -- "${project}/.git" "${remote}"
 }
 
-# install ist an installEditablePackage aus BashLib angebunden: pipx install -e
-# --force mit dem Pfad der Arbeitskopie, Exit-Code von pipx. Meldungen und den
-# Fall ohne pipx prueft BashLib. Ein pipx-Stub protokolliert den Aufruf; eine
-# echte Installation laeuft hier nicht.
-testInstallMitPipx() {
-    local bin="${fixture}/stubbin" log="${fixture}/pipx.log" project="${fixture}/project"
+# Legt in $1 Stubs fuer devtools und pipx an; beide haengen ihren Aufruf an $2 an.
+# devtools fuehrt den Befehl hinter -- aus (wie devtools exec), DEVTOOLS_RC laesst
+# es scheitern; pipx gibt bei list PIPX_LIST aus und endet mit PIPX_RC.
+makeToolStubs() {
+    local -r bin="$1" log="$2"
     mkdir -p "${bin}"
-    # shellcheck disable=SC2016  # $@ und PIPX_RC expandiert erst der Stub
-    printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\necho "pipx-ausgabe"\nexit "${PIPX_RC:-0}"\n' "${log}" \
-        > "${bin}/pipx"
-    chmod +x "${bin}/pipx"
+    cat > "${bin}/devtools" <<STUB
+#!/bin/sh
+echo "devtools \$*" >> "${log}"
+[ -n "\${DEVTOOLS_RC:-}" ] && exit "\${DEVTOOLS_RC}"
+while [ "\$#" -gt 0 ] && [ "\$1" != "--" ]; do shift; done
+[ "\$#" -gt 0 ] && { shift; exec "\$@"; }
+exit 0
+STUB
+    cat > "${bin}/pipx" <<STUB
+#!/bin/sh
+echo "pipx \$*" >> "${log}"
+[ "\$1" = list ] && printf '%s\\n' "\${PIPX_LIST:-}"
+exit "\${PIPX_RC:-0}"
+STUB
+    chmod +x "${bin}/devtools" "${bin}/pipx"
+}
 
-    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
-    assertEquals "0" "${rc}" "install: Exit 0, wenn pipx gelingt"
-    assertEquals "install|-e|--force|${project}" "$(paste -sd'|' "${log}" 2>/dev/null)" \
-        "install: pipx install -e --force <Arbeitskopie>"
-
-    MAKE_ENV=(PIPX_RC=3)
-    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
+# setup bringt die Werkzeuge mit devtools --project install nach .tools/ (Konzept
+# DevTools T-43); bei aktuellem Stempel bleibt die .venv, wie sie ist.
+testSetupBringtWerkzeuge() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    makeToolStubs "${bin}" "${log}"
+    git -C "${project}" init -q
+    mkdir -p "${project}/.venv" && touch "${project}/.venv/.installed"
+    MAKE_ENV=(BASH_LIBS=)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake setup
     MAKE_ENV=()
+    assertEquals "0" "${rc}" "setup: Exit 0 mit Starter"
+    assertEquals "yes" "$(grep -qx 'devtools --project install' "${log}" && echo yes)" \
+        "setup: devtools --project install"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
+}
+
+# build richtet fehlende Einrichtung selbst ein, statt mit „make setup“ abzubrechen:
+# Ohne .venv laeuft die Einrichtung an (hier scheitert sie am devtools-Stub).
+testBuildOhneSetup() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" python
+    python="$(command -v python3.14)"
+    makeToolStubs "${bin}" "${log}"
+    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${python}")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake build
+    MAKE_ENV=()
+    assertFailed "build: scheitert mit scheiterndem devtools"
+    assertOutputContains "Pakete nicht installiert" "build: richtet die .venv selbst ein"
+    command rm -rf -- "${bin}" "${log}" "${fixture}/project/.venv"
+}
+
+# install installiert die Arbeitskopie editierbar fuer den User, ueber devtools exec
+# und ohne setup und BashLib; fehlt der Starter, installiert install ihn zuerst; in
+# einem Worktree bricht es ab und nennt den Hauptcheckout; uninstall entfernt nur,
+# was installiert ist.
+testInstallUndUninstall() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    local tag wt="${fixture}/wt"
+    tag="$(sed -n 's/^DEVTOOLS_TAG=//p' "${project}/.dev-tools.conf.sh")"
+    makeToolStubs "${bin}" "${log}"
+    git -C "${project}" init -q
+    MAKE_ENV=(BASH_LIBS=)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
+    assertEquals "0" "${rc}" "install: Exit 0 ohne setup und ohne BashLib"
+    assertEquals "yes" "$(grep -qx "pipx install --force -e ${project}" "${log}" && echo yes)" \
+        "install: pipx install --force -e <Arbeitskopie>"
+    assertEquals "yes" "$(grep -q '^devtools --project exec -- pipx install' "${log}" && echo yes)" \
+        "install: ueber devtools --project exec (Zuordnung)"
+    assertEquals "no" "$([[ -e "${project}/.venv" ]] && echo yes || echo no)" "install: kein setup"
+
+    : > "${log}"
+    MAKE_ENV=(BASH_LIBS= PIPX_RC=3)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
     assertFailed "install: Exit ungleich 0, wenn pipx scheitert"
-    command rm -rf -- "${bin}" "${log}"
+
+    : > "${log}"
+    command rm -f -- "${bin}/devtools"
+    MAKE_ENV=(BASH_LIBS=)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
+    assertEquals "yes" \
+        "$(grep -qx "pipx install git+https://github.com/MikeMitterer/python-devtools.git@${tag}" "${log}" && echo yes)" \
+        "install: ohne Starter installiert es ihn mit Tag aus .dev-tools.conf.sh"
+    makeToolStubs "${bin}" "${log}"
+
+    git -C "${project}" add -A
+    git -C "${project}" -c user.email=t@t -c user.name=t commit -q -m init
+    git -C "${project}" worktree add -q "${wt}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMakeIn "${wt}" install
+    assertFailed "install: im Worktree Abbruch"
+    assertOutputContains "make install nur im Hauptcheckout: make -C '${project}' install" \
+        "install: nennt den Hauptcheckout"
+
+    : > "${log}"
+    MAKE_ENV=(BASH_LIBS= "PIPX_LIST=mmit-projecttools 0.8.0")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall
+    assertEquals "yes" "$(grep -qx 'pipx uninstall mmit-projecttools' "${log}" && echo yes)" \
+        "uninstall: pipx uninstall mmit-projecttools"
+    : > "${log}"
+    MAKE_ENV=(BASH_LIBS= PIPX_LIST=)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "uninstall: ohne Installation Exit 0"
+    assertOutputContains "nicht installiert" "uninstall: sagt, dass nichts installiert ist"
+    assertEquals "no" "$(grep -q 'pipx uninstall' "${log}" && echo yes || echo no)" \
+        "uninstall: ruft pipx uninstall nicht auf"
+    command rm -rf -- "${bin}" "${log}" "${wt}" "${project}/.git"
 }
 
 testCleanEntferntBuildReste() {
@@ -479,7 +565,9 @@ runAll() {
     testSetupOhneIndexKlar
     testSetupOhneStarter
     testTagPatchVerknuepftDieSchritte
-    testInstallMitPipx
+    testSetupBringtWerkzeuge
+    testBuildOhneSetup
+    testInstallUndUninstall
     testCleanEntferntBuildReste
     testKeineEigeneLogik
 
