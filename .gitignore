@@ -12,6 +12,7 @@ node_modules/
 /_tickets/
 /.worktrees/
 
-# Reste von Paket-Builds (pip wheel, pip install -e)
+# Reste von Paket-Builds (pip wheel, pip install -e, make build)
 build/
+dist/
 *.egg-info/

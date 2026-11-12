@@ -88,6 +88,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make docs-check` | Nur die Doku-Prüfung |
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
+| `make build` | Wheel und sdist für externe User unter `dist/` bauen; `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
+| `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --version`. Scheitert es, nennt es die verlangten Git-Tags |
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
 | `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
@@ -186,6 +188,20 @@ Ein Release ist ein Tag `vX.Y.Z+JJMMTT.HHMM.hash` auf `master`, dessen
 Versionsanteil zu `version` passt. Für eine neue BashLib-Version zuerst deren
 Tag im lokalen BashLib-Repo setzen, dann den Tag in `dependencies` anheben;
 `test_pinned_bashlib_tags_only_locally` prüft, dass er nur lokal taggt.
+
+Für externe User baut `make build` das Paket unter `dist/` und lässt kein
+Paket mit lokalem Pfad durch. `make build-check` belegt danach, dass es sich
+ohne lokale Repos installieren lässt:
+
+```bash
+make build
+make build-check
+```
+
+Auf diesem Rechner scheitert `make build-check`, solange ein verlangter Tag,
+etwa der BashLib-Tag, nur lokal existiert; dann vorher im jeweiligen Repo
+`git push --follow-tags` ausführen. `make install` baut dagegen kein Paket: Es
+installiert diese Arbeitskopie editierbar.
 
 `make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal, nur
 auf `master`, in drei Schritten: [`tag-version.sh`](tools/tag-version.md)

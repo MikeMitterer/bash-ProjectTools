@@ -235,8 +235,27 @@ lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 .PHONY: clean
 clean: ## Caches und Build-Reste löschen; .venv bleibt
 	@find src tests -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf {} +
-	@rm -rf .pytest_cache .ruff_cache build
+	@rm -rf .pytest_cache .ruff_cache build dist
 	@$(STATUS); status ✓ "aufgeräumt" OK
+
+# ─── Paket ───────────────────────────────────────────────────────────────────
+
+##@ Paket
+
+# Paket für externe User: Wheel und sdist unter dist/; devtools prüft danach die
+# Metadaten auf lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept
+# DevTools T-20. Den Ablauf beschreibt docs/development.md.
+.PHONY: build
+build: require-setup ## Paket für externe User unter dist/ bauen und prüfen
+	@rm -rf dist
+	@$(STATUS); out=$$($(VENV)/bin/python -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
+		status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
+	@$(REQUIRE_STARTER); devtools check-dist dist/*
+
+# Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
+.PHONY: build-check
+build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale Repos
+	@./scripts/build-check.sh --run
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
