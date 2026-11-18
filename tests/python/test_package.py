@@ -200,6 +200,40 @@ def test_overview_lists_each_command_on_one_line(
     assert "\x1b[" not in result.stdout
 
 
+# Feste Woerter fuer die Wirkung, Vorgabe des tools-Skills (Format von --skill).
+SKILL_EFFECTS = {"liest", "schreibt", "beendet", "git", "veröffentlicht"}
+
+
+def test_skill_describes_each_command_for_agents(installed: Path, tmp_path: Path) -> None:
+    """--skill: Markdown mit fester Gliederung, je Befehl eine Zeile mit Wirkung und Wann-Satz;
+    schreibt nichts in das Verzeichnis."""
+    result = run(installed, "projecttools", "--skill", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    output = result.stdout
+    assert output.startswith("# projecttools\n\n"), output[:80]
+    version = run(installed, "projecttools", "--version", cwd=tmp_path).stdout.strip()
+    assert f"Version {version}" in output.split("\n## ")[0]
+    headings = [line for line in output.splitlines() if line.startswith("## ")]
+    assert headings[:2] == ["## Befehle", "## Beispiele"], headings
+    rows = {}
+    for line in output.split("## Befehle\n", 1)[1].split("\n## ", 1)[0].splitlines():
+        if not line:
+            continue
+        match = re.fullmatch(r"- `([a-z-]+)` \(([^)]+)\): .+\. Wann: .+\.", line)
+        assert match, line
+        rows[match[1]] = set(match[2].split(", "))
+        assert rows[match[1]] <= SKILL_EFFECTS, line
+    assert sorted(rows) == sorted(set(PYPROJECT["project"]["scripts"]) - {"projecttools"})
+    assert "beendet" in rows["dev-ports"]
+    assert {"schreibt", "git"} <= rows["tag-version"]
+    assert {"schreibt", "git"} <= rows["changelog"]
+    assert "veröffentlicht" in rows["npm-publish"]
+    assert "veröffentlicht" in rows["dockerhub-readme"]
+    assert "schreibt" in rows["pkg-link"]
+    assert rows["repo-status"] == {"liest"}
+    assert list(tmp_path.iterdir()) == []
+
+
 def color_environment(**env: str) -> dict[str, str]:
     """Umgebung wie bei run, aber ohne Farbschalter und Theme-Werte der Shell."""
     environment = {
@@ -238,6 +272,13 @@ def run_in_terminal(venv: Path, command: str, *arguments: str, cwd: Path) -> str
     os.close(leader)
     assert process.wait() == 0
     return b"".join(chunks).decode().replace("\r\n", "\n")
+
+
+def test_skill_without_colors_in_terminal(installed: Path, tmp_path: Path) -> None:
+    """--skill bleibt im Terminal reines Markdown, ohne Farbcodes."""
+    output = run_in_terminal(installed, "projecttools", "--skill", cwd=tmp_path)
+    assert output.startswith("# projecttools\n"), repr(output[:80])
+    assert "\x1b" not in output, repr(output[:200])
 
 
 def test_overview_colors_only_from_theme(installed: Path, tmp_path: Path) -> None:

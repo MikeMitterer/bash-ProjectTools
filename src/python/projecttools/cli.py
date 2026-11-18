@@ -12,23 +12,90 @@ import argparse
 import os
 import runpy
 import sys
+from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
 from projecttools.ui.colors import HelpFormatter, Theme
 
 DISTRIBUTION = "mmit-projecttools"
+
+
+@dataclass(frozen=True)
+class Command:
+    """Ein Befehl des Pakets: Zweck für --help und --skill, Wirkung und Anlass für --skill.
+
+    effect nennt mit festen Wörtern, was der Befehl ändern kann: liest, schreibt (Dateien im
+    Projekt), beendet (Prozesse), git (Commits, Tags), veröffentlicht (Registry, Docker Hub).
+    when nennt die Aufgabe mit den Worten, mit denen ein Agent sie sucht."""
+
+    summary: str
+    effect: str
+    when: str
+
+
 COMMANDS = {
-    "docs-check": "Nutzerdokumente gegen das Projekt prüfen",
-    "repo-status": "Git-Status aller Workspace-Repos",
-    "changelog": "CHANGELOG.md aus Release-Tags erzeugen",
-    "dev-ports": "Ports des Dev-Stacks anzeigen und freigeben",
-    "dockerhub-readme": "Container-README nach Docker Hub übertragen",
-    "npm-publish": "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
-    "pkg-link": "npm-Paket zwischen lokalem Repo und Registry umschalten",
-    "repo-info": "Repo-Adresse (https) und letzten Release-Tag ausgeben",
-    "tag-version": "Version auf master heben und taggen, develop vorspulen",
+    "docs-check": Command(
+        "Nutzerdokumente gegen das Projekt prüfen",
+        "liest, schreibt",
+        "README oder Doku auf veraltete Befehle, Links, Targets und Variablen prüfen; "
+        "`--ack` quittiert Rückstände in `.docs-check.ack`",
+    ),
+    "repo-status": Command(
+        "Git-Status aller Workspace-Repos",
+        "liest",
+        "mehrere Repos auf offene Änderungen, ungepushte Commits oder falschen Branch prüfen",
+    ),
+    "changelog": Command(
+        "CHANGELOG.md aus Release-Tags erzeugen",
+        "schreibt, git",
+        "Changelog erzeugen oder nach einem neuen Release-Tag nachziehen; "
+        "`--commit` committet ihn",
+    ),
+    "dev-ports": Command(
+        "Ports des Dev-Stacks anzeigen und freigeben",
+        "liest, beendet",
+        "Dev-Server scheitert mit „address in use“, Port vor `make dev-up` prüfen, "
+        "`make dev-down` soll Ports samt Prozessen freigeben",
+    ),
+    "dockerhub-readme": Command(
+        "Container-README nach Docker Hub übertragen",
+        "schreibt, veröffentlicht",
+        "Beschreibung eines Images auf Docker Hub aus `docker/README.md` aktualisieren",
+    ),
+    "npm-publish": Command(
+        "npm-Paket veröffentlichen, mit Anmeldung und Prüfung",
+        "veröffentlicht",
+        "npm-Paket in die Registry hochladen oder die npm-Anmeldung prüfen",
+    ),
+    "pkg-link": Command(
+        "npm-Paket zwischen lokalem Repo und Registry umschalten",
+        "schreibt",
+        "eine Abhängigkeit aus dem lokalen Repo statt aus der Registry testen und zurückstellen",
+    ),
+    "repo-info": Command(
+        "Repo-Adresse (https) und letzten Release-Tag ausgeben",
+        "liest",
+        "Repo-URL oder letzte Version für `make hints` oder ein Skript ermitteln",
+    ),
+    "tag-version": Command(
+        "Version auf master heben und taggen, develop vorspulen",
+        "schreibt, git",
+        "Release erstellen, Version heben und taggen; nie von Hand hochzählen",
+    ),
 }
+
+# Typische Aufrufe für --skill: vollständig, im Projekt-Root lauffähig, --dry-run vor ändernd.
+SKILL_EXAMPLES = (
+    ("dev-ports --status", "wer belegt die Ports des Dev-Stacks"),
+    ("dev-ports --check", "vor dem Start: Exit 1, wenn ein Port belegt ist"),
+    ("dev-ports --kill --dry-run", "zeigen, was beendet würde"),
+    ("repo-status --show", "Git-Status aller Repos im Workspace"),
+    ("docs-check --run", "Doku gegen das Projekt prüfen"),
+    ("changelog --dry-run", "Changelog-Vorschau, schreibt nichts"),
+    ('tag-version minor --message "<kurztext>"', "Version heben und lokal taggen"),
+    ("repo-info --release-tag", "letzter Release-Tag"),
+)
 
 
 def tool_root() -> Path:
@@ -124,6 +191,39 @@ def dockerhub_readme() -> int:
     return _run_python("dockerhub-readme")
 
 
+def skill_text() -> str:
+    """--skill: die Befehle als Markdown für Agenten, nach der Vorgabe im tools-Skill.
+
+    Befehle, Zweck und Wirkung kommen aus COMMANDS wie bei --help; ein neuer Befehl
+    erscheint ohne zweite Textstelle."""
+    version = metadata.version(DISTRIBUTION)
+    lines = [
+        "# projecttools",
+        "",
+        f"Gemeinsame Entwicklungswerkzeuge für Projekte, Version {version}. Die Befehle "
+        "laufen im Projekt-Root; alle Optionen eines Befehls: `<befehl> --help`.",
+        "",
+        "## Befehle",
+        "",
+    ]
+    lines += [
+        f"- `{name}` ({command.effect}): {command.summary}. Wann: {command.when}."
+        for name, command in COMMANDS.items()
+    ]
+    width = max(len(call) for call, _ in SKILL_EXAMPLES)
+    lines += ["", "## Beispiele", "", "```sh"]
+    lines += [f"{call.ljust(width)}  # {comment}" for call, comment in SKILL_EXAMPLES]
+    lines += [
+        "```",
+        "",
+        "## Voraussetzungen",
+        "",
+        "- Einige Befehle lesen eine Config `.<befehl>.conf.sh` im Projekt-Root; eine gültige "
+        "Vorlage gibt `<befehl> --example` aus.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def changelog() -> int:
     os.environ.update(tool_environment())
     os.environ.setdefault("PROJECTTOOLS_APPNAME", "changelog")
@@ -144,7 +244,8 @@ class OverviewParser(argparse.ArgumentParser):
         # Eigener Abschnitt über denselben Weg wie die Optionen: gleiche Überschrift.
         formatter.start_section("Befehle")
         formatter._add_item(
-            lambda: "".join(theme.line(name, text) for name, text in COMMANDS.items()), []
+            lambda: "".join(theme.line(name, entry.summary) for name, entry in COMMANDS.items()),
+            [],
         )
         formatter.end_section()
         for group in self._action_groups:
@@ -165,10 +266,16 @@ def main() -> int:
     parser.color = False  # Farbe kommt nur aus dem Theme, wie bei changelog.
     options = parser.add_argument_group("Optionen")
     options.add_argument("--version", action="store_true", help="Zeigt die installierte Version.")
+    options.add_argument(
+        "--skill", action="store_true", help="Beschreibt die Befehle für KI-Agenten (Markdown)."
+    )
     options.add_argument("-h", "--help", action="help", help="Zeigt diese Hilfe.")
     arguments = parser.parse_args()
     if arguments.version:
         print(metadata.version(DISTRIBUTION))
+        return 0
+    if arguments.skill:
+        sys.stdout.write(skill_text())
         return 0
     parser.print_help()
     return 0
