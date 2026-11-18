@@ -220,18 +220,25 @@ testPortAusProcfileOhneConfig() {
     teardownFixture
 }
 
-# Ports aus Procfile.dev und Config gelten zusammen, jeder nur einmal.
+# Ports aus Procfile.dev und Config gelten zusammen, jeder nur einmal. Der
+# Kernfall: Die Config nennt nur einen weiteren Port, der Procfile-Port gilt
+# trotzdem. Danach eine alte Config, die den Procfile-Port mitzaehlt.
 testProcfileUndConfigZusammen() {
     setupFixture
     local -r _WEB="$(freePort)"
     local -r _EXTRA="$(freePort)"
     printf 'web: npm run dev -- --port %s\n' "${_WEB}" >"${FIXTURE}/project/Procfile.dev"
+    printf 'PORTS=(%s)\n' "${_EXTRA}" >"${FIXTURE}/project/.dev-ports.conf.sh"
+    startListener "${FIXTURE}/project" "${_WEB}"
+    runScript --kill
+    assertThat "nur weiterer Port in Config: Exit 0" exitCodeIs 0
+    assertThat "nur weiterer Port in Config: Procfile-Port beendet" isFree "${_WEB}"
+    assertThat "nur weiterer Port in Config: Port aus Config geprueft" outputContains "${_EXTRA} ist frei"
+
     printf 'PORTS=(%s %s)\n' "${_EXTRA}" "${_WEB}" >"${FIXTURE}/project/.dev-ports.conf.sh"
     runScript --status
-    assertThat "zusammen: Exit 0" exitCodeIs 0
-    assertThat "zusammen: Port aus Procfile.dev" outputContains "${_WEB} frei"
-    assertThat "zusammen: Port aus Config" outputContains "${_EXTRA} frei"
-    assertThat "zusammen: doppelter Port nur einmal" \
+    assertThat "alte Config: Exit 0" exitCodeIs 0
+    assertThat "alte Config: doppelter Port nur einmal" \
         [ "$(grep -c -- "${_WEB} frei" <<<"${OUTPUT}")" -eq 1 ]
     teardownFixture
 }
