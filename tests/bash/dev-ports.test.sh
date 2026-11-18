@@ -177,22 +177,69 @@ testOhneArgumentKommtHilfe() {
 testOhneConfigKommtTipp() {
     setupFixture
     runScript --status
-    assertThat "ohne Config: Exit 1" exitCodeIs 1
-    assertThat "ohne Config: Tipp auf --example" outputContains "--example"
+    assertThat "ohne Procfile und Config: Exit 1" exitCodeIs 1
+    assertThat "ohne Procfile und Config: Tipp auf --example" outputContains "--example"
     teardownFixture
 }
 
-testBeispielConfigErkenntPortsAusProcfile() {
+# Die Ports aus Procfile.dev nennt --example nur als Kommentar; fest in der
+# Config stuenden sie sonst doppelt.
+testBeispielConfigNenntProcfilePortsNurAlsKommentar() {
     setupFixture
     printf '%s\n' \
         'backend: uvicorn app:app --port 8000 --reload' \
         'dashboard: npm run dev -- --port=5173' >"${FIXTURE}/project/Procfile.dev"
     runScript --example
     printf '%s\n' "${OUTPUT}" >"${FIXTURE}/project/.dev-ports.conf.sh"
+    assertThat "--example: nennt die Ports aus Procfile.dev" outputContains "5173 8000"
     local _PORTS
     _PORTS="$(PORTS=(); . "${FIXTURE}/project/.dev-ports.conf.sh"; echo "${PORTS[*]}")"
     OUTPUT="${_PORTS}"
-    assertThat "--example: sourcebar, Ports aus Procfile.dev" [ "${_PORTS}" == "5173 8000" ]
+    assertThat "--example: sourcebar, PORTS ohne die Procfile-Ports" [ -z "${_PORTS}" ]
+    teardownFixture
+}
+
+# Ohne Config gilt der Port aus Procfile.dev, und eine Aenderung dort gilt
+# beim naechsten Aufruf, ohne die Config neu zu erzeugen.
+testPortAusProcfileOhneConfig() {
+    setupFixture
+    local -r _OLD="$(freePort)"
+    local -r _NEW="$(freePort)"
+    printf 'web: npm run dev -- --port %s\n' "${_OLD}" >"${FIXTURE}/project/Procfile.dev"
+    startListener "${FIXTURE}/project" "${_OLD}"
+    runScript --kill
+    assertThat "Procfile: Exit 0" exitCodeIs 0
+    assertThat "Procfile: Port frei" isFree "${_OLD}"
+
+    printf 'web: npm run dev -- --port %s\n' "${_NEW}" >"${FIXTURE}/project/Procfile.dev"
+    startListener "${FIXTURE}/project" "${_NEW}"
+    runScript --kill
+    assertThat "Procfile geaendert: Exit 0" exitCodeIs 0
+    assertThat "Procfile geaendert: neuer Port frei" isFree "${_NEW}"
+    assertThat "Procfile geaendert: alter Port nicht mehr geprueft" outputLacks "${_OLD}"
+    teardownFixture
+}
+
+# Ports aus Procfile.dev und Config gelten zusammen, jeder nur einmal. Der
+# Kernfall: Die Config nennt nur einen weiteren Port, der Procfile-Port gilt
+# trotzdem. Danach eine alte Config, die den Procfile-Port mitzaehlt.
+testProcfileUndConfigZusammen() {
+    setupFixture
+    local -r _WEB="$(freePort)"
+    local -r _EXTRA="$(freePort)"
+    printf 'web: npm run dev -- --port %s\n' "${_WEB}" >"${FIXTURE}/project/Procfile.dev"
+    printf 'PORTS=(%s)\n' "${_EXTRA}" >"${FIXTURE}/project/.dev-ports.conf.sh"
+    startListener "${FIXTURE}/project" "${_WEB}"
+    runScript --kill
+    assertThat "nur weiterer Port in Config: Exit 0" exitCodeIs 0
+    assertThat "nur weiterer Port in Config: Procfile-Port beendet" isFree "${_WEB}"
+    assertThat "nur weiterer Port in Config: Port aus Config geprueft" outputContains "${_EXTRA} ist frei"
+
+    printf 'PORTS=(%s %s)\n' "${_EXTRA}" "${_WEB}" >"${FIXTURE}/project/.dev-ports.conf.sh"
+    runScript --status
+    assertThat "alte Config: Exit 0" exitCodeIs 0
+    assertThat "alte Config: doppelter Port nur einmal" \
+        [ "$(grep -c -- "${_WEB} frei" <<<"${OUTPUT}")" -eq 1 ]
     teardownFixture
 }
 
@@ -480,7 +527,9 @@ runAll() {
     echo -e "${CYAN}▶ ${APPNAME}${NC}"
     testOhneArgumentKommtHilfe
     testOhneConfigKommtTipp
-    testBeispielConfigErkenntPortsAusProcfile
+    testBeispielConfigNenntProcfilePortsNurAlsKommentar
+    testPortAusProcfileOhneConfig
+    testProcfileUndConfigZusammen
     testShowNenntFreienUndBelegtenPort
     testKillBeendetLauscherSamtKind
     testCheckMeldetBelegtenPort
