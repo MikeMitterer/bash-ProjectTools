@@ -84,6 +84,12 @@ Zeile. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `PROJECT_TOOLS
 braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib.
 
+**Für KI-Agenten:** `projecttools --skill` beschreibt alle Befehle als
+Markdown, je Befehl mit Zweck, Wirkung (liest, schreibt, beendet, git,
+veröffentlicht) und Anlass, dazu typische Aufrufe. Der Skill `tools` verweist
+Agenten anderer Projekte darauf; die Angaben passen immer zur installierten
+Version.
+
 **Aktualisieren:** `pipx install --force` mit dem neuen vollen Tag aufrufen.
 `pipx upgrade` bleibt beim installierten Tag und bringt keine neue Version.
 Wer an ProjectTools arbeitet, installiert die Arbeitskopie mit `make install`

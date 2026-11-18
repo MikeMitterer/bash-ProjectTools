@@ -83,6 +83,12 @@ The package brings BashLib and Deno as dependencies; it does not need
 `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib.
 
+**For AI agents:** `projecttools --skill` describes all commands as Markdown,
+each with its purpose, effect (reads, writes, terminates, git, publishes) and
+when to use it, plus typical calls. The `tools` skill points agents in other
+projects to it; the output always matches the installed version. The text is
+German, like the help of the commands.
+
 **Update:** run `pipx install --force` with the new full tag. `pipx upgrade`
 stays on the installed tag and brings no new version. If you work on
 ProjectTools itself, install the working copy with `make install` in the
