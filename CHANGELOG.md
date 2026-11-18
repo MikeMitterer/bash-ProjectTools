@@ -2,6 +2,16 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.10.0+261118.1906.15ee7 — 2026-11-18
+
+dev-ports liest Ports aus Procfile.dev und prüft sie vor dev-up; projecttools --skill beschreibt die Befehle für Agenten
+
+### Features
+
+- Ports bei jedem Aufruf aus Procfile.dev lesen (T-71) (`b4e394a`)
+- --check vor dev-up, Worktree-Prozesse bleiben unberuehrt (T-72) (`453070c`)
+- --skill beschreibt die Befehle fuer Agenten als Markdown (T-73) (`38eb887`)
+
 ## v0.9.0+261112.1939.51a71 — 2026-11-12
 
 Herkunft der Abhängigkeiten und einheitliches install, setup und build: BashLib über die GitHub-Quelle, make build und build-check für externe User, make install aus der Arbeitskopie über devtools exec, docs-check-Ausgabe im Theme von clitheme
