@@ -18,6 +18,7 @@ nennen dann diesen Namen.
 - [Aufruf](#aufruf)
 - [So geht `--kill` vor](#so-geht---kill-vor)
 - [Einbindung in `dev-down`](#einbindung-in-dev-down)
+- [Woher die Ports kommen](#woher-die-ports-kommen)
 - [Format `.dev-ports.conf.sh`](#format-dev-portsconfsh)
 
 ## Aufruf
@@ -25,11 +26,11 @@ nennen dann diesen Namen.
 Im Projekt-Root:
 
 ```bash
-dev-ports.sh --example > .dev-ports.conf.sh   # Ports aus Procfile.dev vorschlagen
+dev-ports.sh --example > .dev-ports.conf.sh   # Config für weitere Ports anlegen
 dev-ports.sh --status                          # ob und von wem die Ports belegt sind
 dev-ports.sh --kill --dry-run                  # zeigen, was beendet würde
 dev-ports.sh --kill                            # beenden und prüfen, dass die Ports frei sind
-dev-ports.sh --kill --port 8000                # nur ein Port, ohne Config
+dev-ports.sh --kill --port 8000                # nur dieser Port, ohne Procfile und Config
 ```
 
 `--kill` lässt sich beliebig oft aufrufen, auch gleichzeitig. Ist nichts mehr
@@ -74,15 +75,33 @@ Projekten.
 
 [↑ Übersicht](#übersicht)
 
+## Woher die Ports kommen
+
+dev-ports liest die Ports bei jedem Aufruf aus zwei Quellen und führt sie
+zusammen; ein Port, der in beiden steht, zählt einmal.
+
+1. **`Procfile.dev`:** jeder Port, der dort als `--port N` oder `--port=N`
+   steht. Ändert man ihn dort, gilt beim nächsten Aufruf der neue Port.
+2. **`.dev-ports.conf.sh`:** Ports, die nicht im Procfile stehen, etwa aus der
+   Konfiguration von Vite. Projekte ohne overmind und ohne `Procfile.dev`
+   nennen hier alle Ports.
+
+Fehlt eine der beiden Dateien, reicht die andere. Nennt keine einen Port,
+endet der Aufruf mit Exit-Code 1 und nennt den nächsten Schritt. `--port N`
+ersetzt beide Quellen.
+
+[↑ Übersicht](#übersicht)
+
 ## Format `.dev-ports.conf.sh`
 
 ```bash
 #!/usr/bin/env bash
 # shellcheck disable=SC2034  # von dev-ports.sh gesourct
-PORTS=(5173 8000)
+PORTS=(5173)
 ```
 
-`--example` findet nur Ports, die im `Procfile.dev` als `--port N` stehen.
-Ports aus App-Konfigurationen, etwa von Vite, trägt man von Hand nach.
+`--example` legt die Datei mit leerem `PORTS=()` an und nennt die Ports aus
+`Procfile.dev` nur als Kommentar. Ältere Configs, die diese Ports noch selbst
+aufzählen, gelten weiter; die doppelten Einträge lassen sich löschen.
 
 [↑ Übersicht](#übersicht)

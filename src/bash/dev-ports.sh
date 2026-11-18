@@ -17,7 +17,10 @@
 # im aktuellen Projekt liegt. Fremde Lauscher — etwa Docker bei `make up` oder
 # eine App aus einem anderen Projekt — bleiben unberuehrt und werden gemeldet.
 #
-# Die Ports kommen aus einer Config im aktuellen Verzeichnis (Projekt-Root).
+# Die Ports liest es bei jedem Aufruf aus dem Procfile.dev (`--port N`) im
+# aktuellen Verzeichnis (Projekt-Root). Weitere Ports, etwa aus einer
+# App-Konfiguration, und die Ports von Projekten ohne Procfile.dev nennt die
+# Config dort. Beide Quellen gelten zusammen.
 #
 # Verwendung:
 #   dev-ports.sh [--status] [--kill [--dry-run]] [--port <n>]
@@ -27,7 +30,7 @@
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
-#   -p | --port N          Nur diesen Port (mehrfach moeglich, statt Config)
+#   -p | --port N          Nur diesen Port (mehrfach, ersetzt Procfile/Config)
 #   -a | --any-dir         Auch Prozesse ausserhalb des Projekts beenden
 #   -t | --timeout SEK     Wartezeit vor SIGKILL (Default: 5)
 #   -c | --config DATEI    Alternative Config-Datei (Default: ./.dev-ports.conf.sh)
@@ -74,6 +77,7 @@ readonly POLL_INTERVAL=0.2
 # Defaults — von Config und Optionen ueberschrieben
 PORTS=()
 CLI_PORTS=()
+CONFIG_EXPLICIT=false
 ACTION=""
 DRY_RUN=false
 ANY_DIR=false
@@ -88,7 +92,7 @@ usage() {
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
-    usageLine "-p | --port N          " "Nur diesen Port (mehrfach moeglich, statt Config)"
+    usageLine "-p | --port N          " "Nur diesen Port (mehrfach, ersetzt Procfile/Config)"
     usageLine "-a | --any-dir         " "Auch Prozesse ausserhalb des aktuellen Projekts beenden"
     usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
     printThemeHeading "Config / Help"
@@ -117,17 +121,21 @@ printNestedStatus() {
     printThemeStatus "$2" "$3" "$4"
 }
 
+# Gibt die Ports aus, die im Procfile.dev als `--port N` stehen (je Zeile
+# einer, sortiert, ohne Doppelte). Ohne Procfile.dev gibt es nichts aus.
+procfilePorts() {
+    [[ -f "${PROCFILE}" ]] || return 0
+    grep -oE -- '--port[ =]+[0-9]+' "${PROCFILE}" | grep -oE '[0-9]+' | sort -un || true
+}
+
 # Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus.
 #
-# Schlaegt die Ports vor, die im Procfile.dev als `--port N` stehen. Ports, die
-# eine App aus ihrer eigenen Konfiguration nimmt (etwa Vite), findet das nicht —
-# die traegt man von Hand nach.
+# Die Ports aus dem Procfile.dev nennt sie nur als Kommentar: Die liest
+# dev-ports bei jedem Aufruf selbst, fest eingetragen stuenden sie doppelt.
 printConfigExample() {
-    local _DETECTED=""
-    if [[ -f "${PROCFILE}" ]]; then
-        _DETECTED="$(grep -oE -- '--port[ =]+[0-9]+' "${PROCFILE}" | grep -oE '[0-9]+' | sort -un | tr '\n' ' ' || true)"
-        _DETECTED="${_DETECTED% }"
-    fi
+    local _DETECTED
+    _DETECTED="$(procfilePorts | tr '\n' ' ')"
+    _DETECTED="${_DETECTED% }"
 
     cat <<EOF
 #!/usr/bin/env bash
@@ -136,21 +144,30 @@ printConfigExample() {
 # Anlegen/aktualisieren:  ${APPNAME} --example > ${CONFIG_DISPLAY}
 # shellcheck disable=SC2034  # von dev-ports.sh gesourct
 
-# Ports, die \`make dev-up\` oeffnet. Aus ${PROCFILE} erkannt: ${_DETECTED:-keine}
-# Ports aus App-Konfigurationen (z.B. Vite) bei Bedarf ergaenzen.
-PORTS=(${_DETECTED})
+# Ports aus ${PROCFILE} (\`--port N\`) liest ${APPNAME} bei jedem Aufruf selbst: ${_DETECTED:-keine}
+# Hier nur Ports eintragen, die dort nicht stehen, etwa aus einer App-Konfiguration (Vite).
+PORTS=()
 EOF
 }
 
-# Laedt die Config und prueft die Pflichtwerte.
+# Laedt die Config, falls vorhanden, und fuehrt ihre Ports mit denen aus dem
+# Procfile.dev zusammen (sortiert, ohne Doppelte).
 #
 # Returns:
-#   0 bei Erfolg, 2 wenn die Datei fehlt, 3 wenn PORTS leer ist,
-#   4 bei einem ungueltigen Port
-loadConfig() {
-    [[ -f "${CONFIG_NAME}" ]] || return 2
-    # shellcheck source=/dev/null
-    . "${CONFIG_NAME}"
+#   0 bei Erfolg, 2 wenn eine per --config genannte Datei fehlt,
+#   3 wenn keine Quelle einen Port nennt, 4 bei einem ungueltigen Port
+loadPorts() {
+    if [[ -f "${CONFIG_NAME}" ]]; then
+        # shellcheck source=/dev/null
+        . "${CONFIG_NAME}"
+    elif [[ "${CONFIG_EXPLICIT}" == true ]]; then
+        return 2
+    fi
+    local _MERGED=()
+    mapfile -t _MERGED < <(
+        { procfilePorts; printf '%s\n' "${PORTS[@]+"${PORTS[@]}"}"; } | grep -v '^$' | sort -un || true
+    )
+    PORTS=("${_MERGED[@]+"${_MERGED[@]}"}")
     [[ ${#PORTS[@]} -gt 0 ]] || return 3
     local _PORT
     for _PORT in "${PORTS[@]}"; do
@@ -549,17 +566,17 @@ resolvePorts() {
         return 0
     fi
     local _RC=0
-    loadConfig || _RC=$?
+    loadPorts || _RC=$?
     local -r _CONFIG="$(themeEscape "${CONFIG_DISPLAY}")"
     local _MESSAGE
     case "${_RC}" in
         0) return 0 ;;
         2) _MESSAGE="${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}")." ;;
-        3) _MESSAGE="${_CONFIG} nennt keine Ports (PORTS ist leer)." ;;
-        4) _MESSAGE="${_CONFIG} enthaelt einen ungueltigen Port: $(themeEscape "${PORTS[*]}")" ;;
+        3) _MESSAGE="Keine Ports: weder ${PROCFILE} mit $(themeAccent "--port N" "${THEME_COLOR_DANGER}") noch PORTS in ${_CONFIG}." ;;
+        4) _MESSAGE="${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: $(themeEscape "${PORTS[*]}")" ;;
         *) _MESSAGE="${_CONFIG} laesst sich nicht laden (rc=${_RC})." ;;
     esac
-    # Naechster Schritt in eigener Zeile; --port N ersetzt die Config
+    # Naechster Schritt in eigener Zeile; --port N ersetzt Procfile und Config
     {
         echo
         printThemeStatus "✗" "${_MESSAGE} Config anlegen oder $(themeAccent "--port N" "${THEME_COLOR_DANGER}") angeben:" ERR
@@ -600,6 +617,7 @@ parseArgs() {
                 fi
                 CONFIG_NAME="$2"
                 CONFIG_DISPLAY="$2"
+                CONFIG_EXPLICIT=true
                 shift
                 ;;
             -e|--example) printConfigExample; exit 0 ;;
