@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.11.0+261118.1922.975db — 2026-11-18
+
+projecttools --help endet mit Hinweisen und Beispielaufrufen aus derselben Liste wie --skill
+
+### Features
+
+- --help endet mit Hinweisen aus derselben Liste wie --skill (T-74) (`6df21a3`)
+
 ## v0.10.0+261118.1906.15ee7 — 2026-11-18
 
 dev-ports liest Ports aus Procfile.dev und prüft sie vor dev-up; projecttools --skill beschreibt die Befehle für Agenten
