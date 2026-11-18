@@ -17,7 +17,7 @@ nennen dann diesen Namen.
 
 - [Aufruf](#aufruf)
 - [So geht `--kill` vor](#so-geht---kill-vor)
-- [Einbindung in `dev-down`](#einbindung-in-dev-down)
+- [Einbindung in `dev-up` und `dev-down`](#einbindung-in-dev-up-und-dev-down)
 - [Format `.dev-ports.conf.sh`](#format-dev-portsconfsh)
 
 ## Aufruf
@@ -27,6 +27,7 @@ Im Projekt-Root:
 ```bash
 dev-ports.sh --example > .dev-ports.conf.sh   # Ports aus Procfile.dev vorschlagen
 dev-ports.sh --status                          # ob und von wem die Ports belegt sind
+dev-ports.sh --check                           # vor dem Start: Exit 1, wenn ein Port belegt ist
 dev-ports.sh --kill --dry-run                  # zeigen, was beendet würde
 dev-ports.sh --kill                            # beenden und prüfen, dass die Ports frei sind
 dev-ports.sh --kill --port 8000                # nur ein Port, ohne Config
@@ -50,7 +51,9 @@ beendet“; Prozesse anderer Benutzer bleiben weiterhin unberührt.
 2. **Je Port die lauschenden Prozesse suchen** (`lsof`).
 3. **Nur eigene Prozesse beenden, deren Arbeitsverzeichnis im Projekt liegt.**  
    Andere, etwa Docker oder eine App aus einem anderen Projekt, werden
-   gemeldet und laufen weiter. `--any-dir` hebt die Projektgrenze auf;
+   gemeldet und laufen weiter. Ein Git-Worktree oder eigenes Repo unterhalb
+   des Projekts (`.git` als Datei oder Ordner) gilt als anderer Checkout:
+   Seine Vorschau beendet nur ein Aufruf dort. Das gilt auch für overmind. `--any-dir` hebt die Projektgrenze auf;
    Prozesse anderer Benutzer bleiben immer unberührt.
 4. **SIGTERM an Prozesse und Kindprozesse,** nach `--timeout` Sekunden
    (Vorgabe 5) SIGKILL.
@@ -59,15 +62,37 @@ beendet“; Prozesse anderer Benutzer bleiben weiterhin unberührt.
 
 [↑ Übersicht](#übersicht)
 
-## Einbindung in `dev-down`
+## Einbindung in `dev-up` und `dev-down`
+
+`--check` vor dem Start verhindert, dass eine App bei belegtem Port still auf
+einen anderen ausweicht und `dev-up` eine falsche Adresse nennt. Es beendet
+nichts und schaut nur auf die Ports. Mit overmind:
 
 ```make
+dev-up: ## Dev-Stack starten
+	@dev-ports --check
+	@overmind start -D -f Procfile.dev
+
 dev-down: ## Dev-Stack stoppen und Ports freigeben
 	-@overmind quit 2>/dev/null || true
 	@dev-ports --kill
 ```
 
-Ohne pipx-Paket steht dort `"$(PROJECT_TOOLS)/bash/dev-ports.sh" --kill`.
+Ohne overmind, etwa mit einem einzelnen Vite-Server, der seinen Port aus der
+eigenen Konfiguration nimmt, stehen die Ports in `.dev-ports.conf.sh`:
+
+```make
+dev-up: ## Dev-Server starten
+	@dev-ports --check
+	@npx vite
+
+dev-down: ## Dev-Server stoppen und Ports freigeben
+	@dev-ports --kill
+```
+
+Ohne pipx-Paket steht dort `"$(PROJECT_TOOLS)/bash/dev-ports.sh"` statt
+`dev-ports`. Ohne `Procfile.dev` und ohne `.overmind.sock` erwähnt die Ausgabe
+overmind nicht.
 
 Ein `pkill -f overmind` gehört nicht dazu: Es beendet overmind in allen
 Projekten.

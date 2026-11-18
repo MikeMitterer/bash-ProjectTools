@@ -14,17 +14,22 @@
 # dass jeder Port wirklich frei ist.
 #
 # Beendet werden nur Prozesse des eigenen Benutzers, deren Arbeitsverzeichnis
-# im aktuellen Projekt liegt. Fremde Lauscher — etwa Docker bei `make up` oder
-# eine App aus einem anderen Projekt — bleiben unberuehrt und werden gemeldet.
+# im aktuellen Projekt liegt. Fremde Lauscher — etwa Docker bei `make up`, eine
+# App aus einem anderen Projekt oder aus einem Git-Worktree unterhalb des
+# Projekts — bleiben unberuehrt und werden gemeldet.
+#
+# Mit --check prueft es vor dem Start nur, ob die Ports frei sind, und endet
+# sonst mit Exit-Code 1 — mit und ohne overmind.
 #
 # Die Ports kommen aus einer Config im aktuellen Verzeichnis (Projekt-Root).
 #
 # Verwendung:
-#   dev-ports.sh [--status] [--kill [--dry-run]] [--port <n>]
+#   dev-ports.sh [--status] [--check] [--kill [--dry-run]] [--port <n>]
 #   dev-ports.sh --example > .dev-ports.conf.sh   # Starter-Config anlegen
 #
 # Optionen:
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
+#   -C | --check           Vor dem Start: Exit 1, wenn ein Port belegt ist
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
 #   -p | --port N          Nur diesen Port (mehrfach moeglich, statt Config)
@@ -85,6 +90,7 @@ usage() {
     echo "Usage: ${APPNAME} [ options ]"
     printThemeHeading "Anzeigen"
     usageLine "-s | --status          " "Zeigen, ob und von wem die Ports belegt sind"
+    usageLine "-C | --check           " "Vor dem Start: Exit 1, wenn ein Port belegt ist"
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
@@ -97,6 +103,7 @@ usage() {
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
     printThemeHeading "Hints"
     printThemeValue "Belegung zeigen" "${APPNAME} --status"
+    printThemeValue "Vor dev-up" "${APPNAME} --check"
     printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
     printThemeValue "Ports freigeben" "${APPNAME} --kill"
     printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
@@ -206,12 +213,32 @@ processUid() {
     ps -o uid= -p "$1" 2>/dev/null | tr -d ' ' || true
 }
 
-# Prueft, ob ein Verzeichnis im Projekt liegt.
+# Gibt den Wurzelordner eines anderen Checkouts aus, wenn das Verzeichnis in
+# einem liegt: ein Git-Worktree oder eigenes Repo unterhalb des Projekts
+# (`.git` als Datei oder Ordner). Sonst gibt es nichts aus und liefert 1.
+#
+# Params:
+#   $1 - Verzeichnis
+otherCheckout() {
+    local _DIR="$1"
+    while [[ "${_DIR}" == "${PROJECT_DIR}/"* ]]; do
+        if [[ -e "${_DIR}/.git" ]]; then
+            printf '%s\n' "${_DIR}"
+            return 0
+        fi
+        _DIR="${_DIR%/*}"
+    done
+    return 1
+}
+
+# Prueft, ob ein Verzeichnis im Projekt liegt, aber nicht in einem anderen
+# Checkout darunter (Worktree): Dessen Dev-Stack gehoert nicht zu diesem.
 #
 # Params:
 #   $1 - Verzeichnis
 isInsideProject() {
-    [[ -n "$1" && ( "$1" == "${PROJECT_DIR}" || "$1" == "${PROJECT_DIR}/"* ) ]]
+    [[ -n "$1" && ( "$1" == "${PROJECT_DIR}" || "$1" == "${PROJECT_DIR}/"* ) ]] || return 1
+    ! otherCheckout "$1" >/dev/null
 }
 
 # Gibt alle Nachkommen eines Prozesses aus (Kinder zuerst, je Zeile eine PID).
@@ -297,8 +324,12 @@ describeProcess() {
     themeStyle "${_PID}" "${THEME_COLOR_VALUE}"
     printf '  %s  %s\n' "${_USER:-?}" "$(processCommand "${_PID}" | cut -c1-90)"
     printf '%s      ' "${THEME_INDENT_GROUP}"
+    local _CHECKOUT
     if [[ -n "${_WHERE}" ]]; then
         printf '%s\n' "${_WHERE}"
+    elif _CHECKOUT="$(otherCheckout "${_CWD}")"; then
+        themeStyle "anderer Checkout" "${THEME_COLOR_WARNING}"
+        printf ': %s\n' "${_CHECKOUT#"${PROJECT_DIR}"/}"
     else
         themeStyle "ausserhalb des Projekts" "${THEME_COLOR_WARNING}"
         printf ': %s\n' "${_CWD:-unbekannt}"
@@ -323,6 +354,47 @@ showPorts() {
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
         done
     done
+}
+
+# Prueft vor dem Start, ob alle Ports frei sind; beendet nichts. Braucht
+# weder overmind noch Procfile.dev: Es schaut nur auf die Ports.
+#
+# Returns:
+#   0 wenn alle Ports frei sind, 1 sonst
+checkPorts() {
+    local _BUSY=0 _OWN=0 _FOREIGN=0
+    local _PORT _PID _CWD
+    themeStyle "▶ Ports pruefen in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    echo
+    for _PORT in "${PORTS[@]}"; do
+        local _PIDS=()
+        mapfile -t _PIDS < <(listenerPids "${_PORT}")
+        if [[ ${#_PIDS[@]} -eq 0 ]]; then
+            printThemeStatus "✓" "${_PORT} frei" OK
+            continue
+        fi
+        _BUSY=1
+        printThemeStatus "✗" "${_PORT} belegt" ERR
+        for _PID in "${_PIDS[@]}"; do
+            _CWD="$(processCwd "${_PID}")"
+            describeProcess "${_PID}" "${_CWD}"
+            if isInsideProject "${_CWD}"; then _OWN=1; else _FOREIGN=1; fi
+        done
+    done
+    [[ "${_BUSY}" -eq 0 ]] && return 0
+    # Naechster Schritt in eigener Zeile, wie bei den anderen Fehlern
+    {
+        echo
+        if [[ "${_OWN}" -eq 1 ]]; then
+            printThemeStatus "✗" "Reste dieses Projekts belegen den Port. Beenden mit:" ERR
+            printThemeHint "${APPNAME} --kill"
+        fi
+        if [[ "${_FOREIGN}" -eq 1 ]]; then
+            printThemeStatus "✗" "Den Prozess dort beenden, wo er laeuft (Verzeichnis oben), oder den Port aendern." ERR
+        fi
+        echo
+    } >&2
+    return 1
 }
 
 # Gibt die PIDs von overmind und seinem tmux-Server aus, die zu diesem Projekt
@@ -368,12 +440,19 @@ PY
     [[ ${_RC} -eq 1 ]]
 }
 
+# Prueft, ob das Projekt overmind nutzt (Procfile.dev oder dessen Socket).
+# Ohne overmind entfaellt die Zeile "overmind laeuft nicht"; gesucht und
+# beendet werden Reste trotzdem.
+usesOvermind() {
+    [[ -f "${PROCFILE}" || -e "${OVERMIND_SOCKET}" ]]
+}
+
 # Zeigt overmind-Reste dieses Projekts.
 showOvermind() {
     local _PIDS=()
     mapfile -t _PIDS < <(overmindPids)
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
-        printThemeStatus "✓" "overmind laeuft nicht" OK
+        usesOvermind && printThemeStatus "✓" "overmind laeuft nicht" OK
     else
         printThemeStatus "●" "overmind laeuft" WARN
         local _PID
@@ -397,7 +476,7 @@ releaseOvermind() {
     local _TARGETS=()
     local _PID
     if [[ ${#_PIDS[@]} -eq 0 ]]; then
-        printThemeStatus "✓" "overmind laeuft nicht" OK
+        usesOvermind && printThemeStatus "✓" "overmind laeuft nicht" OK
     else
         printThemeStatus "●" "overmind laeuft" WARN
         for _PID in "${_PIDS[@]}"; do
@@ -574,6 +653,7 @@ parseArgs() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -s|--status)  ACTION="status" ;;
+            -C|--check)   ACTION="check" ;;
             -k|--kill)    ACTION="kill" ;;
             -n|--dry-run) DRY_RUN=true ;;
             -a|--any-dir) ANY_DIR=true ;;
@@ -617,7 +697,7 @@ main() {
     fi
     parseArgs "$@"
     if [[ -z "${ACTION}" ]]; then
-        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
+        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
         usage
         exit 1
     fi
@@ -630,6 +710,7 @@ main() {
 
     case "${ACTION}" in
         status) showPorts ;;
+        check)  checkPorts ;;
         kill)   releaseAll ;;
     esac
 }
