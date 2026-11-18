@@ -270,6 +270,46 @@ testKillBeendetLauscherSamtKind() {
     assertThat "--kill: Port frei" isFree "${_PORT}"
     assertThat "--kill: Lauscher beendet" isDead "${_LISTENER}"
     assertThat "--kill: Kindprozess beendet" isDead "${_CHILD}"
+    assertThat "--kill ohne Procfile.dev: kein overmind-Schritt in der Ausgabe" outputLacks "overmind"
+    teardownFixture
+}
+
+# --check beendet nichts und meldet einen belegten Port mit Exit 1; mit
+# --port N braucht es weder overmind noch Procfile.dev noch Config.
+testCheckMeldetBelegtenPort() {
+    setupFixture
+    local -r _PORT="$(freePort)"
+    runScript --check --port "${_PORT}"
+    assertThat "--check frei: Exit 0" exitCodeIs 0
+    assertThat "--check frei: Port als frei" outputContains "${_PORT} frei"
+
+    startListener "${FIXTURE}/project" "${_PORT}"
+    runScript --check --port "${_PORT}"
+    assertThat "--check belegt: Exit 1" exitCodeIs 1
+    assertThat "--check belegt: nennt den Prozess" outputContains "PID ${STARTED_PID}"
+    assertThat "--check belegt: naechster Schritt --kill" outputContains "--kill"
+    assertThat "--check belegt: beendet nichts" isAlive "${STARTED_PID}"
+    assertThat "--check: kein overmind-Schritt" outputLacks "overmind"
+    teardownFixture
+}
+
+# Ein Worktree unter dem Projekt ist ein eigener Checkout: Seine Prozesse
+# gehoeren nicht zum Hauptcheckout und bleiben bei --kill unberuehrt.
+testWorktreeProzessBleibtUnberuehrt() {
+    setupFixture
+    local -r _PORT="$(freePort)"
+    local -r _GIT=(git -c user.name=Test -c user.email=test@example.invalid -C "${FIXTURE}/project")
+    "${_GIT[@]}" init -q
+    "${_GIT[@]}" commit -q --allow-empty -m init
+    "${_GIT[@]}" worktree add -q .worktrees/wt
+    startFakeOvermind "${FIXTURE}/project/.worktrees/wt" "tmux -C -L overmind-wt-abc new -s wt"
+    local -r _TMUX="${STARTED_PID}"
+    startListener "${FIXTURE}/project/.worktrees/wt" "${_PORT}"
+    runScript --kill --port "${_PORT}"
+    assertThat "Worktree: Exit 1" exitCodeIs 1
+    assertThat "Worktree: Prozess lebt" isAlive "${STARTED_PID}"
+    assertThat "Worktree: als anderer Checkout gemeldet" outputContains "anderer Checkout"
+    assertThat "Worktree: overmind dort lebt" isAlive "${_TMUX}"
     teardownFixture
 }
 
@@ -492,6 +532,8 @@ runAll() {
     testProcfileUndConfigZusammen
     testShowNenntFreienUndBelegtenPort
     testKillBeendetLauscherSamtKind
+    testCheckMeldetBelegtenPort
+    testWorktreeProzessBleibtUnberuehrt
     testDryRunBeendetNichts
     testFremdesVerzeichnisBleibtUnberuehrt
     testSigtermIgnoriertFolgtSigkill
