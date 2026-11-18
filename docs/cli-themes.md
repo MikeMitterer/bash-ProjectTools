@@ -36,4 +36,5 @@ Abstände bleiben.
 
 Python verwendet `from projecttools.ui.colors import HelpFormatter, Theme`; der
 Formatter liest die Optionen aus argparse. `Theme().line(label, description)`
-formatiert eine einzelne Zeile, `Theme().heading(text)` eine Überschrift.
+formatiert eine einzelne Zeile, `Theme().heading(text)` eine Überschrift;
+`role="VALUE"` färbt die rechte Spalte wie `printThemeValue` (Hinweise).
