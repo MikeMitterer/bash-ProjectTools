@@ -85,16 +85,32 @@ COMMANDS = {
     ),
 }
 
-# Typische Aufrufe für --skill: vollständig, im Projekt-Root lauffähig, --dry-run vor ändernd.
-SKILL_EXAMPLES = (
-    ("dev-ports --status", "wer belegt die Ports des Dev-Stacks"),
-    ("dev-ports --check", "vor dem Start: Exit 1, wenn ein Port belegt ist"),
-    ("dev-ports --kill --dry-run", "zeigen, was beendet würde"),
-    ("repo-status --show", "Git-Status aller Repos im Workspace"),
-    ("docs-check --run", "Doku gegen das Projekt prüfen"),
-    ("changelog --dry-run", "Changelog-Vorschau, schreibt nichts"),
-    ('tag-version minor --message "<kurztext>"', "Version heben und lokal taggen"),
-    ("repo-info --release-tag", "letzter Release-Tag"),
+@dataclass(frozen=True)
+class Example:
+    """Typischer Aufruf: hint als Zweck in den Hinweisen von --help (passt in die
+    Bezeichnungsspalte des Themes), comment als Kommentar unter Beispiele in --skill."""
+
+    hint: str
+    call: str
+    comment: str
+
+
+# Eine Liste für --help und --skill: vollständig, im Projekt-Root lauffähig, --dry-run vor ändernd.
+EXAMPLES = (
+    Example("Ports-Belegung zeigen", "dev-ports --status", "wer belegt die Ports des Dev-Stacks"),
+    Example(
+        "Ports vor dev-up", "dev-ports --check", "vor dem Start: Exit 1, wenn ein Port belegt ist"
+    ),
+    Example("Freigabe ansehen", "dev-ports --kill --dry-run", "zeigen, was beendet würde"),
+    Example("Status aller Repos", "repo-status --show", "Git-Status aller Repos im Workspace"),
+    Example("Doku prüfen", "docs-check --run", "Doku gegen das Projekt prüfen"),
+    Example("Changelog-Vorschau", "changelog --dry-run", "Changelog-Vorschau, schreibt nichts"),
+    Example(
+        "Release taggen",
+        'tag-version minor --message "<kurztext>"',
+        "Version heben und lokal taggen",
+    ),
+    Example("Letzter Release-Tag", "repo-info --release-tag", "letzter Release-Tag"),
 )
 
 
@@ -210,9 +226,9 @@ def skill_text() -> str:
         f"- `{name}` ({command.effect}): {command.summary}. Wann: {command.when}."
         for name, command in COMMANDS.items()
     ]
-    width = max(len(call) for call, _ in SKILL_EXAMPLES)
+    width = max(len(example.call) for example in EXAMPLES)
     lines += ["", "## Beispiele", "", "```sh"]
-    lines += [f"{call.ljust(width)}  # {comment}" for call, comment in SKILL_EXAMPLES]
+    lines += [f"{example.call.ljust(width)}  # {example.comment}" for example in EXAMPLES]
     lines += [
         "```",
         "",
@@ -234,24 +250,28 @@ def changelog() -> int:
 
 
 class OverviewParser(argparse.ArgumentParser):
-    """Hilfe mit einer Zeile je Befehl aus COMMANDS, im Layout von changelog."""
+    """Hilfe mit einer Zeile je Befehl aus COMMANDS und Hinweisen aus EXAMPLES,
+    im Layout von changelog."""
 
     def format_help(self) -> str:
         theme = Theme()
         formatter = self._get_formatter()
+
+        def add_rows(title: str, rows: list[str]) -> None:
+            # Eigener Abschnitt über denselben Weg wie die Optionen: gleiche Überschrift.
+            formatter.start_section(title)
+            formatter._add_item(lambda: "".join(rows), [])
+            formatter.end_section()
+
         formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
         formatter.add_text(self.description)
-        # Eigener Abschnitt über denselben Weg wie die Optionen: gleiche Überschrift.
-        formatter.start_section("Befehle")
-        formatter._add_item(
-            lambda: "".join(theme.line(name, entry.summary) for name, entry in COMMANDS.items()),
-            [],
-        )
-        formatter.end_section()
+        add_rows("Befehle", [theme.line(name, entry.summary) for name, entry in COMMANDS.items()])
         for group in self._action_groups:
             formatter.start_section(group.title)
             formatter.add_arguments(group._group_actions)
             formatter.end_section()
+        # Wert in der Rolle VALUE wie printThemeValue unter „Hints“ der Bash-Werkzeuge.
+        add_rows("Hinweise", [theme.line(e.hint, e.call, role="VALUE") for e in EXAMPLES])
         # Jede Ausgabe endet mit einer Leerzeile (code-conventions).
         return "\n" + formatter.format_help() + "\n"
 

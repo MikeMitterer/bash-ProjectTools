@@ -80,15 +80,18 @@ class Theme:
         styled = self.style(text, "GROUP", stream)
         return "\n" * self.group_spacing + self.indent_group + styled + "\n"
 
-    def line(self, label: str, description: str, stream: TextIO | None = None) -> str:
-        """Zwei Spalten wie themeLine und usageLine in BashLib, mit Zeilenende."""
+    def line(
+        self, label: str, description: str, stream: TextIO | None = None, role: str = "DESC"
+    ) -> str:
+        """Zwei Spalten wie themeLine und usageLine in BashLib, mit Zeilenende; role
+        färbt die rechte Spalte (VALUE wie printThemeValue)."""
         prefix = self.indent_target + self.style(label, "TARGET", stream)
         length = len(plain(label))
         if length > self.width_target:
             prefix += "\n" + " " * self.description_column
         else:
             prefix += " " * (self.width_target - length + self.column_gap)
-        return prefix + self.style(description, "DESC", stream) + "\n"
+        return prefix + self.style(description, role, stream) + "\n"
 
 
 class HelpFormatter(argparse.RawDescriptionHelpFormatter):

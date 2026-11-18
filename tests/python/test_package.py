@@ -234,6 +234,22 @@ def test_skill_describes_each_command_for_agents(installed: Path, tmp_path: Path
     assert list(tmp_path.iterdir()) == []
 
 
+def test_help_hints_and_skill_share_examples(installed: Path, tmp_path: Path) -> None:
+    """--help endet mit „Hinweise“: je Beispiel aus --skill eine Zeile Zweck und Aufruf."""
+    help_text = run(installed, "projecttools", cwd=tmp_path, NO_COLOR="1", COLUMNS="60").stdout
+    skill = run(installed, "projecttools", "--skill", cwd=tmp_path).stdout
+    block = skill.split("```sh\n", 1)[1].split("```", 1)[0]
+    calls = [line.split("  # ", 1)[0].rstrip() for line in block.splitlines()]
+    assert len(calls) >= 5, block
+    heading, _, rows = help_text.rstrip("\n").rpartition("Hinweise:\n")
+    assert heading, help_text
+    rows = rows.splitlines()
+    assert len(rows) == len(calls), rows
+    for row, call in zip(rows, calls):
+        # Zweck und Aufruf in einer Zeile: kein Zweck bricht in der Bezeichnungsspalte um.
+        assert re.fullmatch(rf"\s+\S.*?\S\s{{2,}}{re.escape(call)}", row), row
+
+
 def color_environment(**env: str) -> dict[str, str]:
     """Umgebung wie bei run, aber ohne Farbschalter und Theme-Werte der Shell."""
     environment = {
