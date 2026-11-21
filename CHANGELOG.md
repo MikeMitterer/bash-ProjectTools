@@ -2,6 +2,30 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.12.0+261121.2308.3755c — 2026-11-21
+
+dev-ports liest Ports ohne Config aus Procfile.dev (--port, PORT=) und der Vite-Konfiguration, gibt sie benannt aus (--list, --port-of) und zeigt mit --all alle offenen Ports samt Anwendung; docs-check erkennt Anker mit Unterstrich, Make-Includes über Variablen und pydantic-Settings; .docs-check.ack bleibt versioniert
+
+### Features
+
+- --list gibt die Ports fuer Makefiles aus (T-76, Zwischenstand) (`db4a3b3`)
+- benannte Ports mit --list und --port-of NAME (T-76) (`2d9f868`)
+- Ports ohne Config aus Procfile (PORT=) und Vite-Konfiguration (T-77) (`b5ab8f1`)
+- --all zeigt alle offenen Ports samt Anwendung (T-79) (`8c867f9`)
+
+### Fixes
+
+- Anker mit \_, Make-Einbindung über Variable, pydantic-Settings (T-75) (`36510ee`)
+- Name mit zwei Ports nennt die Fundstellen statt --example (T-76) (`a9c659d`)
+- .docs-check.ack wieder versioniert statt ignoriert (T-78) (`1c8da7a`)
+- verwaiste Quittung fuer development.md entfernt (T-78) (`069facf`)
+- aeusserster server-Block der Vite-Konfiguration zaehlt, nicht test.server (T-77) (`ef97c47`)
+- --kill --port beendet overmind des Projekts nicht mehr (T-79) (`dd00598`)
+
+### Documentation
+
+- Meldung bei einem Namen mit zwei Ports (T-76) (`f226f99`)
+
 ## v0.11.0+261118.1922.975db — 2026-11-18
 
 projecttools --help endet mit Hinweisen und Beispielaufrufen aus derselben Liste wie --skill
