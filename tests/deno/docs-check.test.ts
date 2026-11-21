@@ -1223,6 +1223,93 @@ Deno.test("make NAME* mit Einbindung über Variable bleibt ein Hinweis", () => {
   Deno.removeSync(repo, { recursive: true });
 });
 
+/** Kleines Repo aus Pfad → Inhalt, alles versioniert. */
+function smallRepo(prefix: string, files: Record<string, string>): string {
+  const repo = Deno.makeTempDirSync({ prefix: `docs-check-${prefix}-` });
+  for (const [path, content] of Object.entries(files)) write(repo, path, content);
+  const git = (...args: string[]) =>
+    new Deno.Command("git", { args: ["-C", repo, ...args] }).outputSync();
+  git("init", "-q");
+  git("add", "-A");
+  return repo;
+}
+
+Deno.test("Anker wie GitHub: _ im Code und im Wort bleibt, Betonung fällt weg", () => {
+  const repo = smallRepo("anchor", {
+    "README.md":
+      "# App\n\n## Identität: `listing_id` für Maschinen\n\n## _Betont_ und snake_case\n\n" +
+      "[a](#identität-listing_id-für-maschinen) [b](#betont-und-snake_case) [c](#fehlt_hier)\n",
+  });
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(!result.output.includes("#identität-listing_id"), `Anker mit _ gilt:\n${result.output}`);
+  assert(
+    !result.output.includes("#betont-und-snake_case"),
+    `Betonung fällt weg:\n${result.output}`,
+  );
+  assert(lineFor(result.output, "#fehlt_hier").includes("Problem"), result.output);
+  Deno.removeSync(repo, { recursive: true });
+});
+
+Deno.test("make: Einbindung über Variable mit Vorgabe im selben Makefile wird aufgelöst", () => {
+  const repo = smallRepo("make-var", {
+    "Makefile": "LIB ?= lib\n-include ${LIB}/extra.mk\n\nown:\n\techo own\n",
+    "lib/extra.mk": "extra:\n\techo extra\n",
+    "README.md": "# App\n\n`make own`, `make extra` und `make no-such-target`.\n",
+  });
+  const result = run("--root", repo, `${repo}/README.md`);
+  assert(
+    !result.output.includes("`make extra`"),
+    `extra kommt aus lib/extra.mk:\n${result.output}`,
+  );
+  assert(
+    lineFor(result.output, "`make no-such-target`").includes("Problem"),
+    `Variable aufgelöst: unbekanntes Target ist ein Problem:\n${result.output}`,
+  );
+  assert(result.code === 1, `Exit-Code ${result.code}:\n${result.output}`);
+  Deno.removeSync(repo, { recursive: true });
+});
+
+Deno.test("pydantic BaseSettings: Felder gelten als gelesene Variablen, mit env_prefix", () => {
+  const repo = smallRepo("pydantic", {
+    "app/config.py": [
+      "from pydantic_settings import BaseSettings, SettingsConfigDict",
+      "",
+      "",
+      "class Settings(BaseSettings):",
+      '    """Einstellungen.',
+      "",
+      "    Note: aus der Umgebung.",
+      '    """',
+      '    model_config = SettingsConfigDict(env_prefix="APP_")',
+      "",
+      '    host: str = "localhost"',
+      "    db_url: str",
+      "",
+      "    def url(self) -> str:",
+      "        value: str = self.host",
+      "        return value",
+      "",
+      "",
+      "class Plain:",
+      "    other: str",
+      "",
+    ].join("\n"),
+    "docs/config.md": "# Config\n\n`APP_HOST` setzt den Host.\n",
+    "README.md": "# App\n\n`APP_DB_URL` und `APP_UNKNOWN`.\n",
+  });
+  const variables = run("--root", repo, "--code-variables", "app", `${repo}/docs/config.md`);
+  const out = variables.output;
+  assert(lineFor(out, "APP_HOST").includes("dokumentiert in docs/config.md"), out);
+  assert(lineFor(out, "APP_DB_URL").includes("in keinem Dokument genannt"), out);
+  for (const name of ["NOTE", "MODEL_CONFIG", "VALUE", "APP_VALUE", "OTHER"]) {
+    assert(!new RegExp(`\\b${name}\\b`).test(out), `${name} ist kein Settings-Feld:\n${out}`);
+  }
+  const readme = run("--root", repo, `${repo}/README.md`);
+  assert(!lineFor(readme.output, "APP_DB_URL"), `APP_DB_URL ist bekannt:\n${readme.output}`);
+  assert(lineFor(readme.output, "APP_UNKNOWN").includes("Hinweis"), readme.output);
+  Deno.removeSync(repo, { recursive: true });
+});
+
 Deno.test("Aufräumen", () => {
   Deno.removeSync(root, { recursive: true });
 });
