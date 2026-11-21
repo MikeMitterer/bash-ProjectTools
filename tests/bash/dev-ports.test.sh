@@ -174,11 +174,65 @@ testOhneArgumentKommtHilfe() {
     teardownFixture
 }
 
+# Ohne Port nennt der naechste Schritt das Procfile, keine neue Config.
 testOhneConfigKommtTipp() {
     setupFixture
     runScript --status
     assertThat "ohne Procfile und Config: Exit 1" exitCodeIs 1
-    assertThat "ohne Procfile und Config: Tipp auf --example" outputContains "--example"
+    assertThat "ohne Procfile und Config: Tipp auf Procfile.dev" outputContains "Procfile.dev"
+    assertThat "ohne Procfile und Config: Tipp auf PORT=N" outputContains "PORT=N"
+    assertThat "ohne Procfile und Config: Tipp auf server.port" outputContains "server.port"
+    assertThat "ohne Procfile und Config: keine Config empfohlen" outputLacks "--example"
+    teardownFixture
+}
+
+# Ohne Config: Ports aus `--port N`, `PORT=N` (auch nach env) und server.port
+# der Vite-Konfiguration im Ordner des Prozesses, benannt nach dem Prozess.
+# Aufbau wie StockPortfolio; auskommentierte Ports, Proxy-Ziele, hmr- und
+# preview-Ports zaehlen nicht, ein --port in der Zeile geht Vite vor.
+testPortsOhneConfigAusProcfileUndVite() {
+    setupFixture
+    local -r _P="${FIXTURE}/project"
+    mkdir -p "${_P}/frontend" "${_P}/api" "${_P}/docs" "${_P}/stub"
+    # shellcheck disable=SC2016  # Procfile-Text: $STUB_PORT bleibt eine Variable
+    printf '%s\n' \
+        'frontend: npm run dev --prefix frontend' \
+        'api: env STOCKPORTFOLIO_PUBLIC_ORIGIN=http://localhost:5175 PORT=8080 npm run dev --prefix api' \
+        'docs: cd docs && npx vite --port 6006' \
+        'stub: cd stub && npx vite --port "$STUB_PORT"' >"${_P}/Procfile.dev"
+    printf '{ "scripts": { "dev": "vite --config vite.config.ts" } }\n' >"${_P}/frontend/package.json"
+    cat >"${_P}/frontend/vite.config.ts" <<'EOF'
+import { defineConfig } from 'vite'
+export default defineConfig({
+  plugins: [{ name: 'x', configureServer(server) { return { port: 1 } } }],
+  test: { server: { deps: { inline: ['x'] }, port: 2 } },
+  server: {
+    // port: 5173,
+    /* port: 5174, */
+    proxy: { '/api': 'http://127.0.0.1:8080' },
+    hmr: { port: 24678 },
+    port: 5175,
+    strictPort: true,
+  },
+  preview: { port: 4175 },
+})
+EOF
+    printf '{ "scripts": { "dev": "node src/index.js" } }\n' >"${_P}/api/package.json"
+    printf 'export default { server: { port: 5180 } }\n' >"${_P}/docs/vite.config.js"
+    printf 'export default { server: { port: 5190 } }\n' >"${_P}/stub/vite.config.mjs"
+    runScript --list
+    assertThat "ohne Config: Exit 0" exitCodeIs 0
+    assertThat "ohne Config: Vite, PORT= nach env und --port vor Vite" \
+        [ "${OUTPUT}" == $'frontend 5175\ndocs 6006\napi 8080' ]
+    runScript --check
+    assertThat "ohne Config: --check prueft dieselben Ports" outputContains "5175 frei"
+    assertThat "ohne Config: --check auch PORT=" outputContains "8080 frei"
+
+    rm "${_P}/Procfile.dev"
+    printf 'export default { server: { port: 5199 } }\n' >"${_P}/vite.config.ts"
+    runScript --list
+    assertThat "ohne Procfile: server.port der Vite-Konfiguration im Root als vite" \
+        [ "${OUTPUT}" == "vite 5199" ]
     teardownFixture
 }
 
@@ -581,7 +635,7 @@ testListUndPortOfNennenBenanntePorts() {
     callScript --list
     assertThat "--list ohne Ports: Exit 1" exitCodeIs 1
     assertThat "--list ohne Ports: stdout leer" [ -z "${_STDOUT}" ]
-    assertThat "--list ohne Ports: naechster Schritt auf stderr" grep -q -- "--example" "${_ERR}"
+    assertThat "--list ohne Ports: naechster Schritt auf stderr" grep -q -- "Procfile.dev" "${_ERR}"
     unset -f callScript
     teardownFixture
 }
@@ -591,6 +645,7 @@ runAll() {
     echo -e "${CYAN}▶ ${APPNAME}${NC}"
     testOhneArgumentKommtHilfe
     testOhneConfigKommtTipp
+    testPortsOhneConfigAusProcfileUndVite
     testBeispielConfigNenntProcfilePortsNurAlsKommentar
     testPortAusProcfileOhneConfig
     testProcfileUndConfigZusammen

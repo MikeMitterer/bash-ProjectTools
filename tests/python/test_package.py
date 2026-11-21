@@ -472,15 +472,21 @@ def test_command_matches_script(
 
 
 @pytest.mark.parametrize(
-    ("command", "arguments"), [("dev-ports", "--kill"), ("pkg-link", "--status")]
+    ("command", "arguments", "hint"),
+    [
+        # dev-ports braucht keine Config: Der Tipp nennt das Procfile (T-77).
+        ("dev-ports", "--kill", "Procfile.dev"),
+        ("pkg-link", "--status", "pkg-link --example"),
+    ],
 )
 def test_hint_without_config_names_the_command(
-    package: Path, command: str, arguments: str, tmp_path: Path
+    package: Path, command: str, arguments: str, hint: str, tmp_path: Path
 ) -> None:
-    """Der Tipp nennt den Befehl, den man aufrufen kann, nicht das Skript mit .sh."""
+    """Der Tipp nennt den nächsten Schritt mit dem Befehl, den man aufrufen kann,
+    nicht das Skript mit .sh."""
     result = run(package, command, arguments, cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode != 0
-    assert f"{command} --example" in result.stderr
+    assert hint in result.stderr
     assert f"{command}.sh" not in result.stdout + result.stderr
 
 

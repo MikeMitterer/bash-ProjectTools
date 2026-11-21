@@ -43,7 +43,7 @@ diesen Skripten.
 | [`repo-status.sh`](docs/tools/repo-status.md) | `repo-status` | Git-Status aller Workspace-Repos als Tabelle, dazu offene Blocker-Issues | `.repo-status.conf.sh` |
 | [`docs-check.sh`](docs/tools/docs-check.md) | `docs-check` | Nutzerdoku gegen das Projekt prüfen: Links, Anker, Befehle, Variablen, verbotene Begriffe, Screenshots, abhängige Dateien | `.docs-check.conf.sh` |
 | [`repo-info.sh`](docs/tools/repo-info.md) | `repo-info` | https-Adresse des origin und letzten Release-Tag ausgeben, für `make hints` | Optionen |
-| [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks anzeigen, für Makefiles benannt ausgeben und samt Prozessen freigeben | `.dev-ports.conf.sh` |
+| [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks anzeigen, für Makefiles benannt ausgeben und samt Prozessen freigeben | `Procfile.dev`, Vite-Konfiguration |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
 | [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.tag-version.conf.sh` (optional) |
