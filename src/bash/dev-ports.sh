@@ -21,18 +21,22 @@
 # Mit --check prueft es vor dem Start nur, ob die Ports frei sind, und endet
 # sonst mit Exit-Code 1 — mit und ohne overmind.
 #
+# Mit --list gibt es nur die Ports aus, einen je Zeile, ohne Farben: So
+# uebernimmt ein Makefile sie, statt Procfile.dev und Config selbst zu lesen.
+#
 # Die Ports liest es bei jedem Aufruf aus dem Procfile.dev (`--port N`) im
 # aktuellen Verzeichnis (Projekt-Root). Weitere Ports, etwa aus einer
 # App-Konfiguration, und die Ports von Projekten ohne Procfile.dev nennt die
 # Config dort. Beide Quellen gelten zusammen.
 #
 # Verwendung:
-#   dev-ports.sh [--status] [--check] [--kill [--dry-run]] [--port <n>]
+#   dev-ports.sh [--status] [--check] [--list] [--kill [--dry-run]] [--port <n>]
 #   dev-ports.sh --example > .dev-ports.conf.sh   # Starter-Config anlegen
 #
 # Optionen:
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
 #   -C | --check           Vor dem Start: Exit 1, wenn ein Port belegt ist
+#   -l | --list            Nur die Ports ausgeben, einer je Zeile (fuer Makefiles)
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
 #   -p | --port N          Nur diesen Port (mehrfach, ersetzt Procfile/Config)
@@ -95,6 +99,7 @@ usage() {
     printThemeHeading "Anzeigen"
     usageLine "-s | --status          " "Zeigen, ob und von wem die Ports belegt sind"
     usageLine "-C | --check           " "Vor dem Start: Exit 1, wenn ein Port belegt ist"
+    usageLine "-l | --list            " "Nur die Ports ausgeben, einer je Zeile (fuer Makefiles)"
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
@@ -108,6 +113,7 @@ usage() {
     printThemeHeading "Hints"
     printThemeValue "Belegung zeigen" "${APPNAME} --status"
     printThemeValue "Vor dev-up" "${APPNAME} --check"
+    printThemeValue "Ports fuer Makefile" "${APPNAME} --list"
     printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
     printThemeValue "Ports freigeben" "${APPNAME} --kill"
     printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
@@ -671,6 +677,7 @@ parseArgs() {
         case "$1" in
             -s|--status)  ACTION="status" ;;
             -C|--check)   ACTION="check" ;;
+            -l|--list)    ACTION="list" ;;
             -k|--kill)    ACTION="kill" ;;
             -n|--dry-run) DRY_RUN=true ;;
             -a|--any-dir) ANY_DIR=true ;;
@@ -715,7 +722,7 @@ main() {
     fi
     parseArgs "$@"
     if [[ -z "${ACTION}" ]]; then
-        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
+        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}"), $(themeAccent --list "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
         usage
         exit 1
     fi
@@ -723,10 +730,12 @@ main() {
         printThemeStatus "✗" "--dry-run gilt nur mit --kill" ERR >&2
         exit 1
     fi
-    requireTools
+    # --list schaut keine Prozesse an und braucht lsof, pgrep und ps nicht.
+    [[ "${ACTION}" == "list" ]] || requireTools
     resolvePorts
 
     case "${ACTION}" in
+        list)   printf '%s\n' "${PORTS[@]}" ;;
         status) showPorts ;;
         check)  checkPorts ;;
         kill)   releaseAll ;;

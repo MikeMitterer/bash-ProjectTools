@@ -522,6 +522,44 @@ testPortAusConfig() {
     teardownFixture
 }
 
+# --list gibt fuer ein Makefile nur die Ports aus (stdout, einer je Zeile),
+# aus denselben Quellen wie --status: Procfile.dev, Config oder beide. Ohne
+# Ports bleibt stdout leer, der naechste Schritt steht auf stderr.
+testListGibtPortsFuerMakefileAus() {
+    setupFixture
+    local -r _ERR="${FIXTURE}/stderr"
+    local _STDOUT
+    listPorts() {
+        _STDOUT="$(cd "${FIXTURE}/project" && "${SCRIPT_UNDER_TEST}" --list 2>"${_ERR}")"
+        EXIT_CODE=$?
+        OUTPUT="stdout: ${_STDOUT}"$'\n'"stderr: $(cat "${_ERR}")"
+    }
+    printf '%s\n' \
+        'backend: uvicorn app:app --port 8000 --reload' \
+        'dashboard: npm run dev -- --port=5173' >"${FIXTURE}/project/Procfile.dev"
+    listPorts
+    assertThat "--list Procfile: Exit 0" exitCodeIs 0
+    assertThat "--list Procfile: nur die Ports, einer je Zeile" [ "${_STDOUT}" == $'5173\n8000' ]
+    assertThat "--list Procfile: stderr leer" [ ! -s "${_ERR}" ]
+
+    printf 'PORTS=(9000 8000)\n' >"${FIXTURE}/project/.dev-ports.conf.sh"
+    listPorts
+    assertThat "--list Procfile und Config: zusammen, ohne Doppelte" \
+        [ "${_STDOUT}" == $'5173\n8000\n9000' ]
+
+    rm "${FIXTURE}/project/Procfile.dev"
+    listPorts
+    assertThat "--list Config: nur ihre Ports" [ "${_STDOUT}" == $'8000\n9000' ]
+
+    rm "${FIXTURE}/project/.dev-ports.conf.sh"
+    listPorts
+    assertThat "--list ohne Ports: Exit 1" exitCodeIs 1
+    assertThat "--list ohne Ports: stdout leer" [ -z "${_STDOUT}" ]
+    assertThat "--list ohne Ports: naechster Schritt auf stderr" grep -q -- "--example" "${_ERR}"
+    unset -f listPorts
+    teardownFixture
+}
+
 runAll() {
     echo
     echo -e "${CYAN}▶ ${APPNAME}${NC}"
@@ -544,6 +582,7 @@ runAll() {
     testMehrfachaufrufGleichzeitig
     testBeendeterLauscherIstKeinFremderBenutzer
     testPortAusConfig
+    testListGibtPortsFuerMakefileAus
 
     echo
     if [[ ${TESTS_FAILED} -eq 0 ]]; then
