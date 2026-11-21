@@ -156,7 +156,7 @@ zusammen; ein Port, der in beiden steht, zählt einmal.
    aus der Umgebung.
 
 Nennen beide Quellen für denselben Namen verschiedene Ports, endet jeder
-Aufruf mit Exit-Code 1.
+Aufruf mit Exit-Code 1 und zeigt, wie man beide Stellen findet.
 
 Fehlt eine der beiden Dateien, reicht die andere. Nennt keine einen Port,
 endet der Aufruf mit Exit-Code 1 und nennt den nächsten Schritt. `--port N`
