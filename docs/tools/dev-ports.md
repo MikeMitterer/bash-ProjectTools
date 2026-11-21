@@ -6,8 +6,10 @@ Stürzt overmind oder eine App ab, belegen übrig gebliebene Prozesse die Ports
 weiter, etwa ein uvicorn-Reloader oder ein Vite-Prozess. `make dev-down`
 erreicht sie dann nicht mehr, und der nächste `make dev-up` scheitert mit
 „address in use“. `dev-ports.sh` zeigt, wer die Ports belegt, und beendet
-diese Prozesse samt Kindprozessen. Einem Makefile nennt es die Ports mit
-Namen, damit kein Projekt Procfile oder Config selbst lesen muss.
+diese Prozesse samt Kindprozessen. Die Ports liest es aus den Dateien, die
+der Dev-Stack ohnehin hat (`Procfile.dev`, Vite-Konfiguration); eine eigene
+Config braucht kein Projekt. Einem Makefile nennt es die Ports mit Namen,
+damit kein Projekt diese Dateien selbst lesen muss.
 
 Voraussetzung: `lsof` und BashLib; Farben und Abstände kommen über BashLib
 aus dem Theme von clitheme. Als pipx-Paket installiert heißt der Befehl
@@ -21,21 +23,20 @@ nennen dann diesen Namen.
 - [Einbindung in `dev-up` und `dev-down`](#einbindung-in-dev-up-und-dev-down)
 - [Ports im Makefile (`--port-of`)](#ports-im-makefile---port-of)
 - [Woher die Ports kommen](#woher-die-ports-kommen)
-- [Format `.dev-ports.conf.sh`](#format-dev-portsconfsh)
+- [Bestehende `.dev-ports.conf.sh`](#bestehende-dev-portsconfsh)
 
 ## Aufruf
 
 Im Projekt-Root:
 
 ```bash
-dev-ports.sh --example > .dev-ports.conf.sh   # Config für weitere Ports anlegen
-dev-ports.sh --status                          # ob und von wem die Ports belegt sind
-dev-ports.sh --check                           # vor dem Start: Exit 1, wenn ein Port belegt ist
-dev-ports.sh --list                            # Ports mit Namen: "NAME PORT" je Zeile
-dev-ports.sh --port-of backend                 # nur der Port von backend, für ein Makefile
-dev-ports.sh --kill --dry-run                  # zeigen, was beendet würde
-dev-ports.sh --kill                            # beenden und prüfen, dass die Ports frei sind
-dev-ports.sh --kill --port 8000                # nur dieser Port, ohne Procfile und Config
+dev-ports.sh --status            # ob und von wem die Ports belegt sind
+dev-ports.sh --check             # vor dem Start: Exit 1, wenn ein Port belegt ist
+dev-ports.sh --list              # Ports mit Namen: "NAME PORT" je Zeile
+dev-ports.sh --port-of backend   # nur der Port von backend, für ein Makefile
+dev-ports.sh --kill --dry-run    # zeigen, was beendet würde
+dev-ports.sh --kill              # beenden und prüfen, dass die Ports frei sind
+dev-ports.sh --kill --port 8000  # nur dieser Port statt der Ports des Projekts
 ```
 
 `--kill` lässt sich beliebig oft aufrufen, auch gleichzeitig. Ist nichts mehr
@@ -83,8 +84,8 @@ dev-down: ## Dev-Stack stoppen und Ports freigeben
 	@dev-ports --kill
 ```
 
-Ohne overmind, etwa mit einem einzelnen Vite-Server, der seinen Port aus der
-eigenen Konfiguration nimmt, stehen die Ports in `.dev-ports.conf.sh`:
+Ohne overmind, etwa mit einem einzelnen Vite-Server, nimmt dev-ports den Port
+aus `server.port` der Vite-Konfiguration im Projekt-Root (Name `vite`):
 
 ```make
 dev-up: ## Dev-Server starten
@@ -142,29 +143,37 @@ Namen aus Buchstaben, Ziffern und `-` sowie gültige Portnummern.
 
 ## Woher die Ports kommen
 
-dev-ports liest die Ports bei jedem Aufruf aus zwei Quellen und führt sie
-zusammen; ein Port, der in beiden steht, zählt einmal.
+dev-ports liest die Ports bei jedem Aufruf aus den Dateien, die den Port
+beim Start wirklich setzen. Ändert man ihn dort, gilt beim nächsten Aufruf
+der neue Port. Je Prozesszeile in `Procfile.dev` gilt die erste dieser
+Angaben:
 
-1. **`Procfile.dev`:** jeder Port, der dort als `--port N` oder `--port=N`
-   steht. Ändert man ihn dort, gilt beim nächsten Aufruf der neue Port. Der
-   Name des Ports ist der Prozessname der Zeile (`backend: … --port 8000`).
-2. **`.dev-ports.conf.sh`:** Ports, die nicht im Procfile stehen, etwa aus der
-   Konfiguration von Vite. Projekte ohne overmind und ohne `Procfile.dev`
-   nennen hier alle Ports. `<NAME>_PORT=N` gibt einem Port den Namen
-   (`BACKEND_PORT=8000` → `backend`), `PORTS=(…)` nennt Ports ohne Namen.
-   Es zählen nur Variablen, die die Config selbst setzt, nicht gleichnamige
-   aus der Umgebung.
+1. **`--port N` oder `--port=N`** in der Zeile
+   (`backend: uvicorn app:app --port 8000`). Steht dort eine Variable
+   (`--port "$PORT"`), kennt dev-ports den Port nicht und liest auch die
+   Vite-Konfiguration nicht, denn der Wert aus der Zeile gilt beim Start.
+2. **`PORT=N`** in der Zeile, auch nach `env`
+   (`api: env PORT=8080 node server.js`).
+3. **`server.port` der Vite-Konfiguration**, wenn die Zeile Vite startet:
+   Sie nennt `vite`, oder das npm-Script, das sie startet (`run NAME`),
+   beginnt in der `package.json` des Ordners mit `vite`. Gelesen wird `vite.config.ts` (auch `.mts`, `.js`, `.mjs`) im
+   Ordner aus `--prefix DIR` oder `cd DIR`, sonst im Projekt-Root. Es zählt
+   nur `port:` direkt im Block `server`, nicht in Kommentaren, Proxy-Zielen,
+   `hmr` oder `preview`. Ausgeführt wird die Konfiguration nicht.
 
-Nennen beide Quellen für denselben Namen verschiedene Ports, endet jeder
-Aufruf mit Exit-Code 1 und zeigt, wie man beide Stellen findet.
+Der Name des Ports ist der Prozessname der Zeile. Ohne `Procfile.dev` gilt
+`server.port` der Vite-Konfiguration im Projekt-Root, mit dem Namen `vite`.
 
-Fehlt eine der beiden Dateien, reicht die andere. Nennt keine einen Port,
-endet der Aufruf mit Exit-Code 1 und nennt den nächsten Schritt. `--port N`
-ersetzt beide Quellen.
+Nennt keine Datei einen Port, endet der Aufruf mit Exit-Code 1 und sagt, wo
+der Port hingehört: in die Zeile des Prozesses im `Procfile.dev` oder als
+`server.port` in die Vite-Konfiguration. `--port N` ersetzt alle Quellen.
 
 [↑ Übersicht](#übersicht)
 
-## Format `.dev-ports.conf.sh`
+## Bestehende `.dev-ports.conf.sh`
+
+Eine vorhandene Config gilt weiter und zusammen mit den Dateien oben; ein
+Port, der in beiden steht, zählt einmal. Neu anlegen muss sie kein Projekt.
 
 ```bash
 #!/usr/bin/env bash
@@ -174,12 +183,19 @@ BACKEND_PORT=8000
 PORTS=()
 ```
 
-Das Procfile kann die Ports von hier übernehmen, etwa
-`backend: bash -c '. ./.dev-ports.conf.sh && exec uvicorn app:app --port "$BACKEND_PORT"'`;
-dann stehen sie nur in der Config.
+`<NAME>_PORT=N` gibt einem Port den Namen (`BACKEND_PORT=8000` →
+`backend`), `PORTS=(…)` nennt Ports ohne Namen. Es zählen nur Variablen, die
+die Config selbst setzt, nicht gleichnamige aus der Umgebung. Nennen Config
+und Procfile für denselben Namen verschiedene Ports, endet jeder Aufruf mit
+Exit-Code 1 und zeigt, wie man beide Stellen findet.
 
-`--example` legt die Datei mit leerem `PORTS=()` an und nennt die Ports aus
-`Procfile.dev` nur als Kommentar. Ältere Configs, die diese Ports noch selbst
-aufzählen, gelten weiter; die doppelten Einträge lassen sich löschen.
+Ein Procfile, das seine Ports aus der Config übernimmt
+(`--port "$BACKEND_PORT"`), braucht sie weiter. Ohne Config schreibt man die
+Zahl direkt in die Zeile (`--port 8000`); danach lässt sich die Config
+löschen.
+
+`--example` ist veraltet. Es gibt eine Config mit leerem `PORTS=()` aus und
+nennt die gefundenen Ports nur als Kommentar; die Option bleibt, weil ältere
+Configs sie im Kopfkommentar nennen.
 
 [↑ Übersicht](#übersicht)

@@ -57,7 +57,8 @@ COMMANDS = {
         "liest, beendet",
         "Dev-Server scheitert mit „address in use“, Port vor `make dev-up` prüfen, "
         "`make dev-down` soll Ports samt Prozessen freigeben, ein Makefile braucht einen "
-        "Port (`--port-of NAME`)",
+        "Port (`--port-of NAME`); die Ports liest es ohne Config aus `Procfile.dev` "
+        "(`--port N`, `PORT=N`) und `server.port` der Vite-Konfiguration",
     ),
     "dockerhub-readme": Command(
         "Container-README nach Docker Hub übertragen",
@@ -239,7 +240,7 @@ def skill_text() -> str:
         "## Voraussetzungen",
         "",
         "- Einige Befehle lesen eine Config `.<befehl>.conf.sh` im Projekt-Root; eine gültige "
-        "Vorlage gibt `<befehl> --example` aus.",
+        "Vorlage gibt `<befehl> --example` aus. `dev-ports` braucht keine.",
     ]
     return "\n".join(lines) + "\n"
 
