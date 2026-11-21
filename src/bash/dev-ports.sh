@@ -25,16 +25,16 @@
 # ohne Farben und ohne Text darum: So uebernimmt ein Makefile sie, statt
 # Procfile.dev und Config selbst zu lesen.
 #
-# Die Ports liest es bei jedem Aufruf aus dem Procfile.dev (`--port N`) im
-# aktuellen Verzeichnis (Projekt-Root). Weitere Ports, etwa aus einer
-# App-Konfiguration, und die Ports von Projekten ohne Procfile.dev nennt die
-# Config dort. Beide Quellen gelten zusammen. Den Namen eines Ports liefert der
-# Prozessname im Procfile.dev (`backend: … --port 8000`) oder die Variable
-# <NAME>_PORT in der Config (`BACKEND_PORT=8000` → backend).
+# Die Ports liest es bei jedem Aufruf aus den Dateien, die der Dev-Stack
+# ohnehin hat, im aktuellen Verzeichnis (Projekt-Root): je Prozesszeile im
+# Procfile.dev `--port N`, sonst `PORT=N`, sonst server.port der
+# Vite-Konfiguration im Ordner, in dem die Zeile Vite startet. Der Name eines
+# Ports ist der Prozessname (`backend: … --port 8000`). Eine vorhandene Config
+# gilt weiter und zusammen mit dem Procfile (`BACKEND_PORT=8000` → backend);
+# neu anlegen muss sie kein Projekt.
 #
 # Verwendung:
 #   dev-ports.sh [--status] [--check] [--list] [--port-of NAME] [--kill [--dry-run]] [--port <n>]
-#   dev-ports.sh --example > .dev-ports.conf.sh   # Starter-Config anlegen
 #
 # Optionen:
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
@@ -47,7 +47,7 @@
 #   -a | --any-dir         Auch Prozesse ausserhalb des Projekts beenden
 #   -t | --timeout SEK     Wartezeit vor SIGKILL (Default: 5)
 #   -c | --config DATEI    Alternative Config-Datei (Default: ./.dev-ports.conf.sh)
-#   -e | --example         Gueltige Beispiel-Config auf stdout ausgeben
+#   -e | --example         Veraltet: Beispiel-Config ausgeben (Ports gehoeren ins Procfile.dev)
 #   -h | --help            Diese Hilfe anzeigen
 #------------------------------------------------------------------------------
 
@@ -111,13 +111,17 @@ usage() {
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
-    usageLine "-p | --port N          " "Nur diesen Port (mehrfach, ersetzt Procfile/Config)"
+    usageLine "-p | --port N          " "Nur diesen Port (mehrfach), statt der Ports des Projekts"
     usageLine "-a | --any-dir         " "Auch Prozesse ausserhalb des aktuellen Projekts beenden"
     usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
     printThemeHeading "Config / Help"
-    usageLine "-c | --config DATEI    " "Alternative Config-Datei (Default: $(themeEscape "${CONFIG_DISPLAY}"))"
-    usageLine "-e | --example         " "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
+    usageLine "-c | --config DATEI    " "Andere Config statt $(themeEscape "${CONFIG_DISPLAY}") (nur fuer bestehende)"
+    usageLine "-e | --example         " "Veraltet: Beispiel-Config ausgeben; Ports gehoeren ins Procfile.dev"
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
+    printThemeHeading "Woher die Ports kommen"
+    printThemeValue "Procfile.dev" "je Prozess --port N oder PORT=N in der Zeile"
+    printThemeValue "Vite" "server.port in vite.config.ts, wo der Prozess Vite startet (ohne Procfile.dev: im Projekt)"
+    printThemeValue "Name" "der Prozessname im Procfile.dev, etwa backend"
     printThemeHeading "Hints"
     printThemeValue "Belegung zeigen" "${APPNAME} --status"
     printThemeValue "Vor dev-up" "${APPNAME} --check"
@@ -126,7 +130,6 @@ usage() {
     printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
     printThemeValue "Ports freigeben" "${APPNAME} --kill"
     printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
-    printThemeValue "Config anlegen" "${APPNAME} --example > $(themeEscape "${CONFIG_DISPLAY}")"
     echo
 }
 
@@ -143,18 +146,141 @@ printNestedStatus() {
     printThemeStatus "$2" "$3" "$4"
 }
 
-# Gibt die Ports aus, die im Procfile.dev als `--port N` stehen (je Zeile
-# einer, sortiert, ohne Doppelte). Ohne Procfile.dev gibt es nichts aus.
-procfilePorts() {
-    [[ -f "${PROCFILE}" ]] || return 0
-    grep -oE -- '--port[ =]+[0-9]+' "${PROCFILE}" | grep -oE '[0-9]+' | sort -un || true
+# Gibt die Ports aus den Dateien des Dev-Stacks aus (je Zeile einer,
+# sortiert, ohne Doppelte).
+projectPorts() {
+    projectNamedPorts | awk '{ print $2 }' | sort -un
 }
 
-# Gibt die benannten Ports aus dem Procfile.dev aus: je Prozesszeile mit
-# `--port N` der Prozessname und der Port ("name port").
+# Gibt die benannten Ports aus den Dateien des Dev-Stacks aus ("name port"):
+# aus dem Procfile.dev, ohne Procfile.dev den server.port der
+# Vite-Konfiguration im Projekt-Root unter dem Namen vite.
+projectNamedPorts() {
+    if [[ -f "${PROCFILE}" ]]; then
+        procfileNamedPorts
+        return 0
+    fi
+    local _PORT
+    _PORT="$(viteServerPort .)"
+    [[ -n "${_PORT}" ]] && printf 'vite %s\n' "${_PORT}"
+    return 0
+}
+
+# Gibt die benannten Ports aus dem Procfile.dev aus: je Prozesszeile, die
+# einen Port setzt, der Prozessname und der Port ("name port").
 procfileNamedPorts() {
     [[ -f "${PROCFILE}" ]] || return 0
-    sed -nE 's/^([A-Za-z0-9_-]+):.*--port[ =]+([0-9]+).*/\1 \2/p' "${PROCFILE}"
+    local _LINE _PORT
+    while IFS= read -r _LINE || [[ -n "${_LINE}" ]]; do
+        [[ "${_LINE}" =~ ^([A-Za-z0-9_-]+):[[:space:]]*(.*)$ ]] || continue
+        local _NAME="${BASH_REMATCH[1]}"
+        _PORT="$(commandPort "${BASH_REMATCH[2]}")"
+        [[ -n "${_PORT}" ]] && printf '%s %s\n' "${_NAME}" "${_PORT}"
+    done <"${PROCFILE}"
+    return 0
+}
+
+# Gibt den Port aus, den eine Prozesszeile setzt; leer, wenn sie keinen nennt.
+# Reihenfolge wie beim Start: `--port N`, dann `PORT=N` in der Zeile, dann
+# server.port der Vite-Konfiguration. Steht `--port` mit einer Variablen da,
+# ist der Port hier nicht bekannt; die Vite-Konfiguration gilt dann nicht.
+#
+# Params:
+#   $1 - Befehl der Prozesszeile (ohne "name:")
+commandPort() {
+    local -r _COMMAND="$1"
+    local -r _FLAG='--port[ =]+([^[:space:]]+)'
+    local -r _ENV="(^|[[:space:]])PORT=[\"']?([0-9]+)[\"']?([[:space:]]|$)"
+    if [[ "${_COMMAND}" =~ ${_FLAG} ]]; then
+        local -r _VALUE="${BASH_REMATCH[1]}"
+        [[ "${_VALUE}" =~ ^[0-9]+$ ]] && printf '%s\n' "${_VALUE}"
+        return 0
+    fi
+    if [[ "${_COMMAND}" =~ ${_ENV} ]]; then
+        printf '%s\n' "${BASH_REMATCH[2]}"
+        return 0
+    fi
+    local _DIR
+    _DIR="$(viteDir "${_COMMAND}")" || return 0
+    viteServerPort "${_DIR}"
+}
+
+# Gibt den Ordner aus, in dem eine Prozesszeile Vite startet; Exit 1, wenn
+# sie kein Vite startet. Ordner: `--prefix DIR` (npm), sonst `cd DIR`, sonst
+# der Projekt-Root. Vite laeuft, wenn die Zeile `vite` nennt oder das per
+# `npm run NAME` gestartete Script in DIR/package.json mit `vite` beginnt.
+#
+# Params:
+#   $1 - Befehl der Prozesszeile
+viteDir() {
+    local -r _COMMAND="$1"
+    local -r _PREFIX='--prefix[ =]+([^[:space:];&|]+)'
+    local -r _CD='(^|[[:space:];&|])cd[[:space:]]+([^[:space:];&|]+)'
+    local -r _WORD='(^|[^A-Za-z0-9_-])vite([^A-Za-z0-9_-]|$)'
+    local -r _RUN='(^|[[:space:]])npm([[:space:]].*)?[[:space:]]run(-script)?[[:space:]]+([A-Za-z0-9:_.-]+)'
+    local _DIR="."
+    if [[ "${_COMMAND}" =~ ${_PREFIX} ]]; then
+        _DIR="${BASH_REMATCH[1]}"
+    elif [[ "${_COMMAND}" =~ ${_CD} ]]; then
+        _DIR="${BASH_REMATCH[2]}"
+    fi
+    _DIR="${_DIR//[\"\']/}"
+    if [[ ! "${_COMMAND}" =~ ${_WORD} ]]; then
+        [[ "${_COMMAND}" =~ ${_RUN} ]] || return 1
+        local -r _SCRIPT="${BASH_REMATCH[4]}"
+        grep -qE "\"${_SCRIPT}\"[[:space:]]*:[[:space:]]*\"vite([[:space:]]|\")" \
+            "${_DIR}/package.json" 2>/dev/null || return 1
+    fi
+    printf '%s\n' "${_DIR}"
+}
+
+# Gibt server.port aus der Vite-Konfiguration eines Ordners aus
+# (vite.config.ts, .mts, .js oder .mjs); leer, wenn dort keine Zahl steht.
+# Gelesen wird nur der Text, ausgefuehrt nichts: Zaehlt nur `port: N` direkt
+# im Block `server: { … }`, nicht in Kommentaren, Zeichenketten (Proxy-Ziele),
+# tieferen Bloecken (hmr) oder anderen Bloecken (preview).
+#
+# Params:
+#   $1 - Ordner
+viteServerPort() {
+    local _FILE
+    for _FILE in "$1"/vite.config.{ts,mts,js,mjs}; do
+        [[ -f "${_FILE}" ]] || continue
+        awk '
+            BEGIN { depth = 0; server = -1; inComment = 0 }
+            {
+                line = $0; n = length(line); i = 1
+                while (i <= n) {
+                    c = substr(line, i, 1); two = substr(line, i, 2)
+                    if (inComment) { if (two == "*/") { inComment = 0; i += 2 } else i++; continue }
+                    if (two == "/*") { inComment = 1; i += 2; continue }
+                    if (two == "//") break
+                    if (c == "\"" || c == "\047" || c == "`") {
+                        j = i + 1
+                        while (j <= n && substr(line, j, 1) != c) j += (substr(line, j, 1) == "\\") ? 2 : 1
+                        word = substr(line, i + 1, j - i - 1); key = ""; i = j + 1; continue
+                    }
+                    if (c ~ /[A-Za-z_$]/) {
+                        j = i
+                        while (j <= n && substr(line, j, 1) ~ /[A-Za-z0-9_$]/) j++
+                        word = substr(line, i, j - i); key = ""; i = j; continue
+                    }
+                    if (c ~ /[0-9]/) {
+                        j = i
+                        while (j <= n && substr(line, j, 1) ~ /[0-9]/) j++
+                        if (key == "port" && depth == server) { print substr(line, i, j - i); exit }
+                        word = ""; key = ""; i = j; continue
+                    }
+                    if (c == ":") { key = word; word = "" }
+                    else if (c == "{") { depth++; if (key == "server" && server == -1) server = depth; key = ""; word = "" }
+                    else if (c == "}") { if (depth == server) exit; depth--; key = ""; word = "" }
+                    else if (c !~ /[ \t\r]/) { key = ""; word = "" }
+                    i++
+                }
+            }
+        ' "${_FILE}"
+        return 0
+    done
 }
 
 # Gibt die Namen der Variablen <NAME>_PORT aus, die die Config selbst setzt
@@ -174,32 +300,32 @@ portName() {
     printf '%s\n' "${_NAME//_/-}"
 }
 
-# Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus.
+# Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus. Veraltet:
+# Die Ports liest dev-ports aus Procfile.dev und Vite-Konfiguration; die
+# Option bleibt, weil bestehende Configs sie im Kopfkommentar nennen.
 #
-# Die Ports aus dem Procfile.dev nennt sie nur als Kommentar: Die liest
-# dev-ports bei jedem Aufruf selbst, fest eingetragen stuenden sie doppelt.
+# Die gefundenen Ports nennt sie nur als Kommentar: fest eingetragen stuenden
+# sie doppelt.
 printConfigExample() {
     local _DETECTED
-    _DETECTED="$(procfilePorts | tr '\n' ' ')"
+    _DETECTED="$(projectPorts | tr '\n' ' ')"
     _DETECTED="${_DETECTED% }"
 
     cat <<EOF
 #!/usr/bin/env bash
 # Config fuer dev-ports.sh (ProjectTools) — wird gesourced, kein Custom-Parser.
-# .sh-Endung fuers IDE-Highlighting. Format-Doku: ProjectTools/docs/tools/dev-ports.md
-# Anlegen/aktualisieren:  ${APPNAME} --example > ${CONFIG_DISPLAY}
+# Veraltet: Ein Projekt braucht sie nicht. Format-Doku: ProjectTools/docs/tools/dev-ports.md
 # shellcheck disable=SC2034  # von dev-ports.sh gesourct
 
-# Ports aus ${PROCFILE} (\`--port N\`) liest ${APPNAME} bei jedem Aufruf selbst: ${_DETECTED:-keine}
-# Hier nur Ports eintragen, die dort nicht stehen, etwa aus einer App-Konfiguration (Vite).
-# Mit Namen als <NAME>_PORT (fuer --list und --port-of), etwa: BACKEND_PORT=8000
-# Ohne Namen:
+# Ports liest ${APPNAME} bei jedem Aufruf selbst aus ${PROCFILE} (\`--port N\`, \`PORT=N\`)
+# und aus server.port der Vite-Konfiguration: ${_DETECTED:-keine}
+# Fehlt dort ein Port, gehoert er in die Zeile des Prozesses in ${PROCFILE}.
 PORTS=()
 EOF
 }
 
-# Laedt die Config, falls vorhanden, und fuehrt ihre Ports mit denen aus dem
-# Procfile.dev zusammen (sortiert, ohne Doppelte). Benannte Ports landen
+# Laedt die Config, falls vorhanden, und fuehrt ihre Ports mit denen aus
+# Procfile.dev und Vite-Konfiguration zusammen (sortiert, ohne Doppelte). Benannte Ports landen
 # zusaetzlich in NAMED_PORTS.
 #
 # Returns:
@@ -217,7 +343,7 @@ loadPorts() {
     local _NAMED=()
     while read -r _NAME _PORT; do
         _NAMED+=("$(portName "${_NAME}") ${_PORT}")
-    done < <(procfileNamedPorts)
+    done < <(projectNamedPorts)
     while read -r _NAME; do
         _VARIABLE="${_NAME}_PORT"
         _PORT="${!_VARIABLE-}"
@@ -238,7 +364,7 @@ loadPorts() {
     local _MERGED=()
     mapfile -t _MERGED < <(
         {
-            procfilePorts
+            projectPorts
             printf '%s\n' "${PORTS[@]+"${PORTS[@]}"}" "${NAMED_PORTS[@]+"${NAMED_PORTS[@]##* }"}"
         } | grep -v '^$' | sort -un || true
     )
@@ -755,27 +881,31 @@ resolvePorts() {
     fi
     local _RC=0
     loadPorts || _RC=$?
+    [[ "${_RC}" -eq 0 ]] && return 0
     local -r _CONFIG="$(themeEscape "${CONFIG_DISPLAY}")"
-    local _MESSAGE
-    case "${_RC}" in
-        0) return 0 ;;
-        2) _MESSAGE="${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}")." ;;
-        3) _MESSAGE="Keine Ports: weder ${PROCFILE} mit $(themeAccent "--port N" "${THEME_COLOR_DANGER}") noch PORTS oder <NAME>_PORT in ${_CONFIG}." ;;
-        4) _MESSAGE="${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: $(themeEscape "${PORTS[*]}")" ;;
-        5) _MESSAGE="${PROCFILE} und ${_CONFIG} nennen fuer $(themeEscape "${PORTS[*]}") verschiedene Ports." ;;
-        *) _MESSAGE="${_CONFIG} laesst sich nicht laden (rc=${_RC})." ;;
-    esac
-    # Naechster Schritt in eigener Zeile; --port N ersetzt Procfile und Config
+    # Naechster Schritt in eigener Zeile. Eine neue Config empfiehlt keiner:
+    # Ports gehoeren an die Stelle, die sie beim Start setzt.
     {
         echo
-        if [[ "${_RC}" -eq 5 ]]; then
-            # Beide Dateien gibt es schon: Eine neue Config hilft hier nicht.
-            printThemeStatus "✗" "${_MESSAGE} Den Port in einer der beiden Dateien angleichen; beide Werte zeigt:" ERR
-            printThemeHint "grep -n -i -- '$(themeEscape "${PORTS[*]//-/.}")' ${PROCFILE} ${_CONFIG}"
-        else
-            printThemeStatus "✗" "${_MESSAGE} Config anlegen oder $(themeAccent "--port N" "${THEME_COLOR_DANGER}") angeben:" ERR
-            printThemeHint "${APPNAME} --example > ${_CONFIG}"
-        fi
+        case "${_RC}" in
+            2)
+                printThemeStatus "✗" "${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}"). Pfad pruefen oder --config weglassen." ERR
+                ;;
+            3)
+                printThemeStatus "✗" "Keine Ports gefunden. Den Port in ${PROCFILE} in die Zeile des Prozesses schreiben ($(themeAccent "--port N" "${THEME_COLOR_DANGER}") oder $(themeAccent "PORT=N" "${THEME_COLOR_DANGER}")), bei Vite als server.port in dessen vite.config.ts:" ERR
+                printThemeHint "web: npm run dev -- --port 5173"
+                ;;
+            4)
+                printThemeStatus "✗" "${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: $(themeEscape "${PORTS[*]}"). Den Wert dort korrigieren." ERR
+                ;;
+            5)
+                printThemeStatus "✗" "${PROCFILE} und ${_CONFIG} nennen fuer $(themeEscape "${PORTS[*]}") verschiedene Ports. Den Port in einer der beiden Dateien angleichen; beide Werte zeigt:" ERR
+                printThemeHint "grep -n -i -- '$(themeEscape "${PORTS[*]//-/.}")' ${PROCFILE} ${_CONFIG}"
+                ;;
+            *)
+                printThemeStatus "✗" "${_CONFIG} laesst sich nicht laden (rc=${_RC})." ERR
+                ;;
+        esac
         echo
     } >&2
     exit 1
