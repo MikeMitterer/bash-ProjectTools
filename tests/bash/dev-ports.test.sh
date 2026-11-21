@@ -212,6 +212,7 @@ testPortsOhneConfigAusProcfileUndVite() {
 import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [{ name: 'x', configureServer(server) { return { port: 1 } } }],
+  test: { server: { deps: { inline: ['x'] }, port: 2 } },
   server: {
     // port: 5173,
     /* port: 5174, */
