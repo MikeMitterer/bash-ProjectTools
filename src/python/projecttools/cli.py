@@ -57,8 +57,10 @@ COMMANDS = {
         "liest, beendet",
         "Dev-Server scheitert mit „address in use“, Port vor `make dev-up` prüfen, "
         "`make dev-down` soll Ports samt Prozessen freigeben, ein Makefile braucht einen "
-        "Port (`--port-of NAME`); die Ports liest es ohne Config aus `Procfile.dev` "
-        "(`--port N`, `PORT=N`) und `server.port` der Vite-Konfiguration",
+        "Port (`--port-of NAME`), herausfinden, welche Anwendung irgendeinen Port belegt "
+        "(`--all`), und sie beenden (`--kill --port N --any-dir`); die Ports liest es ohne "
+        "Config aus `Procfile.dev` (`--port N`, `PORT=N`) und `server.port` der "
+        "Vite-Konfiguration",
     ),
     "dockerhub-readme": Command(
         "Container-README nach Docker Hub übertragen",
@@ -107,6 +109,7 @@ EXAMPLES = (
     Example(
         "Port für Makefile", "dev-ports --port-of backend", "nur der Port des Dienstes backend"
     ),
+    Example("Alle offenen Ports", "dev-ports --all", "alle Ports der Maschine samt Anwendung"),
     Example("Status aller Repos", "repo-status --show", "Git-Status aller Repos im Workspace"),
     Example("Doku prüfen", "docs-check --run", "Doku gegen das Projekt prüfen"),
     Example("Changelog-Vorschau", "changelog --dry-run", "Changelog-Vorschau, schreibt nichts"),
