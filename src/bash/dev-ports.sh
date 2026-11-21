@@ -21,22 +21,26 @@
 # Mit --check prueft es vor dem Start nur, ob die Ports frei sind, und endet
 # sonst mit Exit-Code 1 — mit und ohne overmind.
 #
-# Mit --list gibt es nur die Ports aus, einen je Zeile, ohne Farben: So
-# uebernimmt ein Makefile sie, statt Procfile.dev und Config selbst zu lesen.
+# Mit --list nennt es die Ports mit Namen, mit --port-of NAME genau einen Port,
+# ohne Farben und ohne Text darum: So uebernimmt ein Makefile sie, statt
+# Procfile.dev und Config selbst zu lesen.
 #
 # Die Ports liest es bei jedem Aufruf aus dem Procfile.dev (`--port N`) im
 # aktuellen Verzeichnis (Projekt-Root). Weitere Ports, etwa aus einer
 # App-Konfiguration, und die Ports von Projekten ohne Procfile.dev nennt die
-# Config dort. Beide Quellen gelten zusammen.
+# Config dort. Beide Quellen gelten zusammen. Den Namen eines Ports liefert der
+# Prozessname im Procfile.dev (`backend: … --port 8000`) oder die Variable
+# <NAME>_PORT in der Config (`BACKEND_PORT=8000` → backend).
 #
 # Verwendung:
-#   dev-ports.sh [--status] [--check] [--list] [--kill [--dry-run]] [--port <n>]
+#   dev-ports.sh [--status] [--check] [--list] [--port-of NAME] [--kill [--dry-run]] [--port <n>]
 #   dev-ports.sh --example > .dev-ports.conf.sh   # Starter-Config anlegen
 #
 # Optionen:
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
 #   -C | --check           Vor dem Start: Exit 1, wenn ein Port belegt ist
-#   -l | --list            Nur die Ports ausgeben, einer je Zeile (fuer Makefiles)
+#   -l | --list            Ports mit Namen ausgeben: "NAME PORT" je Zeile, ohne Namen "-"
+#   -o | --port-of NAME    Nur den Port dieses Namens ausgeben (fuer Makefiles)
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
 #   -p | --port N          Nur diesen Port (mehrfach, ersetzt Procfile/Config)
@@ -85,7 +89,10 @@ readonly POLL_INTERVAL=0.2
 
 # Defaults — von Config und Optionen ueberschrieben
 PORTS=()
+# Benannte Ports, je Eintrag "name port" (Namen klein, - statt _)
+NAMED_PORTS=()
 CLI_PORTS=()
+PORT_OF=""
 CONFIG_EXPLICIT=false
 ACTION=""
 DRY_RUN=false
@@ -99,7 +106,8 @@ usage() {
     printThemeHeading "Anzeigen"
     usageLine "-s | --status          " "Zeigen, ob und von wem die Ports belegt sind"
     usageLine "-C | --check           " "Vor dem Start: Exit 1, wenn ein Port belegt ist"
-    usageLine "-l | --list            " "Nur die Ports ausgeben, einer je Zeile (fuer Makefiles)"
+    usageLine "-l | --list            " "Ports mit Namen ausgeben: NAME PORT je Zeile, ohne Namen -"
+    usageLine "-o | --port-of NAME    " "Nur den Port dieses Namens ausgeben (fuer Makefiles)"
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
@@ -113,7 +121,8 @@ usage() {
     printThemeHeading "Hints"
     printThemeValue "Belegung zeigen" "${APPNAME} --status"
     printThemeValue "Vor dev-up" "${APPNAME} --check"
-    printThemeValue "Ports fuer Makefile" "${APPNAME} --list"
+    printThemeValue "Ports mit Namen" "${APPNAME} --list"
+    printThemeValue "Port fuer Makefile" "${APPNAME} --port-of backend"
     printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
     printThemeValue "Ports freigeben" "${APPNAME} --kill"
     printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
@@ -141,6 +150,30 @@ procfilePorts() {
     grep -oE -- '--port[ =]+[0-9]+' "${PROCFILE}" | grep -oE '[0-9]+' | sort -un || true
 }
 
+# Gibt die benannten Ports aus dem Procfile.dev aus: je Prozesszeile mit
+# `--port N` der Prozessname und der Port ("name port").
+procfileNamedPorts() {
+    [[ -f "${PROCFILE}" ]] || return 0
+    sed -nE 's/^([A-Za-z0-9_-]+):.*--port[ =]+([0-9]+).*/\1 \2/p' "${PROCFILE}"
+}
+
+# Gibt die Namen der Variablen <NAME>_PORT aus, die die Config selbst setzt
+# (ohne _PORT). Nur aus dem Text der Config: Gleichnamige Variablen aus der
+# Umgebung (DB_PORT) gehoeren nicht zum Dev-Stack.
+configPortNames() {
+    [[ -f "${CONFIG_NAME}" ]] || return 0
+    sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Z][A-Z0-9_]*)_PORT=.*/\2/p' "${CONFIG_NAME}" | sort -u
+}
+
+# Gibt den Namen eines Ports in fester Schreibweise aus: klein, - statt _.
+#
+# Params:
+#   $1 - Name aus Procfile.dev, Config oder --port-of
+portName() {
+    local _NAME="${1,,}"
+    printf '%s\n' "${_NAME//_/-}"
+}
+
 # Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus.
 #
 # Die Ports aus dem Procfile.dev nennt sie nur als Kommentar: Die liest
@@ -159,16 +192,20 @@ printConfigExample() {
 
 # Ports aus ${PROCFILE} (\`--port N\`) liest ${APPNAME} bei jedem Aufruf selbst: ${_DETECTED:-keine}
 # Hier nur Ports eintragen, die dort nicht stehen, etwa aus einer App-Konfiguration (Vite).
+# Mit Namen als <NAME>_PORT (fuer --list und --port-of), etwa: BACKEND_PORT=8000
+# Ohne Namen:
 PORTS=()
 EOF
 }
 
 # Laedt die Config, falls vorhanden, und fuehrt ihre Ports mit denen aus dem
-# Procfile.dev zusammen (sortiert, ohne Doppelte).
+# Procfile.dev zusammen (sortiert, ohne Doppelte). Benannte Ports landen
+# zusaetzlich in NAMED_PORTS.
 #
 # Returns:
 #   0 bei Erfolg, 2 wenn eine per --config genannte Datei fehlt,
-#   3 wenn keine Quelle einen Port nennt, 4 bei einem ungueltigen Port
+#   3 wenn keine Quelle einen Port nennt, 4 bei einem ungueltigen Port,
+#   5 wenn ein Name zwei verschiedene Ports hat
 loadPorts() {
     if [[ -f "${CONFIG_NAME}" ]]; then
         # shellcheck source=/dev/null
@@ -176,9 +213,34 @@ loadPorts() {
     elif [[ "${CONFIG_EXPLICIT}" == true ]]; then
         return 2
     fi
+    local _NAME _PORT _VARIABLE
+    local _NAMED=()
+    while read -r _NAME _PORT; do
+        _NAMED+=("$(portName "${_NAME}") ${_PORT}")
+    done < <(procfileNamedPorts)
+    while read -r _NAME; do
+        _VARIABLE="${_NAME}_PORT"
+        _PORT="${!_VARIABLE-}"
+        if ! isValidPort "${_PORT}"; then
+            PORTS=("${_VARIABLE}=${_PORT}")
+            return 4
+        fi
+        _NAMED+=("$(portName "${_NAME}") ${_PORT}")
+    done < <(configPortNames)
+    mapfile -t NAMED_PORTS < <(printf '%s\n' "${_NAMED[@]+"${_NAMED[@]}"}" | grep -v '^$' | sort -u || true)
+    # Ein Name, zwei Ports: --port-of haette keine eindeutige Antwort.
+    local _CONFLICT
+    _CONFLICT="$(printf '%s\n' "${NAMED_PORTS[@]+"${NAMED_PORTS[@]}"}" | awk 'NF && SEEN[$1]++ { print $1; exit }')"
+    if [[ -n "${_CONFLICT}" ]]; then
+        PORTS=("${_CONFLICT}")
+        return 5
+    fi
     local _MERGED=()
     mapfile -t _MERGED < <(
-        { procfilePorts; printf '%s\n' "${PORTS[@]+"${PORTS[@]}"}"; } | grep -v '^$' | sort -un || true
+        {
+            procfilePorts
+            printf '%s\n' "${PORTS[@]+"${PORTS[@]}"}" "${NAMED_PORTS[@]+"${NAMED_PORTS[@]##* }"}"
+        } | grep -v '^$' | sort -un || true
     )
     PORTS=("${_MERGED[@]+"${_MERGED[@]}"}")
     [[ ${#PORTS[@]} -gt 0 ]] || return 3
@@ -629,6 +691,47 @@ releaseAll() {
     return "${_FAILED}"
 }
 
+# Gibt die Ports mit Namen aus, nach Port sortiert: "NAME PORT" je Zeile; ein
+# Port ohne Namen (nur PORTS=() oder --port) steht als "- PORT".
+listPorts() {
+    local _PORT _ENTRY _FOUND
+    for _PORT in "${PORTS[@]}"; do
+        _FOUND=false
+        for _ENTRY in "${NAMED_PORTS[@]+"${NAMED_PORTS[@]}"}"; do
+            if [[ "${_ENTRY##* }" == "${_PORT}" ]]; then
+                printf '%s\n' "${_ENTRY}"
+                _FOUND=true
+            fi
+        done
+        [[ "${_FOUND}" == true ]] || printf -- '- %s\n' "${_PORT}"
+    done
+}
+
+# Gibt den Port eines Namens aus; sonst stdout leer und Exit 1.
+#
+# Params:
+#   $1 - Name (Gross-/Kleinschreibung und _/- egal)
+#
+# Returns:
+#   0 wenn es den Namen gibt, 1 sonst
+portOf() {
+    local _WANTED _ENTRY
+    _WANTED="$(portName "$1")"
+    for _ENTRY in "${NAMED_PORTS[@]+"${NAMED_PORTS[@]}"}"; do
+        if [[ "${_ENTRY%% *}" == "${_WANTED}" ]]; then
+            printf '%s\n' "${_ENTRY##* }"
+            return 0
+        fi
+    done
+    {
+        echo
+        printThemeStatus "✗" "Kein Port namens $(themeEscape "${_WANTED}"). Die Namen nennt:" ERR
+        printThemeHint "${APPNAME} --list"
+        echo
+    } >&2
+    return 1
+}
+
 # Bricht mit Fehlermeldung ab, wenn ein Werkzeug fehlt.
 requireTools() {
     local _TOOL
@@ -657,8 +760,9 @@ resolvePorts() {
     case "${_RC}" in
         0) return 0 ;;
         2) _MESSAGE="${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}")." ;;
-        3) _MESSAGE="Keine Ports: weder ${PROCFILE} mit $(themeAccent "--port N" "${THEME_COLOR_DANGER}") noch PORTS in ${_CONFIG}." ;;
+        3) _MESSAGE="Keine Ports: weder ${PROCFILE} mit $(themeAccent "--port N" "${THEME_COLOR_DANGER}") noch PORTS oder <NAME>_PORT in ${_CONFIG}." ;;
         4) _MESSAGE="${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: $(themeEscape "${PORTS[*]}")" ;;
+        5) _MESSAGE="${PROCFILE} und ${_CONFIG} nennen fuer $(themeEscape "${PORTS[*]}") verschiedene Ports." ;;
         *) _MESSAGE="${_CONFIG} laesst sich nicht laden (rc=${_RC})." ;;
     esac
     # Naechster Schritt in eigener Zeile; --port N ersetzt Procfile und Config
@@ -678,6 +782,15 @@ parseArgs() {
             -s|--status)  ACTION="status" ;;
             -C|--check)   ACTION="check" ;;
             -l|--list)    ACTION="list" ;;
+            -o|--port-of)
+                if [[ $# -lt 2 || ! "$2" =~ ^[A-Za-z0-9_-]+$ ]]; then
+                    printThemeStatus "✗" "--port-of braucht einen Namen (Buchstaben, Ziffern, _ und -)" ERR >&2
+                    exit 1
+                fi
+                ACTION="port-of"
+                PORT_OF="$2"
+                shift
+                ;;
             -k|--kill)    ACTION="kill" ;;
             -n|--dry-run) DRY_RUN=true ;;
             -a|--any-dir) ANY_DIR=true ;;
@@ -722,7 +835,7 @@ main() {
     fi
     parseArgs "$@"
     if [[ -z "${ACTION}" ]]; then
-        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}"), $(themeAccent --list "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
+        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}"), $(themeAccent --list "${THEME_COLOR_DANGER}"), $(themeAccent --port-of "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
         usage
         exit 1
     fi
@@ -730,12 +843,13 @@ main() {
         printThemeStatus "✗" "--dry-run gilt nur mit --kill" ERR >&2
         exit 1
     fi
-    # --list schaut keine Prozesse an und braucht lsof, pgrep und ps nicht.
-    [[ "${ACTION}" == "list" ]] || requireTools
+    # --list und --port-of schauen keine Prozesse an: ohne lsof, pgrep und ps.
+    [[ "${ACTION}" == "list" || "${ACTION}" == "port-of" ]] || requireTools
     resolvePorts
 
     case "${ACTION}" in
-        list)   printf '%s\n' "${PORTS[@]}" ;;
+        list)    listPorts ;;
+        port-of) portOf "${PORT_OF}" ;;
         status) showPorts ;;
         check)  checkPorts ;;
         kill)   releaseAll ;;

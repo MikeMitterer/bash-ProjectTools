@@ -53,10 +53,11 @@ COMMANDS = {
         "`--commit` committet ihn",
     ),
     "dev-ports": Command(
-        "Ports des Dev-Stacks anzeigen und freigeben",
+        "Ports des Dev-Stacks anzeigen, benannt ausgeben und freigeben",
         "liest, beendet",
         "Dev-Server scheitert mit „address in use“, Port vor `make dev-up` prüfen, "
-        "`make dev-down` soll Ports samt Prozessen freigeben",
+        "`make dev-down` soll Ports samt Prozessen freigeben, ein Makefile braucht einen "
+        "Port (`--port-of NAME`)",
     ),
     "dockerhub-readme": Command(
         "Container-README nach Docker Hub übertragen",
@@ -102,6 +103,9 @@ EXAMPLES = (
         "Ports vor dev-up", "dev-ports --check", "vor dem Start: Exit 1, wenn ein Port belegt ist"
     ),
     Example("Freigabe ansehen", "dev-ports --kill --dry-run", "zeigen, was beendet würde"),
+    Example(
+        "Port für Makefile", "dev-ports --port-of backend", "nur der Port des Dienstes backend"
+    ),
     Example("Status aller Repos", "repo-status --show", "Git-Status aller Repos im Workspace"),
     Example("Doku prüfen", "docs-check --run", "Doku gegen das Projekt prüfen"),
     Example("Changelog-Vorschau", "changelog --dry-run", "Changelog-Vorschau, schreibt nichts"),

@@ -522,41 +522,67 @@ testPortAusConfig() {
     teardownFixture
 }
 
-# --list gibt fuer ein Makefile nur die Ports aus (stdout, einer je Zeile),
-# aus denselben Quellen wie --status: Procfile.dev, Config oder beide. Ohne
-# Ports bleibt stdout leer, der naechste Schritt steht auf stderr.
-testListGibtPortsFuerMakefileAus() {
+# --list nennt die Ports mit Namen (stdout, "NAME PORT" je Zeile, nach Port
+# sortiert), --port-of NAME genau einen Port fuer ein Makefile. Namen kommen
+# aus dem Prozessnamen im Procfile.dev und aus <NAME>_PORT= in der Config;
+# Ports nur aus PORTS=() stehen als "-". Ohne Ports oder bei unbekanntem Namen
+# bleibt stdout leer, der naechste Schritt steht auf stderr.
+testListUndPortOfNennenBenanntePorts() {
     setupFixture
     local -r _ERR="${FIXTURE}/stderr"
     local _STDOUT
-    listPorts() {
-        _STDOUT="$(cd "${FIXTURE}/project" && "${SCRIPT_UNDER_TEST}" --list 2>"${_ERR}")"
+    callScript() {
+        _STDOUT="$(cd "${FIXTURE}/project" && "${SCRIPT_UNDER_TEST}" "$@" 2>"${_ERR}")"
         EXIT_CODE=$?
         OUTPUT="stdout: ${_STDOUT}"$'\n'"stderr: $(cat "${_ERR}")"
     }
     printf '%s\n' \
         'backend: uvicorn app:app --port 8000 --reload' \
         'dashboard: npm run dev -- --port=5173' >"${FIXTURE}/project/Procfile.dev"
-    listPorts
+    callScript --list
     assertThat "--list Procfile: Exit 0" exitCodeIs 0
-    assertThat "--list Procfile: nur die Ports, einer je Zeile" [ "${_STDOUT}" == $'5173\n8000' ]
+    assertThat "--list Procfile: Prozessname und Port je Zeile" \
+        [ "${_STDOUT}" == $'dashboard 5173\nbackend 8000' ]
     assertThat "--list Procfile: stderr leer" [ ! -s "${_ERR}" ]
+    callScript --port-of backend
+    assertThat "--port-of Procfile: nur der Port" [ "${_STDOUT}" == "8000" ]
 
-    printf 'PORTS=(9000 8000)\n' >"${FIXTURE}/project/.dev-ports.conf.sh"
-    listPorts
-    assertThat "--list Procfile und Config: zusammen, ohne Doppelte" \
-        [ "${_STDOUT}" == $'5173\n8000\n9000' ]
+    printf '%s\n' 'KONTO_API_PORT=7000' 'PORTS=(9000 8000)' >"${FIXTURE}/project/.dev-ports.conf.sh"
+    callScript --list
+    assertThat "--list Procfile und Config: benannt, ohne Namen als -, ohne Doppelte" \
+        [ "${_STDOUT}" == $'dashboard 5173\nkonto-api 7000\nbackend 8000\n- 9000' ]
+    callScript --port-of konto_api
+    assertThat "--port-of: Name aus der Config, _ und - gleich" [ "${_STDOUT}" == "7000" ]
+    callScript --port-of nope
+    assertThat "--port-of unbekannt: Exit 1" exitCodeIs 1
+    assertThat "--port-of unbekannt: stdout leer" [ -z "${_STDOUT}" ]
+    assertThat "--port-of unbekannt: Tipp auf --list" grep -q -- "--list" "${_ERR}"
 
     rm "${FIXTURE}/project/Procfile.dev"
-    listPorts
-    assertThat "--list Config: nur ihre Ports" [ "${_STDOUT}" == $'8000\n9000' ]
+    # shellcheck disable=SC2016  # Config-Text: wird erst beim Sourcen expandiert
+    printf '%s\n' 'DASHBOARD_PORT=5173' 'BACKEND_PORT=8000' \
+        'PORTS=("${DASHBOARD_PORT}" "${BACKEND_PORT}")' >"${FIXTURE}/project/.dev-ports.conf.sh"
+    callScript --list
+    assertThat "--list Config: Namen aus <NAME>_PORT" \
+        [ "${_STDOUT}" == $'dashboard 5173\nbackend 8000' ]
+    BACKEND_PORT=1234 DB_PORT=5432 callScript --port-of backend
+    assertThat "--port-of Config: Wert aus der Config, nicht aus der Umgebung" \
+        [ "${_STDOUT}" == "8000" ]
+    DB_PORT=5432 callScript --list
+    assertThat "--list: Variablen nur aus der Umgebung zaehlen nicht" \
+        [ "${_STDOUT}" == $'dashboard 5173\nbackend 8000' ]
 
-    rm "${FIXTURE}/project/.dev-ports.conf.sh"
-    listPorts
+    printf 'backend: uvicorn app:app --port 8001\n' >"${FIXTURE}/project/Procfile.dev"
+    callScript --port-of backend
+    assertThat "Name mit zwei Ports: Exit 1" exitCodeIs 1
+    assertThat "Name mit zwei Ports: gemeldet" grep -q "backend" "${_ERR}"
+
+    rm "${FIXTURE}/project/Procfile.dev" "${FIXTURE}/project/.dev-ports.conf.sh"
+    callScript --list
     assertThat "--list ohne Ports: Exit 1" exitCodeIs 1
     assertThat "--list ohne Ports: stdout leer" [ -z "${_STDOUT}" ]
     assertThat "--list ohne Ports: naechster Schritt auf stderr" grep -q -- "--example" "${_ERR}"
-    unset -f listPorts
+    unset -f callScript
     teardownFixture
 }
 
@@ -582,7 +608,7 @@ runAll() {
     testMehrfachaufrufGleichzeitig
     testBeendeterLauscherIstKeinFremderBenutzer
     testPortAusConfig
-    testListGibtPortsFuerMakefileAus
+    testListUndPortOfNennenBenanntePorts
 
     echo
     if [[ ${TESTS_FAILED} -eq 0 ]]; then
