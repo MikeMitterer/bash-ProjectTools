@@ -25,6 +25,10 @@
 # ohne Farben und ohne Text darum: So uebernimmt ein Makefile sie, statt
 # Procfile.dev und Config selbst zu lesen.
 #
+# Mit --all zeigt es alle offenen Ports der Maschine samt Anwendung, auch
+# ausserhalb des Projekts; freigeben laesst sich einer davon mit
+# --kill --port N (ausserhalb des Projekts nur mit --any-dir).
+#
 # Die Ports liest es bei jedem Aufruf aus den Dateien, die der Dev-Stack
 # ohnehin hat, im aktuellen Verzeichnis (Projekt-Root): je Prozesszeile im
 # Procfile.dev `--port N`, sonst `PORT=N`, sonst server.port der
@@ -34,16 +38,17 @@
 # neu anlegen muss sie kein Projekt.
 #
 # Verwendung:
-#   dev-ports.sh [--status] [--check] [--list] [--port-of NAME] [--kill [--dry-run]] [--port <n>]
+#   dev-ports.sh [--status] [--check] [--list] [--port-of NAME] [--all] [--kill [--dry-run]] [--port <n>]
 #
 # Optionen:
 #   -s | --status          Zeigen, ob und von wem die Ports belegt sind
 #   -C | --check           Vor dem Start: Exit 1, wenn ein Port belegt ist
 #   -l | --list            Ports mit Namen ausgeben: "NAME PORT" je Zeile, ohne Namen "-"
 #   -o | --port-of NAME    Nur den Port dieses Namens ausgeben (fuer Makefiles)
+#   -A | --all             Alle offenen Ports der Maschine samt Anwendung zeigen
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
-#   -p | --port N          Nur diesen Port (mehrfach, ersetzt Procfile/Config)
+#   -p | --port N          Nur diesen Port (mehrfach), statt der Ports des Projekts
 #   -a | --any-dir         Auch Prozesse ausserhalb des Projekts beenden
 #   -t | --timeout SEK     Wartezeit vor SIGKILL (Default: 5)
 #   -c | --config DATEI    Alternative Config-Datei (Default: ./.dev-ports.conf.sh)
@@ -108,6 +113,7 @@ usage() {
     usageLine "-C | --check           " "Vor dem Start: Exit 1, wenn ein Port belegt ist"
     usageLine "-l | --list            " "Ports mit Namen ausgeben: NAME PORT je Zeile, ohne Namen -"
     usageLine "-o | --port-of NAME    " "Nur den Port dieses Namens ausgeben (fuer Makefiles)"
+    usageLine "-A | --all             " "Alle offenen Ports dieser Maschine zeigen, mit Anwendung dahinter"
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
@@ -130,6 +136,8 @@ usage() {
     printThemeValue "Erst ansehen" "${APPNAME} --kill --dry-run"
     printThemeValue "Ports freigeben" "${APPNAME} --kill"
     printThemeValue "Einzelner Port" "${APPNAME} --kill --port 8000"
+    printThemeValue "Alle offenen Ports" "${APPNAME} --all"
+    printThemeValue "Fremde Anwendung" "${APPNAME} --kill --port 3000 --any-dir --dry-run"
     echo
 }
 
@@ -547,13 +555,13 @@ describeProcess() {
     fi
 }
 
-# Zeigt, ob und von wem die Ports belegt sind.
-showPorts() {
+# Zeigt je Port, ob er frei ist oder welche Prozesse ihn belegen.
+#
+# Params:
+#   $@ - Ports
+showPortOwners() {
     local _PORT _PID
-    themeStyle "▶ Ports in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
-    echo
-    showOvermind
-    for _PORT in "${PORTS[@]}"; do
+    for _PORT in "$@"; do
         local _PIDS=()
         mapfile -t _PIDS < <(listenerPids "${_PORT}")
         if [[ ${#_PIDS[@]} -eq 0 ]]; then
@@ -565,6 +573,37 @@ showPorts() {
             describeProcess "${_PID}" "$(processCwd "${_PID}")"
         done
     done
+}
+
+# Zeigt, ob und von wem die Ports belegt sind.
+showPorts() {
+    themeStyle "▶ Ports in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    echo
+    showOvermind
+    showPortOwners "${PORTS[@]}"
+}
+
+# Gibt alle TCP-Ports aus, auf denen auf dieser Maschine jemand lauscht (je
+# Zeile einer, sortiert). lsof sieht ohne root nur, was der Benutzer sehen darf.
+allListeningPorts() {
+    lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -nE 's/^n.*:([0-9]+)$/\1/p' | sort -un || true
+}
+
+# Zeigt alle offenen Ports der Maschine mit den Prozessen dahinter; Prozesse
+# aus dem Projekt stehen als "im Projekt" da. Beendet nichts.
+showAllPorts() {
+    themeStyle "▶ Offene Ports dieser Maschine (aktuelles Projekt: $(themeEscape "${PROJECT_DIR}"))" "${THEME_COLOR_GROUP}"
+    echo
+    local _ALL=()
+    mapfile -t _ALL < <(allListeningPorts)
+    if [[ ${#_ALL[@]} -eq 0 ]]; then
+        printThemeStatus "✓" "kein offener Port" OK
+        return 0
+    fi
+    showPortOwners "${_ALL[@]}"
+    echo
+    printThemeStatus "ℹ" "Einen Port samt Anwendung freigeben (ausserhalb des Projekts mit --any-dir, erst ansehen mit --dry-run):" HINT
+    printThemeHint "${APPNAME} --kill --port ${_ALL[0]} --any-dir --dry-run"
 }
 
 # Prueft vor dem Start, ob alle Ports frei sind; beendet nichts. Braucht
@@ -918,6 +957,7 @@ parseArgs() {
             -s|--status)  ACTION="status" ;;
             -C|--check)   ACTION="check" ;;
             -l|--list)    ACTION="list" ;;
+            -A|--all)     ACTION="all" ;;
             -o|--port-of)
                 if [[ $# -lt 2 || ! "$2" =~ ^[A-Za-z0-9_-]+$ ]]; then
                     printThemeStatus "✗" "--port-of braucht einen Namen (Buchstaben, Ziffern, _ und -)" ERR >&2
@@ -971,7 +1011,7 @@ main() {
     fi
     parseArgs "$@"
     if [[ -z "${ACTION}" ]]; then
-        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}"), $(themeAccent --list "${THEME_COLOR_DANGER}"), $(themeAccent --port-of "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
+        printThemeStatus "✗" "Keine Aktion — $(themeAccent --status "${THEME_COLOR_DANGER}"), $(themeAccent --check "${THEME_COLOR_DANGER}"), $(themeAccent --list "${THEME_COLOR_DANGER}"), $(themeAccent --port-of "${THEME_COLOR_DANGER}"), $(themeAccent --all "${THEME_COLOR_DANGER}") oder $(themeAccent --kill "${THEME_COLOR_DANGER}") angeben" ERR >&2
         usage
         exit 1
     fi
@@ -981,6 +1021,15 @@ main() {
     fi
     # --list und --port-of schauen keine Prozesse an: ohne lsof, pgrep und ps.
     [[ "${ACTION}" == "list" || "${ACTION}" == "port-of" ]] || requireTools
+    # --all braucht keine Ports des Projekts, es zeigt alle der Maschine.
+    if [[ "${ACTION}" == "all" ]]; then
+        if [[ ${#CLI_PORTS[@]} -gt 0 ]]; then
+            printThemeStatus "✗" "--all zeigt alle Ports; fuer einzelne $(themeAccent --status "${THEME_COLOR_DANGER}") mit --port" ERR >&2
+            exit 1
+        fi
+        showAllPorts
+        return 0
+    fi
     resolvePorts
 
     case "${ACTION}" in

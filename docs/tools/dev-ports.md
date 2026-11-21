@@ -9,7 +9,9 @@ erreicht sie dann nicht mehr, und der nächste `make dev-up` scheitert mit
 diese Prozesse samt Kindprozessen. Die Ports liest es aus den Dateien, die
 der Dev-Stack ohnehin hat (`Procfile.dev`, Vite-Konfiguration); eine eigene
 Config braucht kein Projekt. Einem Makefile nennt es die Ports mit Namen,
-damit kein Projekt diese Dateien selbst lesen muss.
+damit kein Projekt diese Dateien selbst lesen muss. Mit `--all` zeigt es alle
+offenen Ports der Maschine samt Anwendung, und einen davon gibt es gezielt
+frei.
 
 Voraussetzung: `lsof` und BashLib; Farben und Abstände kommen über BashLib
 aus dem Theme von clitheme. Als pipx-Paket installiert heißt der Befehl
@@ -22,6 +24,7 @@ nennen dann diesen Namen.
 - [So geht `--kill` vor](#so-geht---kill-vor)
 - [Einbindung in `dev-up` und `dev-down`](#einbindung-in-dev-up-und-dev-down)
 - [Ports im Makefile (`--port-of`)](#ports-im-makefile---port-of)
+- [Alle offenen Ports (`--all`)](#alle-offenen-ports---all)
 - [Woher die Ports kommen](#woher-die-ports-kommen)
 - [Bestehende `.dev-ports.conf.sh`](#bestehende-dev-portsconfsh)
 
@@ -37,6 +40,7 @@ dev-ports.sh --port-of backend   # nur der Port von backend, für ein Makefile
 dev-ports.sh --kill --dry-run    # zeigen, was beendet würde
 dev-ports.sh --kill              # beenden und prüfen, dass die Ports frei sind
 dev-ports.sh --kill --port 8000  # nur dieser Port statt der Ports des Projekts
+dev-ports.sh --all               # alle offenen Ports der Maschine samt Anwendung
 ```
 
 `--kill` lässt sich beliebig oft aufrufen, auch gleichzeitig. Ist nichts mehr
@@ -138,6 +142,38 @@ backend 8000
 
 Beide brauchen weder `lsof` noch laufende Prozesse. Ausgegeben werden nur
 Namen aus Buchstaben, Ziffern und `-` sowie gültige Portnummern.
+
+[↑ Übersicht](#übersicht)
+
+## Alle offenen Ports (`--all`)
+
+`--all` zeigt jeden TCP-Port, auf dem auf dieser Maschine ein Programm
+lauscht, nach Port sortiert, mit PID, Benutzer, Befehl und Ordner des
+Programms. Dafür braucht es weder `Procfile.dev` noch Config. Programme aus
+dem aktuellen Projekt stehen als „im Projekt“ da, alle anderen als
+„außerhalb des Projekts“ oder „anderer Checkout“. Beendet wird nichts. Ohne
+root sieht `lsof` nur die Programme, die der eigene Benutzer sehen darf.
+
+```text
+▶ Offene Ports dieser Maschine (aktuelles Projekt: /Users/mike/Projekt)
+  ● 3000 belegt
+      PID 4711  mike  node server.js
+        ausserhalb des Projekts: /Users/mike/anderes-projekt
+  ● 5173 belegt
+      PID 4812  mike  node vite
+        im Projekt (Root)
+```
+
+Einen dieser Ports gibt `--kill --port N` frei, samt dem Programm dahinter
+und seinen Kindprozessen, wie unter
+[So geht `--kill` vor](#so-geht---kill-vor). Liegt das Programm außerhalb des
+Projekts, beendet es dev-ports nur mit `--any-dir`; Programme anderer
+Benutzer nie. Erst ansehen, dann beenden:
+
+```bash
+dev-ports.sh --kill --port 3000 --any-dir --dry-run   # zeigt, was beendet würde
+dev-ports.sh --kill --port 3000 --any-dir             # beendet node server.js
+```
 
 [↑ Übersicht](#übersicht)
 
