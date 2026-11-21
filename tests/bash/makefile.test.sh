@@ -95,7 +95,14 @@ assertEquals() {
 #   $1 - Gesuchter Text
 #   $2 - Beschreibung
 assertOutputContains() {
-    if [[ "${output}" == *"$1"* ]]; then report 0 "$2"; else report 1 "$2 ${YELLOW}(fehlt: '$1')${NC}"; fi
+    if [[ "${output}" == *"$1"* ]]; then
+        report 0 "$2"
+        return
+    fi
+    report 1 "$2 ${YELLOW}(fehlt: '$1')${NC}"
+    # Ohne die Ausgabe laesst sich ein seltener Fehlschlag nicht nachvollziehen (T-80).
+    printf '        | Exit %s, Ausgabe:\n' "${rc}"
+    printf '%s\n' "${output}" | sed 's/^/        | /'
 }
 
 # Prueft, ob ein Exit-Code ungleich 0 ist.
