@@ -158,8 +158,9 @@ Angaben:
    Sie nennt `vite`, oder das npm-Script, das sie startet (`run NAME`),
    beginnt in der `package.json` des Ordners mit `vite`. Gelesen wird `vite.config.ts` (auch `.mts`, `.js`, `.mjs`) im
    Ordner aus `--prefix DIR` oder `cd DIR`, sonst im Projekt-Root. Es zählt
-   nur `port:` direkt im Block `server`, nicht in Kommentaren, Proxy-Zielen,
-   `hmr` oder `preview`. Ausgeführt wird die Konfiguration nicht.
+   nur `port:` direkt im äußersten Block `server`, nicht in Kommentaren,
+   Proxy-Zielen, `hmr`, `preview` oder `test.server` (Vitest). Ausgeführt wird
+   die Konfiguration nicht.
 
 Der Name des Ports ist der Prozessname der Zeile. Ohne `Procfile.dev` gilt
 `server.port` der Vite-Konfiguration im Projekt-Root, mit dem Namen `vite`.

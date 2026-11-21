@@ -237,8 +237,9 @@ viteDir() {
 # Gibt server.port aus der Vite-Konfiguration eines Ordners aus
 # (vite.config.ts, .mts, .js oder .mjs); leer, wenn dort keine Zahl steht.
 # Gelesen wird nur der Text, ausgefuehrt nichts: Zaehlt nur `port: N` direkt
-# im Block `server: { … }`, nicht in Kommentaren, Zeichenketten (Proxy-Ziele),
-# tieferen Bloecken (hmr) oder anderen Bloecken (preview).
+# im aeussersten Block `server: { … }`, nicht in Kommentaren, Zeichenketten
+# (Proxy-Ziele), tieferen Bloecken (hmr), anderen Bloecken (preview) oder
+# einem tiefer liegenden `server` (Vitest: test.server).
 #
 # Params:
 #   $1 - Ordner
@@ -247,7 +248,7 @@ viteServerPort() {
     for _FILE in "$1"/vite.config.{ts,mts,js,mjs}; do
         [[ -f "${_FILE}" ]] || continue
         awk '
-            BEGIN { depth = 0; server = -1; inComment = 0 }
+            BEGIN { depth = 0; inComment = 0; best = 0; port = "" }
             {
                 line = $0; n = length(line); i = 1
                 while (i <= n) {
@@ -268,16 +269,20 @@ viteServerPort() {
                     if (c ~ /[0-9]/) {
                         j = i
                         while (j <= n && substr(line, j, 1) ~ /[0-9]/) j++
-                        if (key == "port" && depth == server) { print substr(line, i, j - i); exit }
+                        # Der aeusserste server-Block gilt, nicht test.server (Vitest)
+                        if (key == "port" && inServer[depth] && (best == 0 || depth < best)) {
+                            best = depth; port = substr(line, i, j - i)
+                        }
                         word = ""; key = ""; i = j; continue
                     }
                     if (c == ":") { key = word; word = "" }
-                    else if (c == "{") { depth++; if (key == "server" && server == -1) server = depth; key = ""; word = "" }
-                    else if (c == "}") { if (depth == server) exit; depth--; key = ""; word = "" }
+                    else if (c == "{") { depth++; inServer[depth] = (key == "server"); key = ""; word = "" }
+                    else if (c == "}") { inServer[depth] = 0; depth--; key = ""; word = "" }
                     else if (c !~ /[ \t\r]/) { key = ""; word = "" }
                     i++
                 }
             }
+            END { if (port != "") print port }
         ' "${_FILE}"
         return 0
     done
