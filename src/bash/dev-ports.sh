@@ -48,7 +48,7 @@
 #   -A | --all             Alle offenen Ports der Maschine samt Anwendung zeigen
 #   -k | --kill            overmind-Reste und lauschende Prozesse beenden
 #   -n | --dry-run         Mit --kill: nur anzeigen, nichts beenden
-#   -p | --port N          Nur diesen Port (mehrfach), statt der Ports des Projekts
+#   -p | --port N          Nur diesen Port (mehrfach), statt der Ports des Projekts; overmind bleibt
 #   -a | --any-dir         Auch Prozesse ausserhalb des Projekts beenden
 #   -t | --timeout SEK     Wartezeit vor SIGKILL (Default: 5)
 #   -c | --config DATEI    Alternative Config-Datei (Default: ./.dev-ports.conf.sh)
@@ -117,7 +117,7 @@ usage() {
     printThemeHeading "Freigeben"
     usageLine "-k | --kill            " "overmind-Reste und lauschende Prozesse beenden"
     usageLine "-n | --dry-run         " "Mit --kill: nur anzeigen, nichts beenden"
-    usageLine "-p | --port N          " "Nur diesen Port (mehrfach), statt der Ports des Projekts"
+    usageLine "-p | --port N          " "Nur diesen Port (mehrfach), statt der Ports des Projekts; overmind bleibt"
     usageLine "-a | --any-dir         " "Auch Prozesse ausserhalb des aktuellen Projekts beenden"
     usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
     printThemeHeading "Config / Help"
@@ -845,8 +845,12 @@ releaseAll() {
     local _PORT
     themeStyle "▶ Ports freigeben in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
     echo
-    # Zuerst overmind: Sonst koennte er beendete Apps neu starten.
-    releaseOvermind || _FAILED=1
+    # Zuerst overmind: Sonst koennte er beendete Apps neu starten. Mit --port N
+    # gilt nur dieser Port; der Dev-Stack des Projekts bleibt (etwa wenn
+    # nach --all eine fremde App beendet wird).
+    if [[ ${#CLI_PORTS[@]} -eq 0 ]]; then
+        releaseOvermind || _FAILED=1
+    fi
     for _PORT in "${PORTS[@]}"; do
         releasePort "${_PORT}" || _FAILED=1
     done

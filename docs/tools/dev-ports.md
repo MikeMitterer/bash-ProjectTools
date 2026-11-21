@@ -57,7 +57,9 @@ beendet“; Prozesse anderer Benutzer bleiben weiterhin unberührt.
    „Overmind is already running“.  
    overmind anderer Projekte bleibt unberührt. Verwaist ist die Datei, wenn
    niemand eine Verbindung annimmt. Die Prüfung braucht `python3`; fehlt es,
-   bleibt die Datei vorsichtshalber liegen.
+   bleibt die Datei vorsichtshalber liegen. Mit `--port N` entfällt dieser
+   Schritt: Dann gilt nur dieser Port, und der Dev-Stack des Projekts läuft
+   weiter.
 2. **Je Port die lauschenden Prozesse suchen** (`lsof`).
 3. **Nur eigene Prozesse beenden, deren Arbeitsverzeichnis im Projekt liegt.**  
    Andere, etwa Docker oder eine App aus einem anderen Projekt, werden

@@ -366,7 +366,8 @@ testWorktreeProzessBleibtUnberuehrt() {
     startFakeOvermind "${FIXTURE}/project/.worktrees/wt" "tmux -C -L overmind-wt-abc new -s wt"
     local -r _TMUX="${STARTED_PID}"
     startListener "${FIXTURE}/project/.worktrees/wt" "${_PORT}"
-    runScript --kill --port "${_PORT}"
+    writePortConfig "${_PORT}"
+    runScript --kill
     assertThat "Worktree: Exit 1" exitCodeIs 1
     assertThat "Worktree: Prozess lebt" isAlive "${STARTED_PID}"
     assertThat "Worktree: als anderer Checkout gemeldet" outputContains "anderer Checkout"
@@ -430,6 +431,18 @@ startFakeOvermind() {
     sleep 0.3
 }
 
+# Nennt den Port als Port des Projekts (Config), damit --kill ohne --port
+# den ganzen Ablauf samt overmind-Schritt geht.
+#
+# Params:
+#   $1 - Port
+writePortConfig() {
+    printf 'PORTS=(%s)\n' "$1" >"${FIXTURE}/project/.dev-ports.conf.sh"
+}
+
+# --kill gibt die Ports des Projekts frei und beendet dabei overmind-Reste des
+# Projekts. Mit --port N gilt nur dieser Port: overmind bleibt, sonst beendete
+# der Aufruf aus --all fuer eine fremde App den eigenen Dev-Stack mit.
 testOvermindResteDesProjektsWerdenBeendet() {
     setupFixture
     local -r _PORT="$(freePort)"
@@ -437,7 +450,12 @@ testOvermindResteDesProjektsWerdenBeendet() {
     local -r _TMUX="${STARTED_PID}"
     startFakeOvermind "${FIXTURE}/other" "tmux -C -L overmind-other-xyz new -s other"
     local -r _FOREIGN="${STARTED_PID}"
-    runScript --kill --port "${_PORT}"
+    runScript --kill --port "${_PORT}" --any-dir
+    assertThat "--kill --port: Exit 0" exitCodeIs 0
+    assertThat "--kill --port: overmind des Projekts lebt" isAlive "${_TMUX}"
+    assertThat "--kill --port: kein overmind-Schritt" outputLacks "overmind"
+    writePortConfig "${_PORT}"
+    runScript --kill
     assertThat "overmind: Exit 0" exitCodeIs 0
     assertThat "overmind: tmux-Rest des Projekts beendet" isDead "${_TMUX}"
     assertThat "overmind: tmux eines anderen Projekts lebt" isAlive "${_FOREIGN}"
@@ -448,9 +466,10 @@ testVerwaisteOvermindSocketWirdEntfernt() {
     setupFixture
     local -r _PORT="$(freePort)"
     python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.bind('${FIXTURE}/project/.overmind.sock'); s.close()"
-    runScript --kill --dry-run --port "${_PORT}"
+    writePortConfig "${_PORT}"
+    runScript --kill --dry-run
     assertThat "Socket: Dry-Run laesst sie liegen" [ -S "${FIXTURE}/project/.overmind.sock" ]
-    runScript --kill --port "${_PORT}"
+    runScript --kill
     assertThat "Socket: Exit 0" exitCodeIs 0
     assertThat "Socket: verwaiste .overmind.sock entfernt" [ ! -e "${FIXTURE}/project/.overmind.sock" ]
     teardownFixture
@@ -481,7 +500,8 @@ time.sleep(60)
     done
     runScript --status --port "${_PORT}"
     assertThat "lebender Socket: --status meldet ihn nicht als verwaist" outputLacks "verwaiste"
-    runScript --kill --port "${_PORT}"
+    writePortConfig "${_PORT}"
+    runScript --kill
     assertThat "lebender Socket: --kill Exit 0" exitCodeIs 0
     assertThat "lebender Socket: --kill laesst ihn liegen" [ -S "${FIXTURE}/project/.overmind.sock" ]
     assertThat "lebender Socket: Besitzer lebt" isAlive "${_OWNER}"
@@ -509,10 +529,11 @@ testMehrfachaufrufGleichzeitig() {
         "CHILD = subprocess.Popen(['sleep', '300'])"
     local -r _LISTENER="${STARTED_PID}"
     python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.bind('${FIXTURE}/project/.overmind.sock'); s.close()"
+    writePortConfig "${_PORT}"
     local _RUNNERS=()
     local _RUN
     for _RUN in 1 2 3; do
-        (cd "${FIXTURE}/project" && "${SCRIPT_UNDER_TEST}" --kill --port "${_PORT}" >"${FIXTURE}/run-${_RUN}.log" 2>&1) &
+        (cd "${FIXTURE}/project" && "${SCRIPT_UNDER_TEST}" --kill >"${FIXTURE}/run-${_RUN}.log" 2>&1) &
         _RUNNERS+=("$!")
     done
     local _FAILED=0
