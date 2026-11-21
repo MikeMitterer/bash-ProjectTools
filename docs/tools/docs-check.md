@@ -30,7 +30,8 @@ pipx-Befehl nennen Hilfe und Tipps `docs-check` statt `docs-check.sh`.
 Je Markdown-Datei:
 
 - **Links und Bilder** auf Dateien im Repo, Anker im Dokument und Anker, auf
-  die andere Dateien verlinken.
+  die andere Dateien verlinken. Anker entstehen wie auf GitHub: `_` bleibt
+  (`listing_id`), nur Betonung wie `_Wort_` fällt weg.
 - **Befehle in Code-Formatierung** gegen das Projekt: `make` (je Verzeichnis,
   mit Einbindungen), `npm run`, `deno task`, `uv`/`poetry run`, `cargo run`,
   jeweils in dem Verzeichnis, in dem der Befehl läuft (`cd` im Codeblock,
@@ -38,7 +39,10 @@ Je Markdown-Datei:
   Teil einer Option wie `--make`; ein Wort direkt vor einer Umleitung
   (`make 2>/dev/null`) gilt nicht als Target. Ein `*` im Target macht es zum
   Muster, etwa `make tag-*` oder `make *-patch`: Es reicht ein passendes
-  Target im Makefile.
+  Target im Makefile. Eine Einbindung über eine Variable
+  (`-include ${LIB}/extra.mk`) liest die Prüfung mit, wenn das Makefile der
+  Variable einen Wert gibt (`LIB ?= lib`). Bleibt die Variable offen, ist ein
+  unbekanntes Target nur ein Hinweis.
 - **Variablen und Repo-Pfade** in Code-Formatierung. `NAME_*` steht für eine
   Gruppe von Variablen: Sie gilt als vorhanden, wenn eine versionierte Datei
   eine Variable mit dem Präfix `NAME_` enthält, auch zusammengesetzt wie
@@ -296,7 +300,9 @@ die Prüfung weiter. Je Eintrag `"TARGET|grund"`, etwa
 Gegenrichtung zu den Variablen in der Doku. Jede Umgebungsvariable, die der
 Code in diesen Pfaden ausdrücklich liest (`process.env.X`,
 `import.meta.env.X`, `Deno.env.get("X")`, `os.environ["X"]`,
-`os.environ.pop("X")`, `getenv("X")` u. a.), muss in mindestens einem Dokument aus `DOCS` stehen; sonst ist das
+`os.environ.pop("X")`, `getenv("X")` u. a.) oder über eine pydantic-Klasse
+mit `BaseSettings` (je Feld `env_prefix` plus Feldname in Großbuchstaben),
+muss in mindestens einem Dokument aus `DOCS` stehen; sonst ist das
 ein Problem. So fällt eine neue Variable beim ersten Testlauf auf. Tests und
 Zuweisungen (`os.environ["X"] = …`) zählen nicht. Was bewusst nicht in die
 Doku gehört, steht mit Grund in `INTERNAL_VARIABLES`; liest der Code einen

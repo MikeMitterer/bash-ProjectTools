@@ -211,6 +211,37 @@ const ENV_READS = [
   /\bENV(?:\.fetch\(|\[)['"]([A-Z][A-Z0-9_]+)/g,
 ];
 
+/**
+ * Felder einer Klasse, die direkt von pydantic `BaseSettings` erbt: pydantic
+ * liest jedes aus der Umgebung, als `env_prefix` plus Feldname in
+ * Großbuchstaben. Felder sind Zeilen `name: Typ` auf der ersten Einrückung des
+ * Klassenkörpers; Docstrings, `model_config` und `ClassVar` zählen nicht.
+ */
+function settingsVariables(path: string, text: string): string[] {
+  if (suffix(path) !== ".py") return [];
+  const names: string[] = [];
+  const lines = text.split("\n");
+  lines.forEach((line, start) => {
+    const head = line.match(/^([ \t]*)class\s+\w+\s*\(([^)]*)\)\s*:/);
+    if (!head || !/\bBaseSettings\b/.test(head[2])) return;
+    const body: string[] = [];
+    for (const next of lines.slice(start + 1)) {
+      if (next.trim() && next.match(/^[ \t]*/)![0].length <= head[1].length) break;
+      body.push(next);
+    }
+    const code = body.join("\n").replace(/("""|''')[\s\S]*?\1/g, "").split("\n");
+    const indent = code.find((next) => next.trim())?.match(/^[ \t]*/)![0];
+    const prefix = code.join("\n").match(/env_prefix['"]?\s*[=:]\s*['"]([^'"]*)['"]/)?.[1] ?? "";
+    for (const next of code) {
+      const field = next.match(/^([ \t]*)([A-Za-z]\w*)\s*:(?!=)\s*(\S*)/);
+      if (!field || field[1] !== indent || field[2] === "model_config") continue;
+      if (/^(typing\.)?ClassVar\b/.test(field[3])) continue;
+      names.push(`${prefix}${field[2]}`.toUpperCase());
+    }
+  });
+  return names;
+}
+
 /** Testcode: liefert keine Projektfakten und keine Pflicht zur Doku. */
 function isTestPath(path: string): boolean {
   return /(^|\/)(tests?|__tests__|spec)(\/|$)|\.(spec|test)\./.test(path);
@@ -401,29 +432,63 @@ export function loadProject(root = "."): Project {
 }
 
 /**
- * Targets eines Makefiles und der Dateien, die es mit festem Pfad einbindet.
- * Eingebundene sensible Dateien (z. B. `-include .env`) werden nie geöffnet:
- * Sie enthalten Zugangsdaten und keine Targets.
+ * Targets eines Makefiles und der Dateien, die es einbindet. Ein Pfad mit
+ * Variablen (`-include ${LIB}/x.mk`) wird aufgelöst, wenn das Makefile oder
+ * eine schon gelesene Einbindung der Variable einen Wert gibt (`LIB ?= lib`);
+ * sonst gilt die Einbindung als unsicher. Eingebundene sensible Dateien
+ * (z. B. `-include .env`) werden nie geöffnet: Sie enthalten Zugangsdaten und
+ * keine Targets.
  */
-function readMakefile(root: string, path: string, info: MakeDir, seen: Set<string>): void {
+function readMakefile(
+  root: string,
+  path: string,
+  info: MakeDir,
+  seen: Set<string>,
+  variables = new Map<string, string>(),
+): void {
   if (seen.has(path)) return;
   seen.add(path);
   const text = readText(`${root}/${path}`);
   for (const match of text.matchAll(/^([A-Za-z0-9_.-]+(?:[ \t]+[A-Za-z0-9_.-]+)*)[ \t]*:(?!=)/gm)) {
     for (const target of match[1].split(/\s+/)) info.targets.add(target);
   }
+  // `?=` setzt nur, was noch keinen Wert hat; `=`, `:=` und `::=` überschreiben.
+  const assignment =
+    /^ *(?:export[ \t]+|override[ \t]+)*([A-Za-z_][\w.-]*)[ \t]*(\?|::?)?=[ \t]*(.*)$/gm;
+  for (const match of text.matchAll(assignment)) {
+    if (match[2] === "?" && variables.has(match[1])) continue;
+    variables.set(match[1], match[3].replace(/[ \t]*#.*$/, "").trim());
+  }
   for (const match of text.matchAll(/^[ \t]*-?s?include[ \t]+(.+)$/gm)) {
-    for (const file of match[1].trim().split(/\s+/)) {
+    for (const raw of match[1].trim().split(/\s+/)) {
+      const file = expandMakeVariables(raw, variables);
       if (isSensitive(file)) continue;
       if (/[$*?]/.test(file)) {
         info.unresolved = true;
         continue;
       }
       const included = join(directoryOf(path), file);
-      if (exists(`${root}/${included}`)) readMakefile(root, included, info, seen);
+      if (exists(`${root}/${included}`)) readMakefile(root, included, info, seen, variables);
       else info.unresolved = true;
     }
   }
+}
+
+/**
+ * Setzt `$(NAME)` und `${NAME}` mit bekannten Werten ein, auch geschachtelt.
+ * Was unbekannt bleibt (`$(HOME)`, `$(shell …)`), bleibt mit `$` stehen.
+ */
+function expandMakeVariables(text: string, variables: Map<string, string>): string {
+  let result = text;
+  for (let depth = 0; depth < 10 && result.includes("$"); depth++) {
+    const next = result.replace(
+      /\$(?:\(([A-Za-z_][\w.-]*)\)|\{([A-Za-z_][\w.-]*)\})/g,
+      (reference, round, curly) => variables.get(round ?? curly) ?? reference,
+    );
+    if (next === result) break;
+    result = next;
+  }
+  return result;
 }
 
 /** Sehr einfacher TOML-Leser: Schlüssel je Abschnitt, Werte nur als Text. */
@@ -517,6 +582,7 @@ function collectFacts(project: Project): Facts {
       for (const pattern of patterns) {
         for (const match of text.matchAll(pattern)) addVariable(match[1], path);
       }
+      for (const name of settingsVariables(path, text)) addVariable(name, path);
     }
   }
   return {
@@ -549,11 +615,20 @@ function inboundAnchors(project: Project, target: string): Map<string, Set<strin
   return anchors;
 }
 
-/** GitHub-Anker einer Überschrift. */
+/**
+ * GitHub-Anker einer Überschrift: aus dem dargestellten Text, `_` bleibt.
+ * Nur `_` am Wortrand außerhalb von Code ist Betonung und fällt weg
+ * (`_Betont_` → `betont`, `listing_id` und `` `a_b` `` bleiben).
+ */
 function slugify(heading: string): string {
-  return heading.replace(/<[^>]+>/g, "").trim().toLowerCase()
-    .replace(/[`*_~[\]()]/g, "")
-    .replace(/[^\p{L}\p{N}\- ]/gu, "")
+  return heading.replace(/<[^>]+>/g, "").trim()
+    .split(/(`+[^`]*`+)/)
+    .map((part, index) =>
+      index % 2 ? part : part.replace(/(^|[^\p{L}\p{N}_])_+|_+(?=[^\p{L}\p{N}_]|$)/gu, "$1")
+    )
+    .join("")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\-_ ]/gu, "")
     .replace(/ /g, "-");
 }
 
@@ -1301,6 +1376,10 @@ export function checkCodeVariables(
           if (!readIn.has(match[1])) readIn.set(match[1], new Set());
           readIn.get(match[1])!.add(path);
         }
+      }
+      for (const name of settingsVariables(path, text)) {
+        if (!readIn.has(name)) readIn.set(name, new Set());
+        readIn.get(name)!.add(path);
       }
     }
   }
