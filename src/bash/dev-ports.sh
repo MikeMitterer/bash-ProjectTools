@@ -768,8 +768,14 @@ resolvePorts() {
     # Naechster Schritt in eigener Zeile; --port N ersetzt Procfile und Config
     {
         echo
-        printThemeStatus "✗" "${_MESSAGE} Config anlegen oder $(themeAccent "--port N" "${THEME_COLOR_DANGER}") angeben:" ERR
-        printThemeHint "${APPNAME} --example > ${_CONFIG}"
+        if [[ "${_RC}" -eq 5 ]]; then
+            # Beide Dateien gibt es schon: Eine neue Config hilft hier nicht.
+            printThemeStatus "✗" "${_MESSAGE} Den Port in einer der beiden Dateien angleichen; beide Werte zeigt:" ERR
+            printThemeHint "grep -n -i -- '$(themeEscape "${PORTS[*]//-/.}")' ${PROCFILE} ${_CONFIG}"
+        else
+            printThemeStatus "✗" "${_MESSAGE} Config anlegen oder $(themeAccent "--port N" "${THEME_COLOR_DANGER}") angeben:" ERR
+            printThemeHint "${APPNAME} --example > ${_CONFIG}"
+        fi
         echo
     } >&2
     exit 1
