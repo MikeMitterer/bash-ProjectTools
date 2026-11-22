@@ -234,6 +234,21 @@ def test_skill_describes_each_command_for_agents(installed: Path, tmp_path: Path
     assert list(tmp_path.iterdir()) == []
 
 
+def test_skill_names_only_working_config_templates(installed: Path, tmp_path: Path) -> None:
+    """--skill nennt die Vorlagen als `<befehl> --example`; jeder genannte Aufruf gibt eine
+    Vorlage aus. dev-ports hat keine mehr (T-84) und steht mit seiner Porterkennung da."""
+    # Die Befehle laufen im Projekt-Root, also in einem Git-Repository (tag-version prüft das).
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    skill = run(installed, "projecttools", "--skill", cwd=tmp_path).stdout
+    calls = re.findall(r"`([a-z-]+) --example`", skill)
+    assert calls, skill
+    assert "dev-ports" not in calls
+    for command in calls:
+        result = run(installed, command, "--example", cwd=tmp_path)
+        assert result.returncode == 0 and result.stdout.strip(), (command, result.stderr)
+    assert "Procfile.dev" in skill.split("## Voraussetzungen", 1)[1]
+
+
 def test_help_hints_and_skill_share_examples(installed: Path, tmp_path: Path) -> None:
     """--help endet mit „Hinweise“: je Beispiel aus --skill eine Zeile Zweck und Aufruf."""
     help_text = run(installed, "projecttools", cwd=tmp_path, NO_COLOR="1", COLUMNS="60").stdout

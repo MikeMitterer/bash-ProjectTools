@@ -242,8 +242,12 @@ def skill_text() -> str:
         "",
         "## Voraussetzungen",
         "",
-        "- Einige Befehle lesen eine Config `.<befehl>.conf.sh` im Projekt-Root; eine gültige "
-        "Vorlage gibt `<befehl> --example` aus. `dev-ports` braucht keine.",
+        "- Eine Config `.<befehl>.conf.sh` im Projekt-Root lesen `docs-check`, `repo-status`, "
+        "`pkg-link` und `tag-version`; eine gültige Vorlage geben `docs-check --example`, "
+        "`repo-status --example`, `pkg-link --example` und `tag-version --example` aus.",
+        "- `dev-ports` liest die Ports ohne Config aus `Procfile.dev` und der "
+        "Vite-Konfiguration; eine vorhandene `.dev-ports.conf.sh` gilt weiter, eine Vorlage "
+        "dafür gibt es nicht.",
     ]
     return "\n".join(lines) + "\n"
 
