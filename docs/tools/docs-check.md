@@ -54,9 +54,10 @@ tote Links und Anker (`LINKS_ONLY`), ob **Screenshots** älter sind als der
 UI-Code, den sie zeigen (`SCREENSHOTS`), ob **abhängige Dateien** wie Übersetzungen oder erzeugte
 Vorschauen ihrer Basis gefolgt sind (`DEPENDS`), ob **Sprachfassungen**
 gleich gegliedert sind und dieselben Links und denselben Code enthalten
-(`TRANSLATIONS`) und ob jede
+(`TRANSLATIONS`), ob jede
 **Umgebungsvariable, die der Code liest**, in der Doku steht
-(`CODE_VARIABLES`).
+(`CODE_VARIABLES`) und ob die **Beschreibung für Agenten**, die ein Paket mit
+`--skill` ausgibt, noch zum Paket passt (`SKILLS`).
 
 [↑ Übersicht](#übersicht)
 
@@ -239,6 +240,21 @@ DEPENDS_HINT=(
 TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung"
 )
+
+# ─── Beschreibung für Agenten (--skill) ────────────────────────────────────────
+
+# Optional: Aufrufe, deren Ausgabe gegen das Paket geprüft wird, je
+# "<aufruf>|<grund>"; ein Projekt ohne --skill lässt die Liste leer.
+SKILLS=(
+    ".venv/bin/demo --skill|Beschreibung der Befehle für Agenten"
+)
+
+# Optionen und Namen, die stimmen, obwohl die Prüfung sie nicht findet, je
+# "<befehl> --option|<grund>", "<name>|<grund>" oder "<datei>|<grund>" (alle
+# Namen einer Bibliothek); Grund ist Pflicht.
+KNOWN_SKILL_NAMES=(
+    "demo-run --verbose|reicht demo-run an pytest weiter"
+)
 ```
 
 **Pfade und Muster (`DOCS`, `LINKS_ONLY`, `EXCLUDE`, `REQUIRED`, `SCREENSHOTS`, `SCREENSHOTS_EXCLUDE`, `DEPENDS`, `CODE_VARIABLES`):** Pfade gelten ab dem
@@ -307,6 +323,64 @@ ein Problem. So fällt eine neue Variable beim ersten Testlauf auf. Tests und
 Zuweisungen (`os.environ["X"] = …`) zählen nicht. Was bewusst nicht in die
 Doku gehört, steht mit Grund in `INTERNAL_VARIABLES`; liest der Code einen
 solchen Eintrag nicht mehr, gibt es einen Hinweis.
+
+**Beschreibung für Agenten (`SKILLS`, `KNOWN_SKILL_NAMES`):** Pakete
+beschreiben ihre Befehle mit `<paket> --skill` für KI-Agenten (Format im
+tools-Skill: `# <paket>`, `## Befehle`, `## Beispiele`, optional
+`## Bibliotheken`). Befehlsnamen kommen dort meist aus derselben Quelle wie
+`--help`; Beispiele, „Wann“-Texte und die Namen hinter „Wichtig:“ stehen von
+Hand im Code und veralten unbemerkt. Beim Lauf über das ganze Projekt startet
+`docs-check.sh` jeden Aufruf aus `SKILLS` im Projekt-Root und prüft die
+Ausgabe:
+
+- **wie ein Dokument** mit allen Regeln oben (Links ab dem Projekt-Root,
+  Make-Targets, Variablen, verbotener Text, Platzhalter);
+- **Optionen gegen `--help`:** Für das Paket (`# <paket>`) und jeden Befehl
+  unter `## Befehle` läuft `<befehl> --help`, aus dem Ordner des Aufrufs,
+  wenn der Befehl dort liegt, sonst aus dem `PATH`; Zuweisungen vor dem
+  Aufruf (`PYTHONPATH=src/python …`) gelten auch dafür. Jede Option, die in einem
+  Beispiel oder in Code-Formatierung hinter einem dieser Befehle steht, muss
+  in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
+  gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Optionen
+  anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
+- **Namen gegen die Bibliothek:** Für jede Zeile
+  `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
+  `docs-check.sh` die genannte Datei in einer eigenen Bash: die versionierte
+  Datei des geprüften Stands über ihren absoluten Pfad, nie eine gleichnamige
+  aus dem `PATH`, ohne `BASH_ENV` und mit `BASH_LIBS` auf ihren Ordner. Ist
+  sie als Link versioniert oder führt ihr physischer Pfad nicht genau auf die
+  versionierte Datei (etwa über ein verlinktes Verzeichnis), lädt docs-check
+  sie nicht und meldet ihre Namen als ungeprüft; eine Namens-Ausnahme deckt
+  das nicht. Danach
+  muss jeder Name als Funktion oder Variable existieren (`declare -F`,
+  `declare -p`). Kommentare und Beispiele, die das Programm hinter `--skill`
+  ausgibt, zählen so nicht. Beendet sich eine Bibliothek beim Laden (`exit`,
+  etwa weil eine Variable fehlt), bleibt sie beendet; ihre Namen sind dann
+  ungeprüft und ein Problem. Verlangt sie Variablen, gibt man sie als
+  Zuweisung im Aufruf mit; lädt sie nur in ihrem Einsatzumfeld (etwa in einem
+  npm-Projekt), nimmt sie ein Eintrag mit ihrem Dateinamen in
+  `KNOWN_SKILL_NAMES` als Ganzes aus; docs-check lädt sie dann gar nicht. Fehlt die Datei im Repo, ist das
+  ebenfalls ein Problem.
+
+Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
+Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`
+scheitert. Ein Aufruf ist ein einfacher Befehl in Bash-Schreibweise:
+Zuweisungen, Programm, Argumente, ohne Pipes oder Verkettungen. Anführungszeichen
+gelten wie in Bash, und die Zuweisungen gelten mit demselben Wert auch für
+die `--help`-Aufrufe und das Laden der Bibliotheken. Der Aufruf soll den geprüften Stand zeigen, nicht das global
+installierte Paket. Eine editierbare Installation in `.venv` lädt den Code
+aus dem Arbeitsbaum, auch wenn der pre-commit-Hook eine Kopie des
+vorgemerkten Stands prüft. Ein vorangestelltes `PYTHONPATH=src/python` (Ort
+des Pakets im Repo) geht ihr vor, etwa
+`PYTHONPATH=src/python .venv/bin/<paket> --skill`. Was die Prüfung nicht findet und trotzdem stimmt,
+etwa eine Option, die ein Befehl an ein anderes Programm weiterreicht, steht
+mit Grund in `KNOWN_SKILL_NAMES`; ein Eintrag ohne Grund bricht mit
+Exit-Code 2 ab. `SKILLS` allein genügt als Config, auch ohne `DOCS`.
+
+Die Aufrufe aus `SKILLS` und die `--help`-Aufrufe führt `docs-check.sh` aus,
+mit denselben Rechten wie die gesourcte Config selbst. Die Deno-Prüfung
+bekommt nur ihre Ausgaben und startet weiterhin nichts außer `git` und
+`clitheme`. Mit `--run PFAD` laufen keine Aufrufe.
 
 **Grenzwert (`MAX_ALERTS`)** setzt nur das Projekt: Ohne Eintrag prüft das
 Skript die Zahl der Hinweisboxen nicht.

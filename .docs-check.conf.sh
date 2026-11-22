@@ -199,3 +199,12 @@ DEPENDS_HINT=(
 TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung des README"
 )
+
+# Beschreibung der Befehle für Agenten: die Ausgabe von --skill. PYTHONPATH
+# geht vor der editierbaren Installation in .venv: So kommen --skill, die
+# --help-Aufrufe (docs-check gibt die Zuweisung weiter) und die Bash-Skripte
+# dahinter (tool_root) aus dem geprüften Stand, im pre-commit-Hook also aus
+# dem vorgemerkten, nicht aus dem Arbeitsbaum.
+SKILLS=(
+    "PYTHONPATH=src/python .venv/bin/projecttools --skill|Beschreibung der Befehle für Agenten"
+)

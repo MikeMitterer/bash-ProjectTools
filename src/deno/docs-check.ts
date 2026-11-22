@@ -57,6 +57,12 @@
  *   --ui-catalog PFAD      Mit --changes: Datei oder Muster mit UI-Texten (i18n)
  *   --json                 Mit --changes: Bericht als JSON
  *   --as PFAD              Späterer Ort einer einzelnen Datei im Repo (Entwurf)
+ *   --skill-dir ORDNER     Eine --skill-Ausgabe, von docs-check.sh abgelegt (call,
+ *                          reason, exit, output.md, help/<befehl>.txt|.exit): wie
+ *                          ein Dokument, Optionen gegen --help, Namen gegen den Code
+ *   --known-skill-name EINTRAG
+ *                          Ausnahme für --skill-dir: „befehl --option|GRUND“ oder
+ *                          „name|GRUND“; ohne Grund Exit-Code 2
  *   --verbose              Auch fehlerfreie Dateien, Zahlenangaben und URLs zeigen
  *
  * DATEI|ORDNER darf auch ein Muster sein (`*` in einem Ordner, `**` beliebig
@@ -83,7 +89,7 @@
  * Tests: deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts
  */
 
-import { type Role, Theme } from "./clitheme/mod.ts";
+import { plain, type Role, Theme } from "./clitheme/mod.ts";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -2287,6 +2293,207 @@ export function checkTranslation(project: Project, translation: Translation): Tr
   return { translation, findings };
 }
 
+// ------------------------------------------------------------ --skill-Ausgaben
+
+/**
+ * Eine Ausgabe aus SKILLS, wie docs-check.sh sie ablegt: je Aufruf ein Ordner
+ * mit `call`, `reason`, `exit`, `output.md` und `help/<befehl>.txt|.exit`.
+ * Gestartet hat sie die Bash-Hülle; hier wird nur gelesen.
+ */
+export interface SkillRun {
+  call: string;
+  reason: string;
+  exit: number;
+  /** Pfad der Ausgabe (stdout des Aufrufs). */
+  output: string;
+  /** Je Befehl die Ausgabe von `<befehl> --help` und ihr Exit-Code. */
+  help: Map<string, { exit: number; text: string }>;
+  /**
+   * Namen unter „## Bibliotheken … Wichtig:“, von docs-check.sh an der geladenen
+   * Bibliothek geprüft (names.tsv): ok, missing (nicht definiert), nofile
+   * (Datei nicht im Repo), noload (Laden abgebrochen), known (Bibliothek als
+   * Ganzes ausgenommen, nicht geladen) oder link (Link/außerhalb, nicht geladen).
+   */
+  names: Array<{ line: number; library: string; name: string; state: string }>;
+}
+
+/** Ort, unter dem eine --skill-Ausgabe als Dokument geprüft wird: Links gelten ab der Wurzel. */
+const SKILL_PLACEMENT = "--skill-ausgabe.md";
+
+/**
+ * Gibt eine Ausnahme aus KNOWN_SKILL_NAMES als Schlüssel zurück oder die Fehlermeldung:
+ * „befehl --option“, ein Name oder der Dateiname einer Bibliothek (alle ihre Namen).
+ */
+export function parseKnownSkillName(entry: string): string | { key: string } {
+  const [name, ...rest] = entry.split("|");
+  const key = name.trim().replace(/\s+/g, " ");
+  if (!key || !rest.join("|").trim()) {
+    return `KNOWN_SKILL_NAMES braucht „<befehl> --option|<grund>“ oder „<name>|<grund>“, nicht „${entry}“`;
+  }
+  return { key };
+}
+
+export function loadSkillRun(dir: string): SkillRun {
+  const help = new Map<string, { exit: number; text: string }>();
+  for (const entry of Deno.readDirSync(`${dir}/help`)) {
+    if (!entry.name.endsWith(".exit")) continue;
+    const command = entry.name.slice(0, -".exit".length);
+    help.set(command, {
+      exit: Number(readText(`${dir}/help/${entry.name}`).trim()),
+      text: readText(`${dir}/help/${command}.txt`),
+    });
+  }
+  return {
+    call: readText(`${dir}/call`),
+    reason: readText(`${dir}/reason`).trim(),
+    exit: Number(readText(`${dir}/exit`).trim()),
+    output: `${dir}/output.md`,
+    help,
+    names: readText(`${dir}/names.tsv`).split("\n").filter(Boolean).map((row) => {
+      const [line, library, name, state] = row.split("\t");
+      return { line: Number(line), library, name, state };
+    }),
+  };
+}
+
+/** Option als Wort im Hilfetext; Farbcodes zählen nicht. */
+function helpNames(help: string, option: string): boolean {
+  const text = plain(help);
+  const escaped = option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\w-])${escaped}(?![\\w-])`).test(text);
+}
+
+/**
+ * Optionen hinter einem Befehl in Wörtern eines Shell-Aufrufs: ab dem Befehl
+ * bis zum Ende des Abschnitts (`|`, `;`, `&&`, `$(` …). Text in
+ * Anführungszeichen zählt nicht.
+ */
+function optionsAfterCommand(
+  code: string,
+  commands: Set<string>,
+): Array<{ command: string; option: string }> {
+  const uses: Array<{ command: string; option: string }> = [];
+  const unquoted = code.replace(/"[^"]*"|'[^']*'/g, '""');
+  for (const segment of unquoted.split(/\|\||&&|[|;`()]|\$\(/)) {
+    const words = segment.trim().split(/\s+/);
+    const start = words.findIndex((word) => commands.has(baseName(word)));
+    if (start < 0) continue;
+    const command = baseName(words[start]);
+    for (const word of words.slice(start + 1)) {
+      if (/^[<>]|^\d?>/.test(word)) break;
+      const option = word.match(/^(--?[A-Za-z0-9][A-Za-z0-9_-]*)(=.*)?$/)?.[1];
+      if (option) uses.push({ command, option });
+    }
+  }
+  return uses;
+}
+
+/**
+ * Prüft eine --skill-Ausgabe: wie ein Dokument, dazu jede Option hinter einem
+ * Befehl des Pakets gegen dessen `--help` und jeden Namen hinter „Wichtig:“
+ * unter „## Bibliotheken“ nach dem Ergebnis, das docs-check.sh an der geladenen
+ * Bibliothek ermittelt hat. Befehle sind die, für
+ * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“).
+ */
+export function checkSkill(
+  run: SkillRun,
+  project: Project,
+  rules: Rules,
+  known: Set<string>,
+): Finding[] {
+  const text = readText(run.output);
+  if (run.exit !== 0 || !text.trim()) {
+    return [{
+      lines: [],
+      level: "problem",
+      message: run.exit !== 0
+        ? `\`${run.call}\` endet mit Exit-Code ${run.exit}.`
+        : `\`${run.call}\` gibt nichts aus.`,
+      advice:
+        "Aufruf in SKILLS korrigieren (Stand dieses Checkouts, etwa .venv/bin/<paket> --skill) " +
+        "oder den Eintrag entfernen, wenn das Paket kein --skill hat.",
+    }];
+  }
+  const findings = checkDocument(run.output, project, SKILL_PLACEMENT, rules);
+  const add = (finding: Finding) => findings.push(finding);
+  const commands = new Set(run.help.keys());
+
+  for (const [command, { exit }] of run.help) {
+    if (exit === 0) continue;
+    add({
+      lines: [],
+      level: "problem",
+      message: `\`${command} --help\` endet mit Exit-Code ${exit}; den Befehl gibt es so nicht.`,
+      advice: "Befehl im --skill-Text korrigieren oder den Befehl wiederherstellen.",
+    });
+  }
+
+  const missingOption = (line: number, command: string, option: string) => {
+    const help = run.help.get(command);
+    if (!help || help.exit !== 0 || known.has(`${command} ${option}`)) return;
+    if (helpNames(help.text, option)) return;
+    add({
+      lines: [line],
+      level: "problem",
+      message: `\`${command} ${option}\`: Die Option steht nicht in \`${command} --help\`.`,
+      advice: "Option im --skill-Text korrigieren oder mit Grund in KNOWN_SKILL_NAMES aufnehmen.",
+    });
+  };
+
+  let section = "";
+  let fenced = false;
+  text.split("\n").forEach((content, index) => {
+    const line = index + 1;
+    if (FENCE.test(content)) {
+      fenced = !fenced;
+      return;
+    }
+    if (fenced) {
+      const command = content.replace(/(^|\s)#.*$/, "");
+      for (const use of optionsAfterCommand(command, commands)) {
+        missingOption(line, use.command, use.option);
+      }
+      return;
+    }
+    const heading = content.match(/^#{1,6}\s+(.*)$/);
+    if (heading) {
+      section = heading[1].trim();
+      return;
+    }
+    // Unter „## Befehle“ gehören Optionen ohne Befehl davor zum Befehl der Zeile.
+    const lead = section === "Befehle" ? content.match(/^-\s+`([^`]+)`/)?.[1] : undefined;
+    const owner = lead && commands.has(lead) ? lead : undefined;
+    for (const [, span] of content.matchAll(/`([^`]+)`/g)) {
+      const uses = optionsAfterCommand(span, commands);
+      for (const use of uses) missingOption(line, use.command, use.option);
+      if (!uses.length && owner && /^-/.test(span)) {
+        for (const use of optionsAfterCommand(`${owner} ${span}`, commands)) {
+          missingOption(line, use.command, use.option);
+        }
+      }
+    }
+  });
+
+  for (const { line, library, name, state } of run.names) {
+    // „known“: Bibliothek als Ganzes ausgenommen, docs-check.sh hat sie nicht geladen.
+    // Ein Link nach außen bleibt ein Problem, eine Namens-Ausnahme deckt ihn nicht.
+    if (state === "ok" || state === "known" || (state !== "link" && known.has(name))) continue;
+    add({
+      lines: [line],
+      level: "problem",
+      message: state === "nofile"
+        ? `\`${library}\` steht unter „Bibliotheken“, liegt aber nicht versioniert im Repo.`
+        : state === "link"
+        ? `\`${library}\` ist ein Link oder führt nicht genau auf die versionierte Datei; nicht geladen, \`${name}\` ist ungeprüft.`
+        : state === "noload"
+        ? `\`${name}\`: \`${library}\` lässt sich nicht laden, der Name ist ungeprüft.`
+        : `\`${name}\` steht unter „Bibliotheken“, aber \`${library}\` definiert es nach dem Laden nicht.`,
+      advice: "Namen im --skill-Text korrigieren oder mit Grund in KNOWN_SKILL_NAMES aufnehmen.",
+    });
+  }
+  return mergeFindings(findings);
+}
+
 interface Options {
   root: string;
   forbidden: Forbidden[];
@@ -2305,6 +2512,10 @@ interface Options {
   translations: Translation[];
   codeVariables: string[];
   internalVariables: Array<{ name: string; reason: string }>;
+  /** Ordner mit je einer --skill-Ausgabe (von docs-check.sh angelegt). */
+  skillDirs: string[];
+  /** Ausnahmen aus KNOWN_SKILL_NAMES: „befehl --option“ oder Name. */
+  knownSkillNames: Set<string>;
   changes?: { base: string; head: string };
   uiCatalogs: string[];
   json: boolean;
@@ -2329,6 +2540,8 @@ function parseArgs(args: string[]): Options | string {
     translations: [],
     codeVariables: [],
     internalVariables: [],
+    skillDirs: [],
+    knownSkillNames: new Set(),
     uiCatalogs: [],
     json: false,
     verbose: false,
@@ -2379,6 +2592,11 @@ function parseArgs(args: string[]): Options | string {
           return `--internal-variable braucht einen Variablennamen, nicht „${name.trim()}“`;
         }
         options.internalVariables.push({ name: name.trim(), reason: reason.join("|").trim() });
+      } else if (arg === "--skill-dir") options.skillDirs.push(value());
+      else if (arg === "--known-skill-name") {
+        const known = parseKnownSkillName(value());
+        if (typeof known === "string") return known;
+        options.knownSkillNames.add(known.key);
       } else if (arg === "--changes") {
         const [base, head] = value().split("..");
         if (!base) return "--changes braucht einen Stand, z. B. master oder master..HEAD";
@@ -2419,7 +2637,8 @@ function parseArgs(args: string[]): Options | string {
   }
   if (
     !options.inputs.length && !options.linksOnlyInputs.length && !options.required.length &&
-    !options.screenshots.length && !options.dependencies.length && !options.translations.length
+    !options.screenshots.length && !options.dependencies.length && !options.translations.length &&
+    !options.skillDirs.length
   ) {
     return "keine Datei, kein Ordner, keine Pflichtdatei, kein Screenshot, keine Abhängigkeit und keine Sprachfassung angegeben";
   }
@@ -2559,6 +2778,12 @@ function main(args: string[]): number {
       : `${normalize(placement)}${linksOnly ? " (nur Links)" : ""}`,
     findings: checkDocument(path, project, placement, { ...options, linksOnly }),
   }));
+  // --skill-Ausgaben: Name ist der Aufruf aus SKILLS.
+  const skillResults = options.skillDirs.map(loadSkillRun).map((run) => ({
+    name: run.call,
+    reason: run.reason,
+    findings: checkSkill(run, project, { ...options, linksOnly: false }, options.knownSkillNames),
+  }));
 
   // Übersicht: was geprüft wurde, je Dokument mit Ergebnis.
   const source = options.configName ? ` laut ${options.configName}` : "";
@@ -2591,6 +2816,25 @@ function main(args: string[]): number {
       tally(findings),
       failed ? "DANGER" : open ? "WARNING" : "DESC",
     );
+  }
+
+  if (skillResults.length) {
+    console.log(theme.heading(`Skill-Ausgaben: ${skillResults.length}${source}`));
+    const skillWidth = Math.max(...skillResults.map((result) => result.name.length));
+    for (const { name, reason, findings } of skillResults) {
+      const failed = findings.some((finding) => finding.level === "problem");
+      const open = findings.some((finding) =>
+        finding.level === "check" || finding.level === "unchecked"
+      );
+      row(
+        failed ? "ERR" : open ? "WARN" : "OK",
+        name,
+        skillWidth,
+        tally(findings),
+        failed ? "DANGER" : open ? "WARNING" : "DESC",
+        reason,
+      );
+    }
   }
 
   // Pflichtdateien: je Eintrag die gefundenen Dateien oder warum keine zählt.
@@ -2818,7 +3062,7 @@ function main(args: string[]): number {
   const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length));
   // Unter dem Text: Einrückung + Kategorie + zwei Leerzeichen.
   const column = rowIndent.length + labelWidth + 2;
-  for (const { name, findings } of results) {
+  for (const { name, findings } of [...results, ...skillResults]) {
     if (!findings.length) continue;
     console.log(theme.heading(name));
     for (const { lines, level, message, advice } of findings) {
@@ -2837,7 +3081,7 @@ function main(args: string[]): number {
     }
   }
 
-  const all = results.flatMap((result) => result.findings);
+  const all = [...results, ...skillResults].flatMap((result) => result.findings);
   const failedRequired = requiredResults.filter((result) => result.failure).length;
   const checked = [
     ...(checksDocuments ? [count(results.length, "Dokument", "Dokumente")] : []),
@@ -2852,6 +3096,7 @@ function main(args: string[]): number {
     ...(options.codeVariables.length
       ? [count(codeVariables.results.length, "Code-Variable", "Code-Variablen")]
       : []),
+    ...(skillResults.length ? [count(skillResults.length, "Skill-Ausgabe", "Skill-Ausgaben")] : []),
   ];
   const problems = all.filter((finding) => finding.level === "problem").length + missing.length +
     failedRequired + screenshots.missing.length + screenshots.missingExcludes.length +
