@@ -2484,7 +2484,7 @@ export function checkSkill(
       message: state === "nofile"
         ? `\`${library}\` steht unter „Bibliotheken“, liegt aber nicht versioniert im Repo.`
         : state === "link"
-        ? `\`${library}\` ist ein Link oder liegt außerhalb des geprüften Stands; nicht geladen, \`${name}\` ist ungeprüft.`
+        ? `\`${library}\` ist ein Link oder führt nicht genau auf die versionierte Datei; nicht geladen, \`${name}\` ist ungeprüft.`
         : state === "noload"
         ? `\`${name}\`: \`${library}\` lässt sich nicht laden, der Name ist ungeprüft.`
         : `\`${name}\` steht unter „Bibliotheken“, aber \`${library}\` definiert es nach dem Laden nicht.`,

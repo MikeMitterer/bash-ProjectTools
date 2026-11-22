@@ -348,9 +348,10 @@ Ausgabe:
   `docs-check.sh` die genannte Datei in einer eigenen Bash: die versionierte
   Datei des geprüften Stands über ihren absoluten Pfad, nie eine gleichnamige
   aus dem `PATH`, ohne `BASH_ENV` und mit `BASH_LIBS` auf ihren Ordner. Ist
-  sie als Link versioniert oder liegt ihr kanonischer Pfad außerhalb des
-  geprüften Stands, lädt docs-check sie nicht und meldet ihre Namen als
-  ungeprüft; eine Namens-Ausnahme deckt das nicht. Danach
+  sie als Link versioniert oder führt ihr physischer Pfad nicht genau auf die
+  versionierte Datei (etwa über ein verlinktes Verzeichnis), lädt docs-check
+  sie nicht und meldet ihre Namen als ungeprüft; eine Namens-Ausnahme deckt
+  das nicht. Danach
   muss jeder Name als Funktion oder Variable existieren (`declare -F`,
   `declare -p`). Kommentare und Beispiele, die das Programm hinter `--skill`
   ausgibt, zählen so nicht. Beendet sich eine Bibliothek beim Laden (`exit`,

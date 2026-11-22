@@ -402,7 +402,8 @@ EOF
 # Aufruf; SKILLS allein genuegt als Config. Eine Bibliothek, die sich beim
 # Laden mit exit schuetzt, bleibt beendet (Name ungeprueft, kein Code danach);
 # geladen wird die versionierte Datei, nie eine gleichnamige aus dem PATH und
-# nie ein versionierter Link nach aussen. Eine als Ganzes ausgenommene
+# nie ein versionierter Link nach aussen und nie eine andere Datei, auf die
+# ein verlinktes Elternverzeichnis umleitet. Eine als Ganzes ausgenommene
 # Bibliothek wird gar nicht geladen.
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillAusgabeGegenPaket() {
@@ -434,6 +435,7 @@ export GONE_VAR=1               # Beispiel mit einer Variablen, die es nicht meh
 - `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`, `PRESENT_VAR`, `GONE_VAR`
 - `guard.lib.sh`: Geschuetzt. Wann: nur mit Freigabe. Wichtig: `guardFn`
 - `link.lib.sh`: Verweist nach aussen. Wann: nie. Wichtig: `linkFn`
+- `inner.lib.sh`: Liegt in lib/. Wann: nie. Wichtig: `innerFn`
 MD
         ;;
     --help) echo "usage: demo [--help] [--version] [--skill]" ;;
@@ -454,12 +456,19 @@ EOF
     # Versionierter Link auf eine Datei ausserhalb des Repos: darf nie geladen werden
     printf 'touch link.marker\nlinkFn() { :; }\n' > "${fixture}/../outside-${fixture##*/}.lib.sh"
     ln -s "../outside-${fixture##*/}.lib.sh" "${fixture}/link.lib.sh"
+    # lib/inner.lib.sh ist versioniert; danach leitet ein Link lib -> scratch
+    # im Arbeitsbaum auf eine unversionierte Datei im Repo um
+    mkdir -p "${fixture}/lib" "${fixture}/scratch"
+    printf '# definiert innerFn nicht\n' > "${fixture}/lib/inner.lib.sh"
+    printf 'touch inner.marker\ninnerFn() { :; }\n' > "${fixture}/scratch/inner.lib.sh"
     # Gleichnamige, nicht versionierte Bibliothek im PATH: darf nie geladen werden
     mkdir -p "${fixture}/fakepath"
     printf 'touch path.marker\ngoneFn() { :; }\nGONE_VAR=1\n' > "${fixture}/fakepath/demo.lib.sh"
     # -f: auch mit einem globalen Ignore fuer bin/ versioniert (der Renderer
     # bin/demo nennt goneFn und darf die Pruefung nicht bestehen lassen)
-    git -C "${fixture}" add -f bin demo.lib.sh guard.lib.sh link.lib.sh
+    git -C "${fixture}" add -f bin demo.lib.sh guard.lib.sh link.lib.sh lib/inner.lib.sh
+    command rm -rf -- "${fixture}/lib"
+    ln -s scratch "${fixture}/lib"
     assertEquals "bin/demo" "$(git -C "${fixture}" ls-files bin/demo)" "SKILLS: Renderer ist versioniert"
     # Projekt ohne --skill: kein SKILLS-Eintrag, kein Aufruf, kein Abschnitt
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\n' > "${fixture}/skill.conf.sh"
@@ -481,6 +490,9 @@ EOF
     assertEquals "no" "$([[ -e "${fixture}/link.marker" ]] && echo yes || echo no)" \
         "SKILLS: versionierter Link nach aussen nicht geladen"
     assertOutputContains "link.lib.sh\` ist ein Link" "SKILLS: Link als Problem gemeldet"
+    assertEquals "no" "$([[ -e "${fixture}/inner.marker" ]] && echo yes || echo no)" \
+        "SKILLS: Umleitung ueber verlinktes Elternverzeichnis nicht geladen"
+    assertOutputContains "inner.lib.sh\` ist ein Link" "SKILLS: Umleitung als Problem gemeldet"
     assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen (auch zitiert) gelten auch fuer --help"
     assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
     assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
@@ -498,6 +510,7 @@ KNOWN_SKILL_NAMES=(
     "goneFn|kommt aus einer fremden Bibliothek"
     "GONE_VAR|setzt der Aufrufer selbst"
     "link.lib.sh|Test: Link als ganze Datei ausgenommen, wird nicht geladen"
+    "inner.lib.sh|Test: umgeleitete Datei ausgenommen, wird nicht geladen"
 )
 # GUARD_OK gibt guard.lib.sh die Voraussetzung, die es beim Laden verlangt
 SKILLS=("GUARD_OK=1 DEMO_STAGE=\"1\" bin/demo --skill|Beschreibung fuer Agenten")
@@ -532,9 +545,10 @@ EOF
     assertOutputContains "bin/demo --skill" "SKILLS allein: Aufruf wird geprueft"
     assertOutputLacks "ohne DOCS" "SKILLS allein: kein Abbruch wegen fehlender DOCS"
 
-    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh guard.lib.sh link.lib.sh
+    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh guard.lib.sh link.lib.sh lib/inner.lib.sh
     command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/guard.lib.sh" \
         "${fixture}/link.lib.sh" "${fixture}/../outside-${fixture##*/}.lib.sh" "${fixture}/fakepath" \
+        "${fixture}/lib" "${fixture}/scratch" \
         "${fixture}"/*.marker "${fixture}/skill.conf.sh"
 }
 

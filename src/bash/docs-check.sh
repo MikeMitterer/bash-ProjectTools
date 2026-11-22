@@ -510,7 +510,7 @@ skillLibraryExempt() {
 # (noload); Voraussetzungen gibt das Projekt als Zuweisung im SKILLS-Aufruf mit.
 # Nicht geladen werden: eine Bibliothek, die KNOWN_SKILL_NAMES als Ganzes
 # ausnimmt (known), und eine Datei, die als Link versioniert ist oder deren
-# kanonischer Pfad ausserhalb des geprueften Stands liegt (link).
+# physischer Pfad nicht genau der versionierte ist (link).
 # Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload|known|link.
 #
 # Params:
@@ -539,12 +539,14 @@ checkSkillLibraries() {
             [[ -n "${file}" ]] || state="nofile"
         fi
         if [[ -z "${state}" ]]; then
-            # Nur eine regulaere Datei des geprueften Stands: kein versionierter
-            # Link (Modus 120000), kein Link im Arbeitsbaum, kanonischer Pfad im Repo
+            # Nur genau die versionierte Datei: kein versionierter Link (Modus
+            # 120000), kein Link im Arbeitsbaum, und ihr physischer Pfad ist genau
+            # der versionierte (kein verlinktes Elternverzeichnis, das auf eine
+            # andere Datei innerhalb oder ausserhalb des Repos umleitet)
             abs="${root}/${file}"
             mode="$(git ls-files -s -- "${file}" 2>/dev/null | awk '{ print $1; exit }')"
             if [[ "${mode}" == 120000 || -L "${abs}" || ! -f "${abs}" ||
-                "$(cd "${abs%/*}" && pwd -P)/${abs##*/}" != "${root}/"* ]]; then
+                "$(cd "${abs%/*}" 2>/dev/null && pwd -P)/${abs##*/}" != "${abs}" ]]; then
                 state="link"
             fi
         fi
