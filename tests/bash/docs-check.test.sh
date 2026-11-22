@@ -392,8 +392,9 @@ EOF
 # SKILLS: docs-check startet `<paket> --skill` und prueft die Ausgabe gegen das
 # Paket. Eine Option hinter einem Befehl des Pakets muss in dessen --help
 # stehen, ein Name unter "Bibliotheken … Wichtig:" im Code; Optionen anderer
-# Programme (grep) zaehlen nicht. Ein Name zaehlt nur mit Definition im Code,
-# nicht weil der Text, der die Ausgabe erzeugt, oder ein Kommentar ihn nennt.
+# Programme (grep) zaehlen nicht. Ein Name zaehlt nur, wenn die genannte
+# Bibliothek ihn nach dem Laden definiert; Kommentare und die Beispiele, die
+# der versionierte Renderer ausgibt (export GONE_VAR=1), zaehlen nicht.
 # Vorangestellte Zuweisungen des Aufrufs gelten auch fuer --help (so prueft
 # der pre-commit-Hook den vorgemerkten Stand). KNOWN_SKILL_NAMES nimmt
 # Eintraege mit Grund aus, ohne Grund ist das ein Config-Fehler. Ein
@@ -421,11 +422,12 @@ Demo-Paket. Alle Optionen eines Befehls: `<befehl> --help`.
 demo-tool --fast                # schnell
 demo-tool --gone | grep -v x    # alt
 demo --version                  # Version
+export GONE_VAR=1               # Beispiel mit einer Variablen, die es nicht mehr gibt
 ```
 
 ## Bibliotheken
 
-- `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`
+- `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`, `PRESENT_VAR`, `GONE_VAR`
 MD
         ;;
     --help) echo "usage: demo [--help] [--version] [--skill]" ;;
@@ -434,11 +436,14 @@ esac
 EOF
     cat > "${fixture}/bin/demo-tool" <<'EOF'
 #!/usr/bin/env bash
-# --staged nennt die Hilfe nur mit der Zuweisung aus dem SKILLS-Aufruf
-echo "usage: demo-tool [--fast] ${DEMO_STAGE:+[--staged]} [-h | --help]"
+# --staged nennt die Hilfe nur mit der Zuweisung DEMO_STAGE=1 aus dem
+# SKILLS-Aufruf, genau mit diesem Wert (ohne Anfuehrungszeichen)
+staged=""
+[[ "${DEMO_STAGE:-}" == 1 ]] && staged="[--staged]"
+echo "usage: demo-tool [--fast] ${staged} [-h | --help]"
 EOF
     chmod +x "${fixture}/bin/demo" "${fixture}/bin/demo-tool"
-    printf '# goneFn gibt es nicht mehr\npresentFn() { :; }\n' > "${fixture}/demo.lib.sh"
+    printf '# goneFn gibt es nicht mehr\npresentFn() { :; }\nPRESENT_VAR=1\n' > "${fixture}/demo.lib.sh"
     # -f: auch mit einem globalen Ignore fuer bin/ versioniert (der Renderer
     # bin/demo nennt goneFn und darf die Pruefung nicht bestehen lassen)
     git -C "${fixture}" add -f bin demo.lib.sh
@@ -451,14 +456,16 @@ EOF
     cat > "${fixture}/skill.conf.sh" <<'EOF'
 # shellcheck disable=SC2034
 DOCS=("README.md")
-SKILLS=("DEMO_STAGE=1 bin/demo --skill|Beschreibung fuer Agenten")
+SKILLS=("DEMO_STAGE=\"1\" bin/demo --skill|Beschreibung fuer Agenten")
 EOF
     runScript --config skill.conf.sh --run
     assertEquals "1" "${rc}" "SKILLS: veraltete Option und Name ergeben Exit-Code 1"
-    assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen des Aufrufs gelten auch fuer --help"
+    assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen (auch zitiert) gelten auch fuer --help"
     assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
     assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
     assertOutputContains "goneFn" "SKILLS: Name fehlt im Code"
+    assertOutputContains "GONE_VAR" "SKILLS: Beispiel des Renderers gilt nicht als Definition"
+    assertOutputLacks "PRESENT_VAR" "SKILLS: Variable der Bibliothek gilt"
     assertOutputLacks "demo-tool --fast" "SKILLS: Option aus --help gilt"
     assertOutputLacks "presentFn" "SKILLS: Name aus dem Code gilt"
     assertOutputLacks "demo --version" "SKILLS: Option des Pakets selbst aus seiner --help"
@@ -468,6 +475,7 @@ EOF
 KNOWN_SKILL_NAMES=(
     "demo-tool --gone|reicht demo-tool an ein anderes Werkzeug weiter"
     "goneFn|kommt aus einer fremden Bibliothek"
+    "GONE_VAR|setzt der Aufrufer selbst"
 )
 EOF
     runScript --config skill.conf.sh --run

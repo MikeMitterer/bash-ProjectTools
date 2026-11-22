@@ -2308,6 +2308,12 @@ export interface SkillRun {
   output: string;
   /** Je Befehl die Ausgabe von `<befehl> --help` und ihr Exit-Code. */
   help: Map<string, { exit: number; text: string }>;
+  /**
+   * Namen unter „## Bibliotheken … Wichtig:“, von docs-check.sh an der geladenen
+   * Bibliothek geprüft (names.tsv): ok, missing (nicht definiert), nofile
+   * (Datei nicht im Repo) oder noload (Laden abgebrochen).
+   */
+  names: Array<{ line: number; library: string; name: string; state: string }>;
 }
 
 /** Ort, unter dem eine --skill-Ausgabe als Dokument geprüft wird: Links gelten ab der Wurzel. */
@@ -2339,6 +2345,10 @@ export function loadSkillRun(dir: string): SkillRun {
     exit: Number(readText(`${dir}/exit`).trim()),
     output: `${dir}/output.md`,
     help,
+    names: readText(`${dir}/names.tsv`).split("\n").filter(Boolean).map((row) => {
+      const [line, library, name, state] = row.split("\t");
+      return { line: Number(line), library, name, state };
+    }),
   };
 }
 
@@ -2375,36 +2385,10 @@ function optionsAfterCommand(
 }
 
 /**
- * Definiert der Code den Namen? Gezählt wird nur eine Definition: Funktion
- * (Bash `name()`, `function name`, Python `def`/`class`, TS/JS
- * `function`/`const`/`class` …) oder eine Zuweisung (`NAME=`, auch hinter
- * `;` oder einem case-Zweig, `readonly NAME=`, `name = …` am Zeilenanfang).
- * `code` kommt ohne reine Kommentarzeilen (codeWithoutComments): Eine bloße
- * Nennung in einem Kommentar oder in dem Text, der die --skill-Ausgabe
- * erzeugt, hält einen entfernten Namen sonst am Leben.
- */
-/** Text ohne reine Kommentarzeilen (`#`, `//`, `/*`, `*`). */
-function codeWithoutComments(text: string): string {
-  return text.split("\n").filter((line) => !/^\s*(#|\/\/|\/\*|\*)/.test(line)).join("\n");
-}
-
-function definesName(code: string, name: string): boolean {
-  const n = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return [
-    `^[ \\t]*(?:function[ \\t]+)?${n}[ \\t]*\\(\\)`,
-    `^[ \\t]*function[ \\t]+${n}\\b`,
-    `^[ \\t]*(?:async[ \\t]+)?(?:def|class)[ \\t]+${n}\\b`,
-    `^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:async[ \\t]+)?` +
-    `(?:function\\*?|const|let|var|class|interface|type|enum)[ \\t]+${n}\\b`,
-    `(?:^|[\\s;(){}&|])(?:(?:export|readonly|local|declare(?:[ \\t]+-\\w+)*)[ \\t]+)*${n}=`,
-    `^[ \\t]*${n}[ \\t]*(?::[^=\\n]*)?=(?!=)`,
-  ].some((pattern) => new RegExp(pattern, "m").test(code));
-}
-
-/**
  * Prüft eine --skill-Ausgabe: wie ein Dokument, dazu jede Option hinter einem
  * Befehl des Pakets gegen dessen `--help` und jeden Namen hinter „Wichtig:“
- * unter „## Bibliotheken“ gegen den versionierten Code. Befehle sind die, für
+ * unter „## Bibliotheken“ nach dem Ergebnis, das docs-check.sh an der geladenen
+ * Bibliothek ermittelt hat. Befehle sind die, für
  * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“).
  */
 export function checkSkill(
@@ -2454,7 +2438,6 @@ export function checkSkill(
 
   let section = "";
   let fenced = false;
-  const libraryNames: Array<{ line: number; name: string }> = [];
   text.split("\n").forEach((content, index) => {
     const line = index + 1;
     if (FENCE.test(content)) {
@@ -2485,30 +2468,20 @@ export function checkSkill(
         }
       }
     }
-    if (section === "Bibliotheken") {
-      const important = content.split(/Wichtig:/)[1];
-      for (const [, name] of (important ?? "").matchAll(/`([^`]+)`/g)) {
-        libraryNames.push({ line, name: name.trim() });
-      }
-    }
   });
 
-  if (libraryNames.length) {
-    // Versionierter Code und Konfiguration, ohne Doku und Bilder.
-    const code = project.files
-      .filter((path) => !DOC_SUFFIXES.has(suffix(path)) && !IMAGE_SUFFIXES.has(suffix(path)))
-      .map((path) => codeWithoutComments(readText(`${project.root}/${path}`)))
-      .join("\n");
-    for (const { line, name } of libraryNames) {
-      if (known.has(name) || definesName(code, name.replace(/\(\)$/, ""))) continue;
-      add({
-        lines: [line],
-        level: "problem",
-        message:
-          `\`${name}\` steht unter „Bibliotheken“, aber keine versionierte Codedatei definiert es.`,
-        advice: "Namen im --skill-Text korrigieren oder mit Grund in KNOWN_SKILL_NAMES aufnehmen.",
-      });
-    }
+  for (const { line, library, name, state } of run.names) {
+    if (state === "ok" || known.has(name)) continue;
+    add({
+      lines: [line],
+      level: "problem",
+      message: state === "nofile"
+        ? `\`${library}\` steht unter „Bibliotheken“, liegt aber nicht versioniert im Repo.`
+        : state === "noload"
+        ? `\`${name}\`: \`${library}\` lässt sich nicht laden, der Name ist ungeprüft.`
+        : `\`${name}\` steht unter „Bibliotheken“, aber \`${library}\` definiert es nach dem Laden nicht.`,
+      advice: "Namen im --skill-Text korrigieren oder mit Grund in KNOWN_SKILL_NAMES aufnehmen.",
+    });
   }
   return mergeFindings(findings);
 }

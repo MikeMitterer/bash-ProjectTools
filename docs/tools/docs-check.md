@@ -342,16 +342,22 @@ Ausgabe:
   in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
   gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Optionen
   anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
-- **Namen gegen den Code:** Jeden Namen in Code-Formatierung hinter
-  „Wichtig:“ unter `## Bibliotheken` muss eine versionierte Datei außerhalb
-  der Doku definieren: als Funktion (`name()`, `def`, `function`, `class`,
-  `const` …) oder als Zuweisung (`NAME=`, `readonly NAME=`). Kommentarzeilen
-  und der Text, der die Ausgabe erzeugt, zählen nicht; sonst hielte die
-  Beschreibung selbst einen entfernten Namen am Leben.
+- **Namen gegen die Bibliothek:** Für jede Zeile
+  `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
+  `docs-check.sh` die genannte Datei (versioniert im Repo gesucht) in einer
+  eigenen Bash, mit `BASH_LIBS` auf ihren Ordner. Danach muss jeder Name als
+  Funktion oder Variable existieren (`declare -F`, `declare -p`). Kommentare
+  und Beispiele, die das Programm hinter `--skill` ausgibt, zählen so nicht.
+  Ein `exit` beim Laden, etwa wegen einer fehlenden Variable, fängt die
+  Prüfung ab. Fehlt die Datei im Repo oder lässt sie sich nicht laden, ist
+  das ebenfalls ein Problem.
 
 Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
 Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`
-scheitert. Der Aufruf soll den geprüften Stand zeigen, nicht das global
+scheitert. Ein Aufruf ist ein einfacher Befehl in Bash-Schreibweise:
+Zuweisungen, Programm, Argumente, ohne Pipes oder Verkettungen. Anführungszeichen
+gelten wie in Bash, und die Zuweisungen gelten mit demselben Wert auch für
+die `--help`-Aufrufe und das Laden der Bibliotheken. Der Aufruf soll den geprüften Stand zeigen, nicht das global
 installierte Paket. Eine editierbare Installation in `.venv` lädt den Code
 aus dem Arbeitsbaum, auch wenn der pre-commit-Hook eine Kopie des
 vorgemerkten Stands prüft. Ein vorangestelltes `PYTHONPATH=src/python` (Ort

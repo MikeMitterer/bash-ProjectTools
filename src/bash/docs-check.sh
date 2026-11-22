@@ -269,7 +269,8 @@ KNOWN_MAKE_TARGETS=(
 # "<befehl> --help" fuer das Paket und jeden Befehl unter "## Befehle" (aus dem
 # Ordner des Aufrufs, sonst aus dem PATH): Jede Option hinter einem dieser
 # Befehle muss in dessen Hilfe stehen, jeder Name hinter "Wichtig:" unter
-# "## Bibliotheken" im Code. Ein Projekt ohne --skill laesst die Liste leer.
+# "## Bibliotheken" von der geladenen Bibliothek definiert sein. Ein Projekt
+# ohne --skill laesst die Liste leer.
 SKILLS=(
     # ".venv/bin/<paket> --skill|Beschreibung fuer Agenten"
 )
@@ -440,13 +441,17 @@ collectFollowerArgs() {
 
 # Zerlegt einen SKILLS-Aufruf in vorangestellte Zuweisungen (PYTHONPATH=src)
 # und das Programm: SKILL_ASSIGNMENTS und SKILL_PROGRAM. Die Zuweisungen gelten
-# auch fuer die --help-Aufrufe, damit sie denselben Stand zeigen wie --skill.
+# auch fuer die --help-Aufrufe und das Laden der Bibliotheken, damit alle
+# denselben Stand zeigen wie --skill. Ein Aufruf ist ein einfacher Befehl in
+# Bash-Schreibweise; Bash zerlegt ihn in einer Subshell selbst, so gelten
+# Anfuehrungszeichen und Variablen wie beim Aufruf mit bash -c.
 #
 # Params:
 #   $1 - Aufruf aus SKILLS
 splitSkillCall() {
     local words=() word
-    read -r -a words <<<"$1"
+    # Gleiche Auswertung wie bash -c "<aufruf>"; die Config ist ohnehin Bash-Code.
+    mapfile -d '' -t words < <(eval "printf '%s\\0' $1")
     SKILL_ASSIGNMENTS=()
     SKILL_PROGRAM=""
     for word in "${words[@]+"${words[@]}"}"; do
@@ -474,10 +479,66 @@ skillCommand() {
     fi
 }
 
+# Prueft die Namen unter "## Bibliotheken" einer --skill-Ausgabe an der
+# Implementierung: Je Zeile "- `<datei>`: … Wichtig: `<name>`, …" wird die
+# Datei (im Repo gesucht) in einer eigenen Bash geladen, dann fragt
+# declare -F/-p, ob Funktion oder Variable danach existieren. Text in
+# Kommentaren oder in Beispielen des Programms, das die Ausgabe erzeugt,
+# zaehlt so nicht. Ausgabe je Name: Zeile, Datei, Name und
+# ok|missing|nofile|noload.
+#
+# Params:
+#   $1 - Ausgabe (output.md)
+checkSkillLibraries() {
+    local -r output="$1"
+    local line_no=0 section="" line lib file lib_dir names=() name state result
+    while IFS= read -r line; do
+        line_no=$((line_no + 1))
+        if [[ "${line}" == "## "* ]]; then
+            section="${line#\#\# }"
+            continue
+        fi
+        [[ "${section}" == "Bibliotheken" && "${line}" == "- \`"*"Wichtig:"* ]] || continue
+        lib="${line#- \`}"
+        lib="${lib%%\`*}"
+        # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
+        mapfile -t names < <(grep -oE '`[^`]+`' <<<"${line#*Wichtig:}" | tr -d '`')
+        file="$(git ls-files -- "${lib}" "*/${lib}" 2>/dev/null | head -n 1)"
+        if [[ -z "${file}" ]]; then
+            for name in "${names[@]+"${names[@]}"}"; do
+                printf '%s\t%s\t%s\tnofile\n' "${line_no}" "${lib}" "${name}"
+            done
+            continue
+        fi
+        # Eine Bibliothek bindet ihre Nachbarn ueber BASH_LIBS ein (BashLib).
+        lib_dir="."
+        [[ "${file}" == */* ]] && lib_dir="${file%/*}"
+        # Eine Bibliothek darf beim Laden ein exit aufrufen (fehlende Variable);
+        # die Funktion exit faengt das ab, damit ihre Definitionen trotzdem
+        # entstehen. Endet die innere Bash dennoch vorzeitig, fehlt fuer die
+        # uebrigen Namen ein Ergebnis: Sie gelten als nicht ladbar (noload).
+        # shellcheck disable=SC2016  # $1/$n wertet die innere Bash aus
+        result="$(env ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} BASH_LIBS="$(cd "${lib_dir}" && pwd)" \
+            bash -c 'set +eu; exit() { return 0; }; . "$1" >/dev/null 2>&1 </dev/null; unset -f exit; shift
+                for n in "$@"; do
+                    if declare -F "${n%()}" >/dev/null || declare -p "${n%()}" >/dev/null 2>&1; then
+                        printf "%s\tok\n" "${n}"
+                    else
+                        printf "%s\tmissing\n" "${n}"
+                    fi
+                done' _ "${file}" "${names[@]+"${names[@]}"}" </dev/null 2>/dev/null)" || true
+        for name in "${names[@]+"${names[@]}"}"; do
+            state="$(awk -F '\t' -v n="${name}" '$1 == n { print $2; exit }' <<<"${result}")"
+            printf '%s\t%s\t%s\t%s\n' "${line_no}" "${lib}" "${name}" "${state:-noload}"
+        done
+    done < "${output}"
+}
+
 # Startet jeden Aufruf aus SKILLS im Projekt-Root und legt je Aufruf einen
 # Ordner fuer die Deno-Pruefung an: call, reason, exit und output.md (stdout),
 # dazu help/<befehl>.txt und help/<befehl>.exit fuer `<befehl> --help` des
-# Pakets (Ueberschrift "# <paket>") und jedes Befehls unter "## Befehle".
+# Pakets (Ueberschrift "# <paket>") und jedes Befehls unter "## Befehle" und
+# names.tsv mit dem Ergebnis von checkSkillLibraries.
 # Die Ordner landen als --skill-dir in SKILL_ARGS.
 collectSkillArgs() {
     SKILL_ARGS=()
@@ -509,6 +570,7 @@ collectSkillArgs() {
             # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
             sed -nE '/^## Befehle/,/^## /s/^- `([^`]+)`.*/\1/p' "${dir}/output.md"
         )
+        checkSkillLibraries "${dir}/output.md" > "${dir}/names.tsv"
         SKILL_ARGS+=(--skill-dir "${dir}")
     done
 }
