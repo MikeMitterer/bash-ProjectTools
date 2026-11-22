@@ -47,8 +47,9 @@
 # ueber das ganze Projekt startet dieses Skript jeden Aufruf im Projekt-Root und
 # dazu `<befehl> --help` fuer das Paket und jeden Befehl unter "## Befehle";
 # die Deno-Pruefung bekommt nur die Ausgaben und startet selbst nichts ausser
-# git und clitheme. KNOWN_SKILL_NAMES nimmt Optionen ("<befehl> --option|<grund>")
-# und Namen ("<name>|<grund>") mit Grund von dieser Pruefung aus.
+# git und clitheme. KNOWN_SKILL_NAMES nimmt Optionen ("<befehl> --option|<grund>"),
+# Namen ("<name>|<grund>") und ganze Bibliotheken ("<datei>|<grund>") mit Grund
+# von dieser Pruefung aus.
 #
 # Exit-Code: 0 ohne Probleme, 1 bei Problemen oder Fehlern, 2 bei einem
 # ungueltigen Eintrag (z. B. kaputter regulaerer Ausdruck).
@@ -276,7 +277,9 @@ SKILLS=(
 )
 
 # Optionen und Namen, die die SKILLS-Pruefung nicht findet und die trotzdem
-# stimmen; Grund ist Pflicht. "<befehl> --option|<grund>" oder "<name>|<grund>".
+# stimmen; Grund ist Pflicht. "<befehl> --option|<grund>", "<name>|<grund>" oder
+# "<datei>|<grund>" fuer alle Namen einer Bibliothek, die nur in ihrem
+# Einsatzumfeld laedt.
 KNOWN_SKILL_NAMES=(
     # "<befehl> --verbose|reicht der Befehl an ein anderes Werkzeug weiter"
 )
@@ -481,11 +484,14 @@ skillCommand() {
 
 # Prueft die Namen unter "## Bibliotheken" einer --skill-Ausgabe an der
 # Implementierung: Je Zeile "- `<datei>`: … Wichtig: `<name>`, …" wird die
-# Datei (im Repo gesucht) in einer eigenen Bash geladen, dann fragt
-# declare -F/-p, ob Funktion oder Variable danach existieren. Text in
+# Datei (versioniert im geprueften Stand gesucht, ueber ihren absoluten Pfad,
+# nie ueber den PATH) in einer eigenen Bash ohne BASH_ENV/ENV geladen, dann
+# fragt declare -F/-p, ob Funktion oder Variable danach existieren. Text in
 # Kommentaren oder in Beispielen des Programms, das die Ausgabe erzeugt,
-# zaehlt so nicht. Ausgabe je Name: Zeile, Datei, Name und
-# ok|missing|nofile|noload.
+# zaehlt so nicht. Beendet sich die Bibliothek beim Laden (exit, etwa weil
+# eine Voraussetzung fehlt), bleibt sie beendet: Ihre Namen sind ungeprueft
+# (noload); Voraussetzungen gibt das Projekt als Zuweisung im SKILLS-Aufruf mit.
+# Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload.
 #
 # Params:
 #   $1 - Ausgabe (output.md)
@@ -513,20 +519,19 @@ checkSkillLibraries() {
         # Eine Bibliothek bindet ihre Nachbarn ueber BASH_LIBS ein (BashLib).
         lib_dir="."
         [[ "${file}" == */* ]] && lib_dir="${file%/*}"
-        # Eine Bibliothek darf beim Laden ein exit aufrufen (fehlende Variable);
-        # die Funktion exit faengt das ab, damit ihre Definitionen trotzdem
-        # entstehen. Endet die innere Bash dennoch vorzeitig, fehlt fuer die
-        # uebrigen Namen ein Ergebnis: Sie gelten als nicht ladbar (noload).
+        # Endet die innere Bash beim Laden, fehlt fuer ihre Namen ein Ergebnis:
+        # Sie gelten als nicht ladbar (noload).
         # shellcheck disable=SC2016  # $1/$n wertet die innere Bash aus
-        result="$(env ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} BASH_LIBS="$(cd "${lib_dir}" && pwd)" \
-            bash -c 'set +eu; exit() { return 0; }; . "$1" >/dev/null 2>&1 </dev/null; unset -f exit; shift
+        result="$(env -u BASH_ENV -u ENV ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} \
+            BASH_LIBS="$(cd "${lib_dir}" && pwd -P)" \
+            bash -c 'set +eu; . "$1" >/dev/null 2>&1 </dev/null; shift
                 for n in "$@"; do
                     if declare -F "${n%()}" >/dev/null || declare -p "${n%()}" >/dev/null 2>&1; then
                         printf "%s\tok\n" "${n}"
                     else
                         printf "%s\tmissing\n" "${n}"
                     fi
-                done' _ "${file}" "${names[@]+"${names[@]}"}" </dev/null 2>/dev/null)" || true
+                done' _ "$(pwd -P)/${file}" "${names[@]+"${names[@]}"}" </dev/null 2>/dev/null)" || true
         for name in "${names[@]+"${names[@]}"}"; do
             state="$(awk -F '\t' -v n="${name}" '$1 == n { print $2; exit }' <<<"${result}")"
             printf '%s\t%s\t%s\t%s\n' "${line_no}" "${lib}" "${name}" "${state:-noload}"

@@ -399,7 +399,9 @@ EOF
 # der pre-commit-Hook den vorgemerkten Stand). KNOWN_SKILL_NAMES nimmt
 # Eintraege mit Grund aus, ohne Grund ist das ein Config-Fehler. Ein
 # scheiternder Aufruf ist ein Problem. Mit Pfad (--run DATEI) laeuft kein
-# Aufruf; SKILLS allein genuegt als Config.
+# Aufruf; SKILLS allein genuegt als Config. Eine Bibliothek, die sich beim
+# Laden mit exit schuetzt, bleibt beendet (Name ungeprueft, kein Code danach);
+# geladen wird die versionierte Datei, nie eine gleichnamige aus dem PATH.
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillAusgabeGegenPaket() {
     mkdir -p "${fixture}/bin"
@@ -428,6 +430,7 @@ export GONE_VAR=1               # Beispiel mit einer Variablen, die es nicht meh
 ## Bibliotheken
 
 - `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`, `PRESENT_VAR`, `GONE_VAR`
+- `guard.lib.sh`: Geschuetzt. Wann: nur mit Freigabe. Wichtig: `guardFn`
 MD
         ;;
     --help) echo "usage: demo [--help] [--version] [--skill]" ;;
@@ -444,9 +447,13 @@ echo "usage: demo-tool [--fast] ${staged} [-h | --help]"
 EOF
     chmod +x "${fixture}/bin/demo" "${fixture}/bin/demo-tool"
     printf '# goneFn gibt es nicht mehr\npresentFn() { :; }\nPRESENT_VAR=1\n' > "${fixture}/demo.lib.sh"
+    printf '[[ -n "${GUARD_OK:-}" ]] || exit 12\ntouch guard.marker\nguardFn() { :; }\n' > "${fixture}/guard.lib.sh"
+    # Gleichnamige, nicht versionierte Bibliothek im PATH: darf nie geladen werden
+    mkdir -p "${fixture}/fakepath"
+    printf 'touch path.marker\ngoneFn() { :; }\nGONE_VAR=1\n' > "${fixture}/fakepath/demo.lib.sh"
     # -f: auch mit einem globalen Ignore fuer bin/ versioniert (der Renderer
     # bin/demo nennt goneFn und darf die Pruefung nicht bestehen lassen)
-    git -C "${fixture}" add -f bin demo.lib.sh
+    git -C "${fixture}" add -f bin demo.lib.sh guard.lib.sh
     assertEquals "bin/demo" "$(git -C "${fixture}" ls-files bin/demo)" "SKILLS: Renderer ist versioniert"
     # Projekt ohne --skill: kein SKILLS-Eintrag, kein Aufruf, kein Abschnitt
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\n' > "${fixture}/skill.conf.sh"
@@ -458,8 +465,13 @@ EOF
 DOCS=("README.md")
 SKILLS=("DEMO_STAGE=\"1\" bin/demo --skill|Beschreibung fuer Agenten")
 EOF
-    runScript --config skill.conf.sh --run
+    PATH="${fixture}/fakepath:${PATH}" runScript --config skill.conf.sh --run
     assertEquals "1" "${rc}" "SKILLS: veraltete Option und Name ergeben Exit-Code 1"
+    assertEquals "no" "$([[ -e "${fixture}/path.marker" ]] && echo yes || echo no)" \
+        "SKILLS: gleichnamige Bibliothek aus dem PATH nicht geladen"
+    assertOutputContains "guard.lib.sh\` lässt sich nicht laden" "SKILLS: Abbruch beim Laden als ungeprueft gemeldet"
+    assertEquals "no" "$([[ -e "${fixture}/guard.marker" ]] && echo yes || echo no)" \
+        "SKILLS: Code nach dem exit der Bibliothek laeuft nicht"
     assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen (auch zitiert) gelten auch fuer --help"
     assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
     assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
@@ -477,9 +489,18 @@ KNOWN_SKILL_NAMES=(
     "goneFn|kommt aus einer fremden Bibliothek"
     "GONE_VAR|setzt der Aufrufer selbst"
 )
+# GUARD_OK gibt guard.lib.sh die Voraussetzung, die es beim Laden verlangt
+SKILLS=("GUARD_OK=1 DEMO_STAGE=\"1\" bin/demo --skill|Beschreibung fuer Agenten")
 EOF
     runScript --config skill.conf.sh --run
     assertEquals "0" "${rc}" "KNOWN_SKILL_NAMES: Ausnahmen mit Grund greifen"
+    command rm -f -- "${fixture}/guard.marker"
+
+    # Eine Bibliothek, die nur in ihrem Einsatzumfeld laedt, als Ganzes ausnehmen
+    printf 'SKILLS=("DEMO_STAGE=\\"1\\" bin/demo --skill|ohne Freigabe")\nKNOWN_SKILL_NAMES+=("guard.lib.sh|laedt nur mit Freigabe")\n' \
+        >> "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "0" "${rc}" "KNOWN_SKILL_NAMES: Dateiname nimmt alle Namen der Bibliothek aus"
 
     printf 'KNOWN_SKILL_NAMES=("goneFn")\n' >> "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
@@ -498,8 +519,9 @@ EOF
     assertOutputContains "bin/demo --skill" "SKILLS allein: Aufruf wird geprueft"
     assertOutputLacks "ohne DOCS" "SKILLS allein: kein Abbruch wegen fehlender DOCS"
 
-    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh
-    command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/skill.conf.sh"
+    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh guard.lib.sh
+    command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/guard.lib.sh" \
+        "${fixture}/fakepath" "${fixture}/guard.marker" "${fixture}/path.marker" "${fixture}/skill.conf.sh"
 }
 
 testUngueltigerAusdruckBrichtAb() {

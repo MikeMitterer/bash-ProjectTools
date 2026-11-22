@@ -249,8 +249,9 @@ SKILLS=(
     ".venv/bin/demo --skill|Beschreibung der Befehle für Agenten"
 )
 
-# Optionen und Namen, die stimmen, obwohl die Prüfung sie nicht findet,
-# je "<befehl> --option|<grund>" oder "<name>|<grund>"; Grund ist Pflicht.
+# Optionen und Namen, die stimmen, obwohl die Prüfung sie nicht findet, je
+# "<befehl> --option|<grund>", "<name>|<grund>" oder "<datei>|<grund>" (alle
+# Namen einer Bibliothek); Grund ist Pflicht.
 KNOWN_SKILL_NAMES=(
     "demo-run --verbose|reicht demo-run an pytest weiter"
 )
@@ -344,13 +345,18 @@ Ausgabe:
   anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
 - **Namen gegen die Bibliothek:** Für jede Zeile
   `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
-  `docs-check.sh` die genannte Datei (versioniert im Repo gesucht) in einer
-  eigenen Bash, mit `BASH_LIBS` auf ihren Ordner. Danach muss jeder Name als
-  Funktion oder Variable existieren (`declare -F`, `declare -p`). Kommentare
-  und Beispiele, die das Programm hinter `--skill` ausgibt, zählen so nicht.
-  Ein `exit` beim Laden, etwa wegen einer fehlenden Variable, fängt die
-  Prüfung ab. Fehlt die Datei im Repo oder lässt sie sich nicht laden, ist
-  das ebenfalls ein Problem.
+  `docs-check.sh` die genannte Datei in einer eigenen Bash: die versionierte
+  Datei des geprüften Stands über ihren absoluten Pfad, nie eine gleichnamige
+  aus dem `PATH`, ohne `BASH_ENV` und mit `BASH_LIBS` auf ihren Ordner. Danach
+  muss jeder Name als Funktion oder Variable existieren (`declare -F`,
+  `declare -p`). Kommentare und Beispiele, die das Programm hinter `--skill`
+  ausgibt, zählen so nicht. Beendet sich eine Bibliothek beim Laden (`exit`,
+  etwa weil eine Variable fehlt), bleibt sie beendet; ihre Namen sind dann
+  ungeprüft und ein Problem. Verlangt sie Variablen, gibt man sie als
+  Zuweisung im Aufruf mit; lädt sie nur in ihrem Einsatzumfeld (etwa in einem
+  npm-Projekt), nimmt sie ein Eintrag mit ihrem Dateinamen in
+  `KNOWN_SKILL_NAMES` als Ganzes aus. Fehlt die Datei im Repo, ist das
+  ebenfalls ein Problem.
 
 Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
 Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`

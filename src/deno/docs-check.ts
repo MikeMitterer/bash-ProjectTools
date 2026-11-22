@@ -2319,7 +2319,10 @@ export interface SkillRun {
 /** Ort, unter dem eine --skill-Ausgabe als Dokument geprüft wird: Links gelten ab der Wurzel. */
 const SKILL_PLACEMENT = "--skill-ausgabe.md";
 
-/** Gibt eine Ausnahme aus KNOWN_SKILL_NAMES als Schlüssel zurück oder die Fehlermeldung. */
+/**
+ * Gibt eine Ausnahme aus KNOWN_SKILL_NAMES als Schlüssel zurück oder die Fehlermeldung:
+ * „befehl --option“, ein Name oder der Dateiname einer Bibliothek (alle ihre Namen).
+ */
 export function parseKnownSkillName(entry: string): string | { key: string } {
   const [name, ...rest] = entry.split("|");
   const key = name.trim().replace(/\s+/g, " ");
@@ -2471,7 +2474,8 @@ export function checkSkill(
   });
 
   for (const { line, library, name, state } of run.names) {
-    if (state === "ok" || known.has(name)) continue;
+    // Ausnahme je Name oder für die ganze Bibliothek (lädt nur in ihrem Einsatzumfeld)
+    if (state === "ok" || known.has(name) || known.has(library)) continue;
     add({
       lines: [line],
       level: "problem",
