@@ -91,6 +91,15 @@ readonly OVERMIND_SOCKET="${PROJECT_DIR}/.overmind.sock"
 # overmind selbst und sein tmux-Server (`tmux -C -L overmind-<projekt>-…`)
 readonly OVERMIND_PATTERN='^(overmind start|tmux .*-L overmind-)'
 readonly POLL_INTERVAL=0.2
+# Hoechstbreite der Spalte ORT in --all; ein laengerer Pfad behaelt sein Ende,
+# dort steht der Ordner des Projekts.
+readonly ALL_WHERE_WIDTH=32
+# Breite der Spalte BEFEHL in --all, wenn die Ausgabe nicht am Terminal landet
+readonly ALL_COMMAND_WIDTH=90
+
+# Ergebnis von locateCwd
+WHERE_KIND=""
+WHERE_PATH=""
 
 # Defaults — von Config und Optionen ueberschrieben
 PORTS=()
@@ -534,29 +543,58 @@ terminate() {
 describeProcess() {
     local -r _PID="$1"
     local -r _CWD="$2"
-    # Leer heisst: ausserhalb des Projekts (in der Rolle WARNING)
-    local _WHERE=""
-    if [[ "${_CWD}" == "${PROJECT_DIR}" ]]; then
-        _WHERE="im Projekt (Root)"
-    elif isInsideProject "${_CWD}"; then
-        _WHERE="im Projekt: ${_CWD#"${PROJECT_DIR}"/}"
-    fi
+    locateCwd "${_CWD}"
     local _USER
-    _USER="$(ps -o user= -p "${_PID}" 2>/dev/null | tr -d ' ' || true)"
+    _USER="$(processUser "${_PID}")"
     # Einrueckung wie die Statuszeilen darunter (printNestedStatus 4 bzw. 6)
     printf '%s    PID ' "${THEME_INDENT_GROUP}"
     themeStyle "${_PID}" "${THEME_COLOR_VALUE}"
     printf '  %s  %s\n' "${_USER:-?}" "$(processCommand "${_PID}" | cut -c1-90)"
     printf '%s      ' "${THEME_INDENT_GROUP}"
+    case "${WHERE_KIND}" in
+        root)   printf 'im Projekt (Root)\n' ;;
+        inside) printf 'im Projekt: %s\n' "${WHERE_PATH}" ;;
+        checkout)
+            themeStyle "anderer Checkout" "${THEME_COLOR_WARNING}"
+            printf ': %s\n' "${WHERE_PATH}"
+            ;;
+        *)
+            themeStyle "ausserhalb des Projekts" "${THEME_COLOR_WARNING}"
+            printf ': %s\n' "${WHERE_PATH:-unbekannt}"
+            ;;
+    esac
+}
+
+# Gibt den Benutzer eines Prozesses aus (leer, wenn er nicht mehr laeuft).
+#
+# Params:
+#   $1 - PID
+processUser() {
+    ps -o user= -p "$1" 2>/dev/null | tr -d ' ' || true
+}
+
+# Ordnet das Arbeitsverzeichnis eines Prozesses ein. Setzt WHERE_KIND (root,
+# inside, checkout, outside) und WHERE_PATH: bei inside den Pfad im Projekt,
+# bei checkout den Wurzelordner des Checkouts relativ zum Projekt, sonst das
+# Verzeichnis selbst (leer, wenn unbekannt).
+#
+# Params:
+#   $1 - Arbeitsverzeichnis
+locateCwd() {
+    local -r _CWD="$1"
     local _CHECKOUT
-    if [[ -n "${_WHERE}" ]]; then
-        printf '%s\n' "${_WHERE}"
+    if [[ "${_CWD}" == "${PROJECT_DIR}" ]]; then
+        WHERE_KIND="root"
+        WHERE_PATH=""
+    elif isInsideProject "${_CWD}"; then
+        WHERE_KIND="inside"
+        WHERE_PATH="${_CWD#"${PROJECT_DIR}"/}"
     elif _CHECKOUT="$(otherCheckout "${_CWD}")"; then
-        themeStyle "anderer Checkout" "${THEME_COLOR_WARNING}"
-        printf ': %s\n' "${_CHECKOUT#"${PROJECT_DIR}"/}"
+        WHERE_KIND="checkout"
+        WHERE_PATH="${_CHECKOUT#"${PROJECT_DIR}"/}"
     else
-        themeStyle "ausserhalb des Projekts" "${THEME_COLOR_WARNING}"
-        printf ': %s\n' "${_CWD:-unbekannt}"
+        WHERE_KIND="outside"
+        WHERE_PATH="${_CWD}"
     fi
 }
 
@@ -594,8 +632,46 @@ allListeningPorts() {
     lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -nE 's/^n.*:([0-9]+)$/\1/p' | sort -un || true
 }
 
-# Zeigt alle offenen Ports der Maschine mit den Prozessen dahinter; Prozesse
-# aus dem Projekt stehen als "im Projekt" da. Beendet nichts.
+# Kuerzt Text auf hoechstens die Breite; "…" zeigt den Schnitt an.
+#
+# Params:
+#   $1 - Text
+#   $2 - Hoechstbreite in Zeichen (mindestens 2)
+#   $3 - head: Anfang behalten, tail: Ende behalten
+clipText() {
+    local -r _TEXT="$1" _MAX="$2" _KEEP="$3"
+    if (( ${#_TEXT} <= _MAX )); then
+        printf '%s' "${_TEXT}"
+    elif [[ "${_KEEP}" == tail ]]; then
+        printf '…%s' "${_TEXT:${#_TEXT}-_MAX+1}"
+    else
+        printf '%s…' "${_TEXT:0:_MAX-1}"
+    fi
+}
+
+# Gibt eine Tabellenzelle aus: Text in Farbe, mit Leerzeichen auf die Breite
+# gebracht. Gemessen wird in Zeichen, nicht in Bytes (wie printf %-Ns), damit
+# Umlaute und "…" die Spalten nicht verschieben.
+#
+# Params:
+#   $1 - Text
+#   $2 - Spaltenbreite in Zeichen
+#   $3 - Farbe (leer: keine)
+#   $4 - left oder right (Ausrichtung)
+printCell() {
+    local -r _TEXT="$1" _WIDTH="$2" _COLOR="$3" _ALIGN="$4"
+    local _PAD=$(( _WIDTH - ${#_TEXT} ))
+    (( _PAD > 0 )) || _PAD=0
+    [[ "${_ALIGN}" == right ]] && printf '%*s' "${_PAD}" ''
+    themeStyle "$(themeEscape "${_TEXT}")" "${_COLOR}"
+    [[ "${_ALIGN}" == right ]] || printf '%*s' "${_PAD}" ''
+}
+
+# Zeigt alle offenen Ports der Maschine als Tabelle: je Port und Prozess eine
+# Zeile mit PORT, PID, BENUTZER, ORT und BEFEHL. Prozesse aus dem Projekt
+# stehen als "im Projekt" da, andere mit ihrem Ordner (~ fuer das Home). Am
+# Terminal wird der Befehl auf die Fensterbreite gekuerzt, damit keine Zeile
+# umbricht. Beendet nichts.
 showAllPorts() {
     themeStyle "▶ Offene Ports dieser Maschine (aktuelles Projekt: $(themeEscape "${PROJECT_DIR}"))" "${THEME_COLOR_GROUP}"
     echo
@@ -605,7 +681,78 @@ showAllPorts() {
         printThemeStatus "✓" "kein offener Port" OK
         return 0
     fi
-    showPortOwners "${_ALL[@]}"
+
+    # Erst alle Zeilen sammeln, dann die Spaltenbreiten messen. Ein Prozess
+    # lauscht oft auf mehreren Ports; ps und lsof laufen je PID nur einmal.
+    local -A _USER_OF=() _WHERE_OF=() _COLOR_OF=() _COMMAND_OF=()
+    local _ROW_PORT=() _ROW_PID=()
+    local _PORT _PID _WHERE
+    local _W_PORT=4 _W_PID=3 _W_USER=8 _W_WHERE=3
+    for _PORT in "${_ALL[@]}"; do
+        local _PIDS=()
+        mapfile -t _PIDS < <(listenerPids "${_PORT}")
+        for _PID in "${_PIDS[@]}"; do
+            if [[ -z "${_USER_OF[${_PID}]+x}" ]]; then
+                _USER_OF[${_PID}]="$(processUser "${_PID}")"
+                _USER_OF[${_PID}]="${_USER_OF[${_PID}]:-?}"
+                _COMMAND_OF[${_PID}]="$(processCommand "${_PID}")"
+                locateCwd "$(processCwd "${_PID}")"
+                _COLOR_OF[${_PID}]="${THEME_COLOR_WARNING}"
+                case "${WHERE_KIND}" in
+                    root)     _WHERE="im Projekt"; _COLOR_OF[${_PID}]="" ;;
+                    inside)   _WHERE="im Projekt: ${WHERE_PATH}"; _COLOR_OF[${_PID}]="" ;;
+                    checkout) _WHERE="Checkout: ${WHERE_PATH}" ;;
+                    *)
+                        _WHERE="${WHERE_PATH:-unbekannt}"
+                        [[ -n "${HOME:-}" && "${_WHERE}" == "${HOME}"* ]] && _WHERE="~${_WHERE#"${HOME}"}"
+                        ;;
+                esac
+                _WHERE_OF[${_PID}]="${_WHERE}"
+            fi
+            _ROW_PORT+=("${_PORT}")
+            _ROW_PID+=("${_PID}")
+            (( ${#_PORT} > _W_PORT )) && _W_PORT=${#_PORT}
+            (( ${#_PID} > _W_PID )) && _W_PID=${#_PID}
+            (( ${#_USER_OF[${_PID}]} > _W_USER )) && _W_USER=${#_USER_OF[${_PID}]}
+            (( ${#_WHERE_OF[${_PID}]} > _W_WHERE )) && _W_WHERE=${#_WHERE_OF[${_PID}]}
+        done
+    done
+    (( _W_WHERE <= ALL_WHERE_WIDTH )) || _W_WHERE="${ALL_WHERE_WIDTH}"
+
+    # Am Terminal teilen sich ORT und BEFEHL, was nach den festen Spalten
+    # bleibt: ORT hoechstens 2/5 davon, BEFEHL den Rest (je mindestens 10).
+    local -r _GAP="  "
+    local _W_COMMAND="${ALL_COMMAND_WIDTH}"
+    local _COLS="" _REST _CAP
+    # tput misst in $(…) ueber stderr weiter das Terminal
+    [[ -t 1 ]] && _COLS="$(tput cols 2>/dev/null || true)"
+    if [[ "${_COLS}" =~ ^[0-9]+$ ]] && (( _COLS > 0 )); then
+        _REST=$(( _COLS - ${#THEME_INDENT_GROUP} - _W_PORT - _W_PID - _W_USER - 4 * ${#_GAP} ))
+        _CAP=$(( _REST * 2 / 5 ))
+        (( _CAP >= 10 )) || _CAP=10
+        (( _W_WHERE <= _CAP )) || _W_WHERE="${_CAP}"
+        _W_COMMAND=$(( _REST - _W_WHERE ))
+        (( _W_COMMAND >= 10 )) || _W_COMMAND=10
+    fi
+
+    printf '%s' "${THEME_INDENT_GROUP}"
+    printCell "PORT" "${_W_PORT}" "${THEME_COLOR_HINT}" right; printf '%s' "${_GAP}"
+    printCell "PID" "${_W_PID}" "${THEME_COLOR_HINT}" right; printf '%s' "${_GAP}"
+    printCell "BENUTZER" "${_W_USER}" "${THEME_COLOR_HINT}" left; printf '%s' "${_GAP}"
+    printCell "ORT" "${_W_WHERE}" "${THEME_COLOR_HINT}" left; printf '%s' "${_GAP}"
+    themeStyle "BEFEHL" "${THEME_COLOR_HINT}"
+    echo
+    local _I
+    for _I in "${!_ROW_PORT[@]}"; do
+        _PID="${_ROW_PID[${_I}]}"
+        printf '%s' "${THEME_INDENT_GROUP}"
+        printCell "${_ROW_PORT[${_I}]}" "${_W_PORT}" "${THEME_COLOR_TARGET}" right; printf '%s' "${_GAP}"
+        printCell "${_PID}" "${_W_PID}" "${THEME_COLOR_VALUE}" right; printf '%s' "${_GAP}"
+        printCell "${_USER_OF[${_PID}]}" "${_W_USER}" "" left; printf '%s' "${_GAP}"
+        printCell "$(clipText "${_WHERE_OF[${_PID}]}" "${_W_WHERE}" tail)" "${_W_WHERE}" "${_COLOR_OF[${_PID}]}" left; printf '%s' "${_GAP}"
+        printCell "$(clipText "${_COMMAND_OF[${_PID}]}" "${_W_COMMAND}" head)" 0 "" left
+        echo
+    done
     echo
     printThemeStatus "ℹ" "Einen Port samt Anwendung freigeben (ausserhalb des Projekts mit --any-dir, erst ansehen mit --dry-run):" HINT
     printThemeHint "${APPNAME} --kill --port ${_ALL[0]} --any-dir --dry-run"

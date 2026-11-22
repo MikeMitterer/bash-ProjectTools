@@ -152,6 +152,21 @@ outputLacks() { [[ "${OUTPUT}" != *"$1"* ]]; }
 #   $2 - erwarteter Text
 portBlockContains() { grep -A2 -- "$1 belegt" <<<"${OUTPUT}" | grep -q -- "$2"; }
 
+# Prueft die Tabellenzeile von --all zu Port und PID: Sie steht allein in einer
+# Zeile und enthaelt den erwarteten Text (Ort oder Befehl).
+#
+# Params:
+#   $1 - Port
+#   $2 - PID
+#   $3 - erwarteter Text
+portRowContains() {
+    grep -E -- "^[[:space:]]*$1[[:space:]]+$2[[:space:]]" <<<"${OUTPUT}" | grep -q -- "$3"
+}
+
+portRowLacks() {
+    grep -E -- "^[[:space:]]*$1[[:space:]]+$2[[:space:]]" <<<"${OUTPUT}" | grep -qv -- "$3"
+}
+
 exitCodeIs() { [[ "${EXIT_CODE}" -eq "$1" ]]; }
 
 setupFixture() {
@@ -605,10 +620,12 @@ testPortAusConfig() {
 }
 
 # --all zeigt alle lauschenden Ports der Maschine mit Anwendung, auch ohne
-# Procfile und Config; Ports aus dem Projekt sind als solche erkennbar. Es
-# beendet nichts und nennt, wie man einen davon freigibt. Das Freigeben selbst
-# (Zustimmung ausserhalb des Projekts, Probelauf) belegen
-# testFremdesVerzeichnisBleibtUnberuehrt und testDryRunBeendetNichts.
+# Procfile und Config, als Tabelle: eine Zeile je Port und Prozess mit PID,
+# Ort und Befehl, keine eigene Zeile "PORT belegt" davor. Ports aus dem Projekt
+# sind als solche erkennbar, fremde zeigen ihren Ordner. Es beendet nichts und
+# nennt, wie man einen davon freigibt. Das Freigeben selbst (Zustimmung
+# ausserhalb des Projekts, Probelauf) belegen testFremdesVerzeichnisBleibtUnberuehrt
+# und testDryRunBeendetNichts.
 testAllZeigtAlleOffenenPorts() {
     setupFixture
     local -r _OWN="$(freePort)" _FOREIGN="$(freePort)"
@@ -618,11 +635,16 @@ testAllZeigtAlleOffenenPorts() {
     local -r _FOREIGN_PID="${STARTED_PID}"
     runScript --all
     assertThat "--all: Exit 0 ohne Procfile und Config" exitCodeIs 0
-    assertThat "--all: eigener Port mit PID" outputContains "PID ${_OWN_PID}"
-    assertThat "--all: fremder Port mit PID" outputContains "PID ${_FOREIGN_PID}"
-    assertThat "--all: Projekt-Port markiert" portBlockContains "${_OWN}" "im Projekt"
-    assertThat "--all: fremder Port als ausserhalb markiert" \
-        portBlockContains "${_FOREIGN}" "ausserhalb des Projekts"
+    assertThat "--all: Kopfzeile nennt die Spalten" outputContains "PORT"
+    assertThat "--all: keine eigene Zeile \"belegt\"" outputLacks "belegt"
+    assertThat "--all: Projekt-Port in einer Zeile mit Ort" \
+        portRowContains "${_OWN}" "${_OWN_PID}" "im Projekt"
+    assertThat "--all: Projekt-Port in einer Zeile mit Befehl" \
+        portRowContains "${_OWN}" "${_OWN_PID}" "http.server"
+    assertThat "--all: fremder Port in einer Zeile mit seinem Ordner" \
+        portRowContains "${_FOREIGN}" "${_FOREIGN_PID}" "/other"
+    assertThat "--all: fremder Port nicht als Projekt markiert" \
+        portRowLacks "${_FOREIGN}" "${_FOREIGN_PID}" "im Projekt"
     assertThat "--all: nennt, wie man einen Port freigibt" outputContains "--kill --port"
     assertThat "--all: beendet nichts" isAlive "${_OWN_PID}"
     assertThat "--all: beendet nichts (fremd)" isAlive "${_FOREIGN_PID}"
