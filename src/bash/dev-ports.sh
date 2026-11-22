@@ -704,7 +704,11 @@ showAllPorts() {
                     checkout) _WHERE="Checkout: ${WHERE_PATH}" ;;
                     *)
                         _WHERE="${WHERE_PATH:-unbekannt}"
-                        [[ -n "${HOME:-}" && "${_WHERE}" == "${HOME}"* ]] && _WHERE="~${_WHERE#"${HOME}"}"
+                        # ~ nur fuer das Home selbst und Ordner darin, nicht fuer
+                        # einen Nachbarn mit gleichem Anfang (/Users/mike-alt)
+                        if [[ -n "${HOME:-}" && ( "${_WHERE}" == "${HOME}" || "${_WHERE}" == "${HOME}/"* ) ]]; then
+                            _WHERE="~${_WHERE#"${HOME}"}"
+                        fi
                         ;;
                 esac
                 _WHERE_OF[${_PID}]="${_WHERE}"
@@ -724,8 +728,12 @@ showAllPorts() {
     local -r _GAP="  "
     local _W_COMMAND="${ALL_COMMAND_WIDTH}"
     local _COLS="" _REST _CAP
-    # tput misst in $(…) ueber stderr weiter das Terminal
-    [[ -t 1 ]] && _COLS="$(tput cols 2>/dev/null || true)"
+    # Gemessen wird das Terminal der Ausgabe selbst: In $(…) ist stdout eine
+    # Pipe, deshalb bekommt stty es als fd 3; tput faellt dort auf 80 zurueck.
+    if [[ -t 1 ]]; then
+        { _COLS="$(stty size <&3 2>/dev/null || true)"; } 3>&1
+        _COLS="${_COLS#* }"
+    fi
     if [[ "${_COLS}" =~ ^[0-9]+$ ]] && (( _COLS > 0 )); then
         _REST=$(( _COLS - ${#THEME_INDENT_GROUP} - _W_PORT - _W_PID - _W_USER - 4 * ${#_GAP} ))
         _CAP=$(( _REST * 2 / 5 ))
