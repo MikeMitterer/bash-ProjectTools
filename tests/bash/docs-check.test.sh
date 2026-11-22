@@ -392,9 +392,13 @@ EOF
 # SKILLS: docs-check startet `<paket> --skill` und prueft die Ausgabe gegen das
 # Paket. Eine Option hinter einem Befehl des Pakets muss in dessen --help
 # stehen, ein Name unter "Bibliotheken … Wichtig:" im Code; Optionen anderer
-# Programme (grep) zaehlen nicht. KNOWN_SKILL_NAMES nimmt Eintraege mit Grund
-# aus, ohne Grund ist das ein Config-Fehler. Ein scheiternder Aufruf ist ein
-# Problem. Mit Pfad (--run DATEI) laeuft kein Aufruf.
+# Programme (grep) zaehlen nicht. Ein Name zaehlt nur mit Definition im Code,
+# nicht weil der Text, der die Ausgabe erzeugt, oder ein Kommentar ihn nennt.
+# Vorangestellte Zuweisungen des Aufrufs gelten auch fuer --help (so prueft
+# der pre-commit-Hook den vorgemerkten Stand). KNOWN_SKILL_NAMES nimmt
+# Eintraege mit Grund aus, ohne Grund ist das ein Config-Fehler. Ein
+# scheiternder Aufruf ist ein Problem. Mit Pfad (--run DATEI) laeuft kein
+# Aufruf; SKILLS allein genuegt als Config.
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillAusgabeGegenPaket() {
     mkdir -p "${fixture}/bin"
@@ -409,7 +413,7 @@ Demo-Paket. Alle Optionen eines Befehls: `<befehl> --help`.
 
 ## Befehle
 
-- `demo-tool` (liest): Etwas zeigen. Wann: schnell mit `--fast`, alt mit `--gone`.
+- `demo-tool` (liest): Etwas zeigen. Wann: schnell mit `--fast`, alt mit `--gone`, vorgemerkt mit `--staged`.
 
 ## Beispiele
 
@@ -430,11 +434,15 @@ esac
 EOF
     cat > "${fixture}/bin/demo-tool" <<'EOF'
 #!/usr/bin/env bash
-echo "usage: demo-tool [--fast] [-h | --help]"
+# --staged nennt die Hilfe nur mit der Zuweisung aus dem SKILLS-Aufruf
+echo "usage: demo-tool [--fast] ${DEMO_STAGE:+[--staged]} [-h | --help]"
 EOF
     chmod +x "${fixture}/bin/demo" "${fixture}/bin/demo-tool"
-    printf 'presentFn() { :; }\n' > "${fixture}/demo.lib.sh"
-    git -C "${fixture}" add bin demo.lib.sh
+    printf '# goneFn gibt es nicht mehr\npresentFn() { :; }\n' > "${fixture}/demo.lib.sh"
+    # -f: auch mit einem globalen Ignore fuer bin/ versioniert (der Renderer
+    # bin/demo nennt goneFn und darf die Pruefung nicht bestehen lassen)
+    git -C "${fixture}" add -f bin demo.lib.sh
+    assertEquals "bin/demo" "$(git -C "${fixture}" ls-files bin/demo)" "SKILLS: Renderer ist versioniert"
     # Projekt ohne --skill: kein SKILLS-Eintrag, kein Aufruf, kein Abschnitt
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\n' > "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
@@ -443,10 +451,11 @@ EOF
     cat > "${fixture}/skill.conf.sh" <<'EOF'
 # shellcheck disable=SC2034
 DOCS=("README.md")
-SKILLS=("bin/demo --skill|Beschreibung fuer Agenten")
+SKILLS=("DEMO_STAGE=1 bin/demo --skill|Beschreibung fuer Agenten")
 EOF
     runScript --config skill.conf.sh --run
     assertEquals "1" "${rc}" "SKILLS: veraltete Option und Name ergeben Exit-Code 1"
+    assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen des Aufrufs gelten auch fuer --help"
     assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
     assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
     assertOutputContains "goneFn" "SKILLS: Name fehlt im Code"
@@ -475,6 +484,11 @@ EOF
 
     runScript --config skill.conf.sh --run README.md
     assertOutputLacks "bin/demo" "SKILLS: mit Pfad laeuft kein Aufruf"
+
+    printf '# shellcheck disable=SC2034\nSKILLS=("bin/demo --skill|nur Skill")\n' > "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertOutputContains "bin/demo --skill" "SKILLS allein: Aufruf wird geprueft"
+    assertOutputLacks "ohne DOCS" "SKILLS allein: kein Abbruch wegen fehlender DOCS"
 
     git -C "${fixture}" rm -q -r --cached bin demo.lib.sh
     command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/skill.conf.sh"

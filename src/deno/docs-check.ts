@@ -2375,6 +2375,33 @@ function optionsAfterCommand(
 }
 
 /**
+ * Definiert der Code den Namen? Gezählt wird nur eine Definition: Funktion
+ * (Bash `name()`, `function name`, Python `def`/`class`, TS/JS
+ * `function`/`const`/`class` …) oder eine Zuweisung (`NAME=`, auch hinter
+ * `;` oder einem case-Zweig, `readonly NAME=`, `name = …` am Zeilenanfang).
+ * `code` kommt ohne reine Kommentarzeilen (codeWithoutComments): Eine bloße
+ * Nennung in einem Kommentar oder in dem Text, der die --skill-Ausgabe
+ * erzeugt, hält einen entfernten Namen sonst am Leben.
+ */
+/** Text ohne reine Kommentarzeilen (`#`, `//`, `/*`, `*`). */
+function codeWithoutComments(text: string): string {
+  return text.split("\n").filter((line) => !/^\s*(#|\/\/|\/\*|\*)/.test(line)).join("\n");
+}
+
+function definesName(code: string, name: string): boolean {
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [
+    `^[ \\t]*(?:function[ \\t]+)?${n}[ \\t]*\\(\\)`,
+    `^[ \\t]*function[ \\t]+${n}\\b`,
+    `^[ \\t]*(?:async[ \\t]+)?(?:def|class)[ \\t]+${n}\\b`,
+    `^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:async[ \\t]+)?` +
+    `(?:function\\*?|const|let|var|class|interface|type|enum)[ \\t]+${n}\\b`,
+    `(?:^|[\\s;(){}&|])(?:(?:export|readonly|local|declare(?:[ \\t]+-\\w+)*)[ \\t]+)*${n}=`,
+    `^[ \\t]*${n}[ \\t]*(?::[^=\\n]*)?=(?!=)`,
+  ].some((pattern) => new RegExp(pattern, "m").test(code));
+}
+
+/**
  * Prüft eine --skill-Ausgabe: wie ein Dokument, dazu jede Option hinter einem
  * Befehl des Pakets gegen dessen `--help` und jeden Namen hinter „Wichtig:“
  * unter „## Bibliotheken“ gegen den versionierten Code. Befehle sind die, für
@@ -2470,17 +2497,15 @@ export function checkSkill(
     // Versionierter Code und Konfiguration, ohne Doku und Bilder.
     const code = project.files
       .filter((path) => !DOC_SUFFIXES.has(suffix(path)) && !IMAGE_SUFFIXES.has(suffix(path)))
-      .map((path) => readText(`${project.root}/${path}`))
+      .map((path) => codeWithoutComments(readText(`${project.root}/${path}`)))
       .join("\n");
     for (const { line, name } of libraryNames) {
-      if (known.has(name)) continue;
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`(^|[^\\w$])${escaped}(?!\\w)`).test(code)) continue;
+      if (known.has(name) || definesName(code, name.replace(/\(\)$/, ""))) continue;
       add({
         lines: [line],
         level: "problem",
         message:
-          `\`${name}\` steht unter „Bibliotheken“, kommt aber in keiner versionierten Codedatei vor.`,
+          `\`${name}\` steht unter „Bibliotheken“, aber keine versionierte Codedatei definiert es.`,
         advice: "Namen im --skill-Text korrigieren oder mit Grund in KNOWN_SKILL_NAMES aufnehmen.",
       });
     }

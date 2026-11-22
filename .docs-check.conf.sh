@@ -200,10 +200,11 @@ TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung des README"
 )
 
-# Beschreibung der Befehle für Agenten: die Ausgabe von --skill aus dieser
-# .venv (editierbar, also Stand dieses Checkouts; der pre-commit-Hook verlinkt
-# .venv in seine Kopie). Optionen in Beispielen und „Wann“-Texten prüft
-# docs-check gegen <befehl> --help.
+# Beschreibung der Befehle für Agenten: die Ausgabe von --skill. PYTHONPATH
+# geht vor der editierbaren Installation in .venv: So kommen --skill, die
+# --help-Aufrufe (docs-check gibt die Zuweisung weiter) und die Bash-Skripte
+# dahinter (tool_root) aus dem geprüften Stand, im pre-commit-Hook also aus
+# dem vorgemerkten, nicht aus dem Arbeitsbaum.
 SKILLS=(
-    ".venv/bin/projecttools --skill|Beschreibung der Befehle für Agenten"
+    "PYTHONPATH=src/python .venv/bin/projecttools --skill|Beschreibung der Befehle für Agenten"
 )

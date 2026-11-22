@@ -336,23 +336,30 @@ Ausgabe:
   Make-Targets, Variablen, verbotener Text, Platzhalter);
 - **Optionen gegen `--help`:** Für das Paket (`# <paket>`) und jeden Befehl
   unter `## Befehle` läuft `<befehl> --help`, aus dem Ordner des Aufrufs,
-  wenn der Befehl dort liegt, sonst aus dem `PATH`. Jede Option, die in einem
+  wenn der Befehl dort liegt, sonst aus dem `PATH`; Zuweisungen vor dem
+  Aufruf (`PYTHONPATH=src/python …`) gelten auch dafür. Jede Option, die in einem
   Beispiel oder in Code-Formatierung hinter einem dieser Befehle steht, muss
   in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
   gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Optionen
   anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
-- **Namen gegen den Code:** Jeder Name in Code-Formatierung hinter
-  „Wichtig:“ unter `## Bibliotheken` muss in einer versionierten Datei
-  außerhalb der Doku vorkommen.
+- **Namen gegen den Code:** Jeden Namen in Code-Formatierung hinter
+  „Wichtig:“ unter `## Bibliotheken` muss eine versionierte Datei außerhalb
+  der Doku definieren: als Funktion (`name()`, `def`, `function`, `class`,
+  `const` …) oder als Zuweisung (`NAME=`, `readonly NAME=`). Kommentarzeilen
+  und der Text, der die Ausgabe erzeugt, zählen nicht; sonst hielte die
+  Beschreibung selbst einen entfernten Namen am Leben.
 
 Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
 Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`
-scheitert. Der Aufruf soll den Stand des Checkouts zeigen, also nicht das
-global installierte Paket: etwa `.venv/bin/<paket> --skill` bei einer
-editierbaren Installation. Was die Prüfung nicht findet und trotzdem stimmt,
+scheitert. Der Aufruf soll den geprüften Stand zeigen, nicht das global
+installierte Paket. Eine editierbare Installation in `.venv` lädt den Code
+aus dem Arbeitsbaum, auch wenn der pre-commit-Hook eine Kopie des
+vorgemerkten Stands prüft. Ein vorangestelltes `PYTHONPATH=src/python` (Ort
+des Pakets im Repo) geht ihr vor, etwa
+`PYTHONPATH=src/python .venv/bin/<paket> --skill`. Was die Prüfung nicht findet und trotzdem stimmt,
 etwa eine Option, die ein Befehl an ein anderes Programm weiterreicht, steht
 mit Grund in `KNOWN_SKILL_NAMES`; ein Eintrag ohne Grund bricht mit
-Exit-Code 2 ab.
+Exit-Code 2 ab. `SKILLS` allein genügt als Config, auch ohne `DOCS`.
 
 Die Aufrufe aus `SKILLS` und die `--help`-Aufrufe führt `docs-check.sh` aus,
 mit denselben Rechten wie die gesourcte Config selbst. Die Deno-Prüfung

@@ -110,6 +110,8 @@ INTERNAL_VARIABLES=()
 SKILLS=()
 KNOWN_SKILL_NAMES=()
 SKILL_ARGS=()
+SKILL_ASSIGNMENTS=()
+SKILL_PROGRAM=""
 # Ordner fuer die Ausgaben der SKILLS-Aufrufe; beim Beenden geloescht
 SKILL_DIR=""
 
@@ -403,7 +405,7 @@ EOF
 # Returns:
 #   0 - Config geladen, DOCS, LINKS_ONLY oder REQUIRED gesetzt
 #   1 - Config fehlt
-#   2 - Config ohne DOCS-, LINKS_ONLY- und REQUIRED-Eintraege
+#   2 - Config ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege
 loadConfig() {
     local config_file="$1"
 
@@ -412,7 +414,8 @@ loadConfig() {
     # shellcheck source=/dev/null
     . "${config_file}"
 
-    [[ ${#DOCS[@]} -gt 0 || ${#LINKS_ONLY[@]} -gt 0 || ${#REQUIRED[@]} -gt 0 ]] || return 2
+    [[ ${#DOCS[@]} -gt 0 || ${#LINKS_ONLY[@]} -gt 0 || ${#REQUIRED[@]} -gt 0 || ${#SKILLS[@]} -gt 0 ]] ||
+        return 2
 }
 
 # Sammelt SCREENSHOTS, SCREENSHOTS_EXCLUDE, DEPENDS und DEPENDS_HINT als
@@ -435,25 +438,37 @@ collectFollowerArgs() {
     done
 }
 
-# Gibt den Pfad aus, unter dem ein Befehl eines SKILLS-Aufrufs laeuft: neben
-# dem Programm des Aufrufs, wenn es dort liegt (Stand des Checkouts), sonst
-# den Namen fuer den PATH.
+# Zerlegt einen SKILLS-Aufruf in vorangestellte Zuweisungen (PYTHONPATH=src)
+# und das Programm: SKILL_ASSIGNMENTS und SKILL_PROGRAM. Die Zuweisungen gelten
+# auch fuer die --help-Aufrufe, damit sie denselben Stand zeigen wie --skill.
 #
 # Params:
 #   $1 - Aufruf aus SKILLS
-#   $2 - Befehl
-skillCommand() {
-    local -r call="$1" name="$2"
-    local words=() word program=""
-    read -r -a words <<<"${call}"
+splitSkillCall() {
+    local words=() word
+    read -r -a words <<<"$1"
+    SKILL_ASSIGNMENTS=()
+    SKILL_PROGRAM=""
     for word in "${words[@]+"${words[@]}"}"; do
-        # Vorangestellte Zuweisungen (PYTHONPATH=src) gehoeren nicht zum Programm
-        [[ "${word}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && continue
-        program="${word}"
+        if [[ -z "${SKILL_PROGRAM}" && "${word}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+            SKILL_ASSIGNMENTS+=("${word}")
+            continue
+        fi
+        SKILL_PROGRAM="${word}"
         break
     done
-    if [[ "${program}" == */* && -x "${program%/*}/${name}" ]]; then
-        printf '%s\n' "${program%/*}/${name}"
+}
+
+# Gibt den Pfad aus, unter dem ein Befehl eines SKILLS-Aufrufs laeuft: neben
+# dem Programm des Aufrufs (SKILL_PROGRAM), wenn es dort liegt (Stand des
+# Checkouts), sonst den Namen fuer den PATH.
+#
+# Params:
+#   $1 - Befehl
+skillCommand() {
+    local -r name="$1"
+    if [[ "${SKILL_PROGRAM}" == */* && -x "${SKILL_PROGRAM%/*}/${name}" ]]; then
+        printf '%s\n' "${SKILL_PROGRAM%/*}/${name}"
     else
         printf '%s\n' "${name}"
     fi
@@ -480,12 +495,14 @@ collectSkillArgs() {
         bash -c "${call}" > "${dir}/output.md" 2>/dev/null </dev/null || rc=$?
         printf '%s' "${rc}" > "${dir}/exit"
         [[ ${rc} -eq 0 ]] || { SKILL_ARGS+=(--skill-dir "${dir}"); continue; }
+        splitSkillCall "${call}"
         # Paketname aus der ersten Ueberschrift, Befehle als `name` am Anfang
         # der Listenzeilen unter "## Befehle" (Format im tools-Skill)
         while IFS= read -r name; do
             [[ "${name}" =~ ^[A-Za-z0-9._-]+$ && ! -e "${dir}/help/${name}.exit" ]] || continue
             rc=0
-            "$(skillCommand "${call}" "${name}")" --help > "${dir}/help/${name}.txt" 2>&1 </dev/null || rc=$?
+            env ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} "$(skillCommand "${name}")" --help \
+                > "${dir}/help/${name}.txt" 2>&1 </dev/null || rc=$?
             printf '%s' "${rc}" > "${dir}/help/${name}.exit"
         done < <(
             sed -nE '/^# /{s/^# +([^[:space:]]+).*/\1/p;q;}' "${dir}/output.md"
@@ -681,7 +698,7 @@ if [[ ${#paths[@]} -eq 0 ]]; then
             if [[ ${_RC} -eq 1 ]]; then
                 printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden; Vorlage anlegen:" ERR
             else
-                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' ohne DOCS-, LINKS_ONLY- und REQUIRED-Eintraege; Vorlage anlegen:" ERR
+                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege; Vorlage anlegen:" ERR
             fi
             printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
         } >&2
