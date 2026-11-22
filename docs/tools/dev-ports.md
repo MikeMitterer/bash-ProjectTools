@@ -236,8 +236,4 @@ Ein Procfile, das seine Ports aus der Config übernimmt
 Zahl direkt in die Zeile (`--port 8000`); danach lässt sich die Config
 löschen.
 
-`--example` ist veraltet. Es gibt eine Config mit leerem `PORTS=()` aus und
-nennt die gefundenen Ports nur als Kommentar; die Option bleibt, weil ältere
-Configs sie im Kopfkommentar nennen.
-
 [↑ Übersicht](#übersicht)

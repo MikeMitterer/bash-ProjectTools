@@ -52,7 +52,6 @@
 #   -a | --any-dir         Auch Prozesse ausserhalb des Projekts beenden
 #   -t | --timeout SEK     Wartezeit vor SIGKILL (Default: 5)
 #   -c | --config DATEI    Alternative Config-Datei (Default: ./.dev-ports.conf.sh)
-#   -e | --example         Veraltet: Beispiel-Config ausgeben (Ports gehoeren ins Procfile.dev)
 #   -h | --help            Diese Hilfe anzeigen
 #------------------------------------------------------------------------------
 
@@ -131,7 +130,6 @@ usage() {
     usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
     printThemeHeading "Config / Help"
     usageLine "-c | --config DATEI    " "Andere Config statt $(themeEscape "${CONFIG_DISPLAY}") (nur fuer bestehende)"
-    usageLine "-e | --example         " "Veraltet: Beispiel-Config ausgeben; Ports gehoeren ins Procfile.dev"
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
     printThemeHeading "Woher die Ports kommen"
     printThemeValue "Procfile.dev" "je Prozess --port N oder PORT=N in der Zeile"
@@ -320,30 +318,6 @@ configPortNames() {
 portName() {
     local _NAME="${1,,}"
     printf '%s\n' "${_NAME//_/-}"
-}
-
-# Gibt eine gueltige, sourcebare Beispiel-Config auf stdout aus. Veraltet:
-# Die Ports liest dev-ports aus Procfile.dev und Vite-Konfiguration; die
-# Option bleibt, weil bestehende Configs sie im Kopfkommentar nennen.
-#
-# Die gefundenen Ports nennt sie nur als Kommentar: fest eingetragen stuenden
-# sie doppelt.
-printConfigExample() {
-    local _DETECTED
-    _DETECTED="$(projectPorts | tr '\n' ' ')"
-    _DETECTED="${_DETECTED% }"
-
-    cat <<EOF
-#!/usr/bin/env bash
-# Config fuer dev-ports.sh (ProjectTools) — wird gesourced, kein Custom-Parser.
-# Veraltet: Ein Projekt braucht sie nicht. Format-Doku: ProjectTools/docs/tools/dev-ports.md
-# shellcheck disable=SC2034  # von dev-ports.sh gesourct
-
-# Ports liest ${APPNAME} bei jedem Aufruf selbst aus ${PROCFILE} (\`--port N\`, \`PORT=N\`)
-# und aus server.port der Vite-Konfiguration: ${_DETECTED:-keine}
-# Fehlt dort ein Port, gehoert er in die Zeile des Prozesses in ${PROCFILE}.
-PORTS=()
-EOF
 }
 
 # Laedt die Config, falls vorhanden, und fuehrt ihre Ports mit denen aus
@@ -1160,7 +1134,6 @@ parseArgs() {
                 CONFIG_EXPLICIT=true
                 shift
                 ;;
-            -e|--example) printConfigExample; exit 0 ;;
             -h|--help)    usage; exit 0 ;;
             *) printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2; usage; exit 1 ;;
         esac
