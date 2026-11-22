@@ -347,7 +347,10 @@ Ausgabe:
   `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
   `docs-check.sh` die genannte Datei in einer eigenen Bash: die versionierte
   Datei des geprüften Stands über ihren absoluten Pfad, nie eine gleichnamige
-  aus dem `PATH`, ohne `BASH_ENV` und mit `BASH_LIBS` auf ihren Ordner. Danach
+  aus dem `PATH`, ohne `BASH_ENV` und mit `BASH_LIBS` auf ihren Ordner. Ist
+  sie als Link versioniert oder liegt ihr kanonischer Pfad außerhalb des
+  geprüften Stands, lädt docs-check sie nicht und meldet ihre Namen als
+  ungeprüft; eine Namens-Ausnahme deckt das nicht. Danach
   muss jeder Name als Funktion oder Variable existieren (`declare -F`,
   `declare -p`). Kommentare und Beispiele, die das Programm hinter `--skill`
   ausgibt, zählen so nicht. Beendet sich eine Bibliothek beim Laden (`exit`,
@@ -355,7 +358,7 @@ Ausgabe:
   ungeprüft und ein Problem. Verlangt sie Variablen, gibt man sie als
   Zuweisung im Aufruf mit; lädt sie nur in ihrem Einsatzumfeld (etwa in einem
   npm-Projekt), nimmt sie ein Eintrag mit ihrem Dateinamen in
-  `KNOWN_SKILL_NAMES` als Ganzes aus. Fehlt die Datei im Repo, ist das
+  `KNOWN_SKILL_NAMES` als Ganzes aus; docs-check lädt sie dann gar nicht. Fehlt die Datei im Repo, ist das
   ebenfalls ein Problem.
 
 Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen

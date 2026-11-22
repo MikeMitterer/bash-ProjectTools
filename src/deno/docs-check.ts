@@ -2311,7 +2311,8 @@ export interface SkillRun {
   /**
    * Namen unter „## Bibliotheken … Wichtig:“, von docs-check.sh an der geladenen
    * Bibliothek geprüft (names.tsv): ok, missing (nicht definiert), nofile
-   * (Datei nicht im Repo) oder noload (Laden abgebrochen).
+   * (Datei nicht im Repo), noload (Laden abgebrochen), known (Bibliothek als
+   * Ganzes ausgenommen, nicht geladen) oder link (Link/außerhalb, nicht geladen).
    */
   names: Array<{ line: number; library: string; name: string; state: string }>;
 }
@@ -2474,13 +2475,16 @@ export function checkSkill(
   });
 
   for (const { line, library, name, state } of run.names) {
-    // Ausnahme je Name oder für die ganze Bibliothek (lädt nur in ihrem Einsatzumfeld)
-    if (state === "ok" || known.has(name) || known.has(library)) continue;
+    // „known“: Bibliothek als Ganzes ausgenommen, docs-check.sh hat sie nicht geladen.
+    // Ein Link nach außen bleibt ein Problem, eine Namens-Ausnahme deckt ihn nicht.
+    if (state === "ok" || state === "known" || (state !== "link" && known.has(name))) continue;
     add({
       lines: [line],
       level: "problem",
       message: state === "nofile"
         ? `\`${library}\` steht unter „Bibliotheken“, liegt aber nicht versioniert im Repo.`
+        : state === "link"
+        ? `\`${library}\` ist ein Link oder liegt außerhalb des geprüften Stands; nicht geladen, \`${name}\` ist ungeprüft.`
         : state === "noload"
         ? `\`${name}\`: \`${library}\` lässt sich nicht laden, der Name ist ungeprüft.`
         : `\`${name}\` steht unter „Bibliotheken“, aber \`${library}\` definiert es nach dem Laden nicht.`,

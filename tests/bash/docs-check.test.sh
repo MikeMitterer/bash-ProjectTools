@@ -401,7 +401,9 @@ EOF
 # scheiternder Aufruf ist ein Problem. Mit Pfad (--run DATEI) laeuft kein
 # Aufruf; SKILLS allein genuegt als Config. Eine Bibliothek, die sich beim
 # Laden mit exit schuetzt, bleibt beendet (Name ungeprueft, kein Code danach);
-# geladen wird die versionierte Datei, nie eine gleichnamige aus dem PATH.
+# geladen wird die versionierte Datei, nie eine gleichnamige aus dem PATH und
+# nie ein versionierter Link nach aussen. Eine als Ganzes ausgenommene
+# Bibliothek wird gar nicht geladen.
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillAusgabeGegenPaket() {
     mkdir -p "${fixture}/bin"
@@ -431,6 +433,7 @@ export GONE_VAR=1               # Beispiel mit einer Variablen, die es nicht meh
 
 - `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`, `PRESENT_VAR`, `GONE_VAR`
 - `guard.lib.sh`: Geschuetzt. Wann: nur mit Freigabe. Wichtig: `guardFn`
+- `link.lib.sh`: Verweist nach aussen. Wann: nie. Wichtig: `linkFn`
 MD
         ;;
     --help) echo "usage: demo [--help] [--version] [--skill]" ;;
@@ -447,13 +450,16 @@ echo "usage: demo-tool [--fast] ${staged} [-h | --help]"
 EOF
     chmod +x "${fixture}/bin/demo" "${fixture}/bin/demo-tool"
     printf '# goneFn gibt es nicht mehr\npresentFn() { :; }\nPRESENT_VAR=1\n' > "${fixture}/demo.lib.sh"
-    printf '[[ -n "${GUARD_OK:-}" ]] || exit 12\ntouch guard.marker\nguardFn() { :; }\n' > "${fixture}/guard.lib.sh"
+    printf 'touch guard-load.marker\n[[ -n "${GUARD_OK:-}" ]] || exit 12\ntouch guard.marker\nguardFn() { :; }\n' > "${fixture}/guard.lib.sh"
+    # Versionierter Link auf eine Datei ausserhalb des Repos: darf nie geladen werden
+    printf 'touch link.marker\nlinkFn() { :; }\n' > "${fixture}/../outside-${fixture##*/}.lib.sh"
+    ln -s "../outside-${fixture##*/}.lib.sh" "${fixture}/link.lib.sh"
     # Gleichnamige, nicht versionierte Bibliothek im PATH: darf nie geladen werden
     mkdir -p "${fixture}/fakepath"
     printf 'touch path.marker\ngoneFn() { :; }\nGONE_VAR=1\n' > "${fixture}/fakepath/demo.lib.sh"
     # -f: auch mit einem globalen Ignore fuer bin/ versioniert (der Renderer
     # bin/demo nennt goneFn und darf die Pruefung nicht bestehen lassen)
-    git -C "${fixture}" add -f bin demo.lib.sh guard.lib.sh
+    git -C "${fixture}" add -f bin demo.lib.sh guard.lib.sh link.lib.sh
     assertEquals "bin/demo" "$(git -C "${fixture}" ls-files bin/demo)" "SKILLS: Renderer ist versioniert"
     # Projekt ohne --skill: kein SKILLS-Eintrag, kein Aufruf, kein Abschnitt
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\n' > "${fixture}/skill.conf.sh"
@@ -472,6 +478,9 @@ EOF
     assertOutputContains "guard.lib.sh\` lässt sich nicht laden" "SKILLS: Abbruch beim Laden als ungeprueft gemeldet"
     assertEquals "no" "$([[ -e "${fixture}/guard.marker" ]] && echo yes || echo no)" \
         "SKILLS: Code nach dem exit der Bibliothek laeuft nicht"
+    assertEquals "no" "$([[ -e "${fixture}/link.marker" ]] && echo yes || echo no)" \
+        "SKILLS: versionierter Link nach aussen nicht geladen"
+    assertOutputContains "link.lib.sh\` ist ein Link" "SKILLS: Link als Problem gemeldet"
     assertOutputLacks "demo-tool --staged" "SKILLS: Zuweisungen (auch zitiert) gelten auch fuer --help"
     assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
     assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
@@ -488,19 +497,23 @@ KNOWN_SKILL_NAMES=(
     "demo-tool --gone|reicht demo-tool an ein anderes Werkzeug weiter"
     "goneFn|kommt aus einer fremden Bibliothek"
     "GONE_VAR|setzt der Aufrufer selbst"
+    "link.lib.sh|Test: Link als ganze Datei ausgenommen, wird nicht geladen"
 )
 # GUARD_OK gibt guard.lib.sh die Voraussetzung, die es beim Laden verlangt
 SKILLS=("GUARD_OK=1 DEMO_STAGE=\"1\" bin/demo --skill|Beschreibung fuer Agenten")
 EOF
     runScript --config skill.conf.sh --run
     assertEquals "0" "${rc}" "KNOWN_SKILL_NAMES: Ausnahmen mit Grund greifen"
-    command rm -f -- "${fixture}/guard.marker"
+    command rm -f -- "${fixture}/guard.marker" "${fixture}/guard-load.marker"
 
-    # Eine Bibliothek, die nur in ihrem Einsatzumfeld laedt, als Ganzes ausnehmen
+    # Eine Bibliothek, die nur in ihrem Einsatzumfeld laedt, als Ganzes
+    # ausnehmen: Sie wird dann gar nicht geladen
     printf 'SKILLS=("DEMO_STAGE=\\"1\\" bin/demo --skill|ohne Freigabe")\nKNOWN_SKILL_NAMES+=("guard.lib.sh|laedt nur mit Freigabe")\n' \
         >> "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
     assertEquals "0" "${rc}" "KNOWN_SKILL_NAMES: Dateiname nimmt alle Namen der Bibliothek aus"
+    assertEquals "no" "$([[ -e "${fixture}/guard-load.marker" ]] && echo yes || echo no)" \
+        "KNOWN_SKILL_NAMES: ausgenommene Bibliothek wird nicht geladen"
 
     printf 'KNOWN_SKILL_NAMES=("goneFn")\n' >> "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
@@ -519,9 +532,10 @@ EOF
     assertOutputContains "bin/demo --skill" "SKILLS allein: Aufruf wird geprueft"
     assertOutputLacks "ohne DOCS" "SKILLS allein: kein Abbruch wegen fehlender DOCS"
 
-    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh guard.lib.sh
+    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh guard.lib.sh link.lib.sh
     command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/guard.lib.sh" \
-        "${fixture}/fakepath" "${fixture}/guard.marker" "${fixture}/path.marker" "${fixture}/skill.conf.sh"
+        "${fixture}/link.lib.sh" "${fixture}/../outside-${fixture##*/}.lib.sh" "${fixture}/fakepath" \
+        "${fixture}"/*.marker "${fixture}/skill.conf.sh"
 }
 
 testUngueltigerAusdruckBrichtAb() {

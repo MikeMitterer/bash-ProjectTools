@@ -482,6 +482,23 @@ skillCommand() {
     fi
 }
 
+# Prueft, ob KNOWN_SKILL_NAMES eine Bibliothek als Ganzes ausnimmt
+# ("<datei>|<grund>", Grund nicht leer). Eine solche Bibliothek laedt
+# checkSkillLibraries gar nicht.
+#
+# Params:
+#   $1 - Dateiname der Bibliothek
+skillLibraryExempt() {
+    local entry key reason
+    for entry in "${KNOWN_SKILL_NAMES[@]+"${KNOWN_SKILL_NAMES[@]}"}"; do
+        [[ "${entry}" == *"|"* ]] || continue
+        key="${entry%%|*}"
+        reason="${entry#*|}"
+        [[ "${key//[[:space:]]/}" == "$1" && -n "${reason//[[:space:]]/}" ]] && return 0
+    done
+    return 1
+}
+
 # Prueft die Namen unter "## Bibliotheken" einer --skill-Ausgabe an der
 # Implementierung: Je Zeile "- `<datei>`: … Wichtig: `<name>`, …" wird die
 # Datei (versioniert im geprueften Stand gesucht, ueber ihren absoluten Pfad,
@@ -491,13 +508,16 @@ skillCommand() {
 # zaehlt so nicht. Beendet sich die Bibliothek beim Laden (exit, etwa weil
 # eine Voraussetzung fehlt), bleibt sie beendet: Ihre Namen sind ungeprueft
 # (noload); Voraussetzungen gibt das Projekt als Zuweisung im SKILLS-Aufruf mit.
-# Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload.
+# Nicht geladen werden: eine Bibliothek, die KNOWN_SKILL_NAMES als Ganzes
+# ausnimmt (known), und eine Datei, die als Link versioniert ist oder deren
+# kanonischer Pfad ausserhalb des geprueften Stands liegt (link).
+# Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload|known|link.
 #
 # Params:
 #   $1 - Ausgabe (output.md)
 checkSkillLibraries() {
     local -r output="$1"
-    local line_no=0 section="" line lib file lib_dir names=() name state result
+    local line_no=0 section="" line lib file lib_dir names=() name state result root abs mode
     while IFS= read -r line; do
         line_no=$((line_no + 1))
         if [[ "${line}" == "## "* ]]; then
@@ -509,10 +529,28 @@ checkSkillLibraries() {
         lib="${lib%%\`*}"
         # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
         mapfile -t names < <(grep -oE '`[^`]+`' <<<"${line#*Wichtig:}" | tr -d '`')
-        file="$(git ls-files -- "${lib}" "*/${lib}" 2>/dev/null | head -n 1)"
-        if [[ -z "${file}" ]]; then
+        state=""
+        file=""
+        root="$(pwd -P)"
+        if skillLibraryExempt "${lib}"; then
+            state="known"
+        else
+            file="$(git ls-files -- "${lib}" "*/${lib}" 2>/dev/null | head -n 1)"
+            [[ -n "${file}" ]] || state="nofile"
+        fi
+        if [[ -z "${state}" ]]; then
+            # Nur eine regulaere Datei des geprueften Stands: kein versionierter
+            # Link (Modus 120000), kein Link im Arbeitsbaum, kanonischer Pfad im Repo
+            abs="${root}/${file}"
+            mode="$(git ls-files -s -- "${file}" 2>/dev/null | awk '{ print $1; exit }')"
+            if [[ "${mode}" == 120000 || -L "${abs}" || ! -f "${abs}" ||
+                "$(cd "${abs%/*}" && pwd -P)/${abs##*/}" != "${root}/"* ]]; then
+                state="link"
+            fi
+        fi
+        if [[ -n "${state}" ]]; then
             for name in "${names[@]+"${names[@]}"}"; do
-                printf '%s\t%s\t%s\tnofile\n' "${line_no}" "${lib}" "${name}"
+                printf '%s\t%s\t%s\t%s\n' "${line_no}" "${lib}" "${name}" "${state}"
             done
             continue
         fi
@@ -531,7 +569,7 @@ checkSkillLibraries() {
                     else
                         printf "%s\tmissing\n" "${n}"
                     fi
-                done' _ "$(pwd -P)/${file}" "${names[@]+"${names[@]}"}" </dev/null 2>/dev/null)" || true
+                done' _ "${abs}" "${names[@]+"${names[@]}"}" </dev/null 2>/dev/null)" || true
         for name in "${names[@]+"${names[@]}"}"; do
             state="$(awk -F '\t' -v n="${name}" '$1 == n { print $2; exit }' <<<"${result}")"
             printf '%s\t%s\t%s\t%s\n' "${line_no}" "${lib}" "${name}" "${state:-noload}"
