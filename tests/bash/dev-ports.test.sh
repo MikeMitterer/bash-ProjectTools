@@ -141,6 +141,41 @@ runScript() {
     OUTPUT="$(printf '%s' "${_RAW}" | sed $'s/\x1b\\[[0-9;]*m//g')"
 }
 
+# Startet das Script im Projektverzeichnis in einem Pseudo-Terminal mit fester
+# Breite, wie in einem echten Terminalfenster: stdin, stdout und stderr sind
+# das Terminal. Ausgabe ohne ANSI-Farben in OUTPUT, Exit-Code in EXIT_CODE.
+#
+# Params:
+#   $1    - Spalten des Terminals
+#   $2... - Optionen fuer das Script
+runScriptInTerminal() {
+    local -r _COLS="$1"
+    shift
+    local _RAW
+    _RAW="$(cd "${FIXTURE}/project" && python3 - "${_COLS}" "${SCRIPT_UNDER_TEST}" "$@" <<'PTY'
+import fcntl, os, pty, struct, sys, termios
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 40, int(sys.argv[1]), 0, 0))
+    os.execvp(sys.argv[2], sys.argv[2:])
+out = b""
+while True:
+    try:
+        chunk = os.read(fd, 65536)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+_, status = os.waitpid(pid, 0)
+sys.stdout.write(out.decode("utf-8", "replace").replace("\r", ""))
+sys.exit(os.waitstatus_to_exitcode(status))
+PTY
+)"
+    EXIT_CODE=$?
+    OUTPUT="$(printf '%s' "${_RAW}" | sed $'s/\x1b\\[[0-9;]*m//g')"
+}
+
 outputContains() { [[ "${OUTPUT}" == *"$1"* ]]; }
 
 outputLacks() { [[ "${OUTPUT}" != *"$1"* ]]; }
@@ -151,6 +186,37 @@ outputLacks() { [[ "${OUTPUT}" != *"$1"* ]]; }
 #   $1 - Port
 #   $2 - erwarteter Text
 portBlockContains() { grep -A2 -- "$1 belegt" <<<"${OUTPUT}" | grep -q -- "$2"; }
+
+# Prueft die Tabellenzeile von --all zu Port und PID: Sie steht allein in einer
+# Zeile und enthaelt den erwarteten Text (Ort oder Befehl).
+#
+# Params:
+#   $1 - Port
+#   $2 - PID
+#   $3 - erwarteter Text
+portRowContains() {
+    grep -E -- "^[[:space:]]*$1[[:space:]]+$2[[:space:]]" <<<"${OUTPUT}" | grep -q -- "$3"
+}
+
+# Prueft, dass die Tabellenzeile zu Port und PID genau so breit ist wie das
+# Terminal (in Zeichen) und keine Zeile der Tabelle breiter.
+#
+# Params:
+#   $1 - Port
+#   $2 - PID
+#   $3 - Spalten des Terminals
+portRowFillsTerminal() {
+    local _ROW _LINE
+    _ROW="$(grep -E -- "^[[:space:]]*$1[[:space:]]+$2[[:space:]]" <<<"${OUTPUT}")" || return 1
+    [[ ${#_ROW} -eq $3 ]] || return 1
+    while IFS= read -r _LINE; do
+        [[ ${#_LINE} -le $3 ]] || return 1
+    done < <(grep -E '^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]' <<<"${OUTPUT}")
+}
+
+portRowLacks() {
+    grep -E -- "^[[:space:]]*$1[[:space:]]+$2[[:space:]]" <<<"${OUTPUT}" | grep -qv -- "$3"
+}
 
 exitCodeIs() { [[ "${EXIT_CODE}" -eq "$1" ]]; }
 
@@ -605,10 +671,12 @@ testPortAusConfig() {
 }
 
 # --all zeigt alle lauschenden Ports der Maschine mit Anwendung, auch ohne
-# Procfile und Config; Ports aus dem Projekt sind als solche erkennbar. Es
-# beendet nichts und nennt, wie man einen davon freigibt. Das Freigeben selbst
-# (Zustimmung ausserhalb des Projekts, Probelauf) belegen
-# testFremdesVerzeichnisBleibtUnberuehrt und testDryRunBeendetNichts.
+# Procfile und Config, als Tabelle: eine Zeile je Port und Prozess mit PID,
+# Ort und Befehl, keine eigene Zeile "PORT belegt" davor. Ports aus dem Projekt
+# sind als solche erkennbar, fremde zeigen ihren Ordner. Es beendet nichts und
+# nennt, wie man einen davon freigibt. Das Freigeben selbst (Zustimmung
+# ausserhalb des Projekts, Probelauf) belegen testFremdesVerzeichnisBleibtUnberuehrt
+# und testDryRunBeendetNichts.
 testAllZeigtAlleOffenenPorts() {
     setupFixture
     local -r _OWN="$(freePort)" _FOREIGN="$(freePort)"
@@ -616,16 +684,40 @@ testAllZeigtAlleOffenenPorts() {
     local -r _OWN_PID="${STARTED_PID}"
     startListener "${FIXTURE}/other" "${_FOREIGN}"
     local -r _FOREIGN_PID="${STARTED_PID}"
-    runScript --all
+    # Ein Home, dessen Name der Anfang des fremden Ordners ist ("oth" vor
+    # "other"): Nur das Home selbst und Ordner darin werden zu "~".
+    HOME="$(cd "${FIXTURE}" && pwd -P)/oth" runScript --all
     assertThat "--all: Exit 0 ohne Procfile und Config" exitCodeIs 0
-    assertThat "--all: eigener Port mit PID" outputContains "PID ${_OWN_PID}"
-    assertThat "--all: fremder Port mit PID" outputContains "PID ${_FOREIGN_PID}"
-    assertThat "--all: Projekt-Port markiert" portBlockContains "${_OWN}" "im Projekt"
-    assertThat "--all: fremder Port als ausserhalb markiert" \
-        portBlockContains "${_FOREIGN}" "ausserhalb des Projekts"
+    assertThat "--all: Kopfzeile nennt die Spalten" outputContains "PORT"
+    assertThat "--all: keine eigene Zeile \"belegt\"" outputLacks "belegt"
+    assertThat "--all: Projekt-Port in einer Zeile mit Ort" \
+        portRowContains "${_OWN}" "${_OWN_PID}" "im Projekt"
+    assertThat "--all: Projekt-Port in einer Zeile mit Befehl" \
+        portRowContains "${_OWN}" "${_OWN_PID}" "http.server"
+    assertThat "--all: fremder Port in einer Zeile mit seinem Ordner" \
+        portRowContains "${_FOREIGN}" "${_FOREIGN_PID}" "/other"
+    assertThat "--all: fremder Port nicht als Projekt markiert" \
+        portRowLacks "${_FOREIGN}" "${_FOREIGN_PID}" "im Projekt"
     assertThat "--all: nennt, wie man einen Port freigibt" outputContains "--kill --port"
     assertThat "--all: beendet nichts" isAlive "${_OWN_PID}"
     assertThat "--all: beendet nichts (fremd)" isAlive "${_FOREIGN_PID}"
+    teardownFixture
+}
+
+# --all am Terminal: Jede Tabellenzeile passt ins Fenster, auch wenn es nicht
+# 80 Spalten breit ist, und ein langer Befehl nutzt die ganze Breite.
+testAllPasstInsTerminal() {
+    setupFixture
+    local -r _OWN="$(freePort)"
+    startListener "${FIXTURE}/project" "${_OWN}"
+    local -r _OWN_PID="${STARTED_PID}"
+    runScriptInTerminal 60 --all
+    assertThat "--all am Terminal: Exit 0" exitCodeIs 0
+    assertThat "--all bei 60 Spalten: Zeilen genau so breit wie das Fenster" \
+        portRowFillsTerminal "${_OWN}" "${_OWN_PID}" 60
+    runScriptInTerminal 120 --all
+    assertThat "--all bei 120 Spalten: Zeilen genau so breit wie das Fenster" \
+        portRowFillsTerminal "${_OWN}" "${_OWN_PID}" 120
     teardownFixture
 }
 
@@ -718,6 +810,7 @@ runAll() {
     testPortAusConfig
     testListUndPortOfNennenBenanntePorts
     testAllZeigtAlleOffenenPorts
+    testAllPasstInsTerminal
 
     echo
     if [[ ${TESTS_FAILED} -eq 0 ]]; then

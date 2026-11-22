@@ -150,21 +150,24 @@ Namen aus Buchstaben, Ziffern und `-` sowie gültige Portnummern.
 ## Alle offenen Ports (`--all`)
 
 `--all` zeigt jeden TCP-Port, auf dem auf dieser Maschine ein Programm
-lauscht, nach Port sortiert, mit PID, Benutzer, Befehl und Ordner des
-Programms. Dafür braucht es weder `Procfile.dev` noch Config. Programme aus
-dem aktuellen Projekt stehen als „im Projekt“ da, alle anderen als
-„außerhalb des Projekts“ oder „anderer Checkout“. Beendet wird nichts. Ohne
-root sieht `lsof` nur die Programme, die der eigene Benutzer sehen darf.
+lauscht, als Tabelle nach Port sortiert: eine Zeile je Port und Programm mit
+PID, Benutzer, Ordner (ORT) und Befehl. Dafür braucht es weder
+`Procfile.dev` noch Config. Programme aus dem aktuellen Projekt stehen als
+„im Projekt“ da, ein anderer Checkout darunter als „Checkout: …“, alle
+anderen mit ihrem Ordner (`~` für das Home), farblich als fremd markiert.
+Beendet wird nichts. Ohne root sieht `lsof` nur die Programme, die der
+eigene Benutzer sehen darf.
 
 ```text
 ▶ Offene Ports dieser Maschine (aktuelles Projekt: /Users/mike/Projekt)
-  ● 3000 belegt
-      PID 4711  mike  node server.js
-        ausserhalb des Projekts: /Users/mike/anderes-projekt
-  ● 5173 belegt
-      PID 4812  mike  node vite
-        im Projekt (Root)
+  PORT   PID  BENUTZER  ORT                 BEFEHL
+  3000  4711  mike      ~/anderes-projekt   node server.js
+  5173  4812  mike      im Projekt          node vite
 ```
+
+Am Terminal passt jede Zeile ins Fenster: Ein langer Ordner behält sein Ende,
+ein langer Befehl seinen Anfang, gekürzt mit `…`. In eine Pipe oder Datei
+geht der Befehl bis 90 Zeichen.
 
 Einen dieser Ports gibt `--kill --port N` frei, samt dem Programm dahinter
 und seinen Kindprozessen, wie unter
