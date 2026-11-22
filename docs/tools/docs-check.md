@@ -54,9 +54,10 @@ tote Links und Anker (`LINKS_ONLY`), ob **Screenshots** älter sind als der
 UI-Code, den sie zeigen (`SCREENSHOTS`), ob **abhängige Dateien** wie Übersetzungen oder erzeugte
 Vorschauen ihrer Basis gefolgt sind (`DEPENDS`), ob **Sprachfassungen**
 gleich gegliedert sind und dieselben Links und denselben Code enthalten
-(`TRANSLATIONS`) und ob jede
+(`TRANSLATIONS`), ob jede
 **Umgebungsvariable, die der Code liest**, in der Doku steht
-(`CODE_VARIABLES`).
+(`CODE_VARIABLES`) und ob die **Beschreibung für Agenten**, die ein Paket mit
+`--skill` ausgibt, noch zum Paket passt (`SKILLS`).
 
 [↑ Übersicht](#übersicht)
 
@@ -239,6 +240,20 @@ DEPENDS_HINT=(
 TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung"
 )
+
+# ─── Beschreibung für Agenten (--skill) ────────────────────────────────────────
+
+# Optional: Aufrufe, deren Ausgabe gegen das Paket geprüft wird, je
+# "<aufruf>|<grund>"; ein Projekt ohne --skill lässt die Liste leer.
+SKILLS=(
+    ".venv/bin/demo --skill|Beschreibung der Befehle für Agenten"
+)
+
+# Optionen und Namen, die stimmen, obwohl die Prüfung sie nicht findet,
+# je "<befehl> --option|<grund>" oder "<name>|<grund>"; Grund ist Pflicht.
+KNOWN_SKILL_NAMES=(
+    "demo-run --verbose|reicht demo-run an pytest weiter"
+)
 ```
 
 **Pfade und Muster (`DOCS`, `LINKS_ONLY`, `EXCLUDE`, `REQUIRED`, `SCREENSHOTS`, `SCREENSHOTS_EXCLUDE`, `DEPENDS`, `CODE_VARIABLES`):** Pfade gelten ab dem
@@ -307,6 +322,42 @@ ein Problem. So fällt eine neue Variable beim ersten Testlauf auf. Tests und
 Zuweisungen (`os.environ["X"] = …`) zählen nicht. Was bewusst nicht in die
 Doku gehört, steht mit Grund in `INTERNAL_VARIABLES`; liest der Code einen
 solchen Eintrag nicht mehr, gibt es einen Hinweis.
+
+**Beschreibung für Agenten (`SKILLS`, `KNOWN_SKILL_NAMES`):** Pakete
+beschreiben ihre Befehle mit `<paket> --skill` für KI-Agenten (Format im
+tools-Skill: `# <paket>`, `## Befehle`, `## Beispiele`, optional
+`## Bibliotheken`). Befehlsnamen kommen dort meist aus derselben Quelle wie
+`--help`; Beispiele, „Wann“-Texte und die Namen hinter „Wichtig:“ stehen von
+Hand im Code und veralten unbemerkt. Beim Lauf über das ganze Projekt startet
+`docs-check.sh` jeden Aufruf aus `SKILLS` im Projekt-Root und prüft die
+Ausgabe:
+
+- **wie ein Dokument** mit allen Regeln oben (Links ab dem Projekt-Root,
+  Make-Targets, Variablen, verbotener Text, Platzhalter);
+- **Optionen gegen `--help`:** Für das Paket (`# <paket>`) und jeden Befehl
+  unter `## Befehle` läuft `<befehl> --help`, aus dem Ordner des Aufrufs,
+  wenn der Befehl dort liegt, sonst aus dem `PATH`. Jede Option, die in einem
+  Beispiel oder in Code-Formatierung hinter einem dieser Befehle steht, muss
+  in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
+  gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Optionen
+  anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
+- **Namen gegen den Code:** Jeder Name in Code-Formatierung hinter
+  „Wichtig:“ unter `## Bibliotheken` muss in einer versionierten Datei
+  außerhalb der Doku vorkommen.
+
+Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
+Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`
+scheitert. Der Aufruf soll den Stand des Checkouts zeigen, also nicht das
+global installierte Paket: etwa `.venv/bin/<paket> --skill` bei einer
+editierbaren Installation. Was die Prüfung nicht findet und trotzdem stimmt,
+etwa eine Option, die ein Befehl an ein anderes Programm weiterreicht, steht
+mit Grund in `KNOWN_SKILL_NAMES`; ein Eintrag ohne Grund bricht mit
+Exit-Code 2 ab.
+
+Die Aufrufe aus `SKILLS` und die `--help`-Aufrufe führt `docs-check.sh` aus,
+mit denselben Rechten wie die gesourcte Config selbst. Die Deno-Prüfung
+bekommt nur ihre Ausgaben und startet weiterhin nichts außer `git` und
+`clitheme`. Mit `--run PFAD` laufen keine Aufrufe.
 
 **Grenzwert (`MAX_ALERTS`)** setzt nur das Projekt: Ohne Eintrag prüft das
 Skript die Zahl der Hinweisboxen nicht.

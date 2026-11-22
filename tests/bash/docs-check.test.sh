@@ -389,6 +389,97 @@ EOF
     command rm -f -- "${fixture}/Makefile" "${fixture}/make.md" "${fixture}/make.conf.sh"
 }
 
+# SKILLS: docs-check startet `<paket> --skill` und prueft die Ausgabe gegen das
+# Paket. Eine Option hinter einem Befehl des Pakets muss in dessen --help
+# stehen, ein Name unter "Bibliotheken … Wichtig:" im Code; Optionen anderer
+# Programme (grep) zaehlen nicht. KNOWN_SKILL_NAMES nimmt Eintraege mit Grund
+# aus, ohne Grund ist das ein Config-Fehler. Ein scheiternder Aufruf ist ein
+# Problem. Mit Pfad (--run DATEI) laeuft kein Aufruf.
+# shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
+testSkillAusgabeGegenPaket() {
+    mkdir -p "${fixture}/bin"
+    cat > "${fixture}/bin/demo" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    --skill)
+        cat <<'MD'
+# demo
+
+Demo-Paket. Alle Optionen eines Befehls: `<befehl> --help`.
+
+## Befehle
+
+- `demo-tool` (liest): Etwas zeigen. Wann: schnell mit `--fast`, alt mit `--gone`.
+
+## Beispiele
+
+```sh
+demo-tool --fast                # schnell
+demo-tool --gone | grep -v x    # alt
+demo --version                  # Version
+```
+
+## Bibliotheken
+
+- `demo.lib.sh`: Hilfen. Wann: immer. Wichtig: `presentFn`, `goneFn`
+MD
+        ;;
+    --help) echo "usage: demo [--help] [--version] [--skill]" ;;
+    *) echo "unbekannt: ${1:-}" >&2; exit 3 ;;
+esac
+EOF
+    cat > "${fixture}/bin/demo-tool" <<'EOF'
+#!/usr/bin/env bash
+echo "usage: demo-tool [--fast] [-h | --help]"
+EOF
+    chmod +x "${fixture}/bin/demo" "${fixture}/bin/demo-tool"
+    printf 'presentFn() { :; }\n' > "${fixture}/demo.lib.sh"
+    git -C "${fixture}" add bin demo.lib.sh
+    # Projekt ohne --skill: kein SKILLS-Eintrag, kein Aufruf, kein Abschnitt
+    printf '# shellcheck disable=SC2034\nDOCS=("README.md")\n' > "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertOutputLacks "Skill-Ausgabe" "ohne SKILLS: kein Abschnitt und keine Zaehlung"
+
+    cat > "${fixture}/skill.conf.sh" <<'EOF'
+# shellcheck disable=SC2034
+DOCS=("README.md")
+SKILLS=("bin/demo --skill|Beschreibung fuer Agenten")
+EOF
+    runScript --config skill.conf.sh --run
+    assertEquals "1" "${rc}" "SKILLS: veraltete Option und Name ergeben Exit-Code 1"
+    assertOutputContains "bin/demo --skill" "SKILLS: Ausgabe als eigenes Dokument genannt"
+    assertOutputContains "demo-tool --gone" "SKILLS: Option fehlt in --help des Befehls"
+    assertOutputContains "goneFn" "SKILLS: Name fehlt im Code"
+    assertOutputLacks "demo-tool --fast" "SKILLS: Option aus --help gilt"
+    assertOutputLacks "presentFn" "SKILLS: Name aus dem Code gilt"
+    assertOutputLacks "demo --version" "SKILLS: Option des Pakets selbst aus seiner --help"
+    assertOutputLacks "grep -v" "SKILLS: Optionen fremder Programme zaehlen nicht"
+
+    cat >> "${fixture}/skill.conf.sh" <<'EOF'
+KNOWN_SKILL_NAMES=(
+    "demo-tool --gone|reicht demo-tool an ein anderes Werkzeug weiter"
+    "goneFn|kommt aus einer fremden Bibliothek"
+)
+EOF
+    runScript --config skill.conf.sh --run
+    assertEquals "0" "${rc}" "KNOWN_SKILL_NAMES: Ausnahmen mit Grund greifen"
+
+    printf 'KNOWN_SKILL_NAMES=("goneFn")\n' >> "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "2" "${rc}" "KNOWN_SKILL_NAMES: Eintrag ohne Grund ergibt Exit-Code 2"
+
+    printf 'KNOWN_SKILL_NAMES=()\nSKILLS=("bin/demo --kaputt|scheitert")\n' >> "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "1" "${rc}" "SKILLS: scheiternder Aufruf ergibt Exit-Code 1"
+    assertOutputContains "Exit-Code 3" "SKILLS: scheiternder Aufruf nennt den Exit-Code"
+
+    runScript --config skill.conf.sh --run README.md
+    assertOutputLacks "bin/demo" "SKILLS: mit Pfad laeuft kein Aufruf"
+
+    git -C "${fixture}" rm -q -r --cached bin demo.lib.sh
+    command rm -rf -- "${fixture}/bin" "${fixture}/demo.lib.sh" "${fixture}/skill.conf.sh"
+}
+
 testUngueltigerAusdruckBrichtAb() {
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\nFORBIDDEN=("/[/")\n' > "${fixture}/broken.conf.sh"
     runScript --config broken.conf.sh --run
@@ -425,6 +516,7 @@ runAll() {
     testMaxScreenshotAgeEntfaellt
     testCodeVariablenAusConfig
     testBekannteMakeTargetsAusConfig
+    testSkillAusgabeGegenPaket
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

@@ -199,3 +199,11 @@ DEPENDS_HINT=(
 TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung des README"
 )
+
+# Beschreibung der Befehle für Agenten: die Ausgabe von --skill aus dieser
+# .venv (editierbar, also Stand dieses Checkouts; der pre-commit-Hook verlinkt
+# .venv in seine Kopie). Optionen in Beispielen und „Wann“-Texten prüft
+# docs-check gegen <befehl> --help.
+SKILLS=(
+    ".venv/bin/projecttools --skill|Beschreibung der Befehle für Agenten"
+)
