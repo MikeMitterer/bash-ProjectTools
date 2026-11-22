@@ -309,20 +309,16 @@ EOF
     teardownFixture
 }
 
-# Die Ports aus Procfile.dev nennt --example nur als Kommentar; fest in der
-# Config stuenden sie sonst doppelt.
-testBeispielConfigNenntProcfilePortsNurAlsKommentar() {
+# --example gibt es nicht mehr: Die Ports kommen aus Procfile.dev und der
+# Vite-Konfiguration, eine Beispiel-Config braucht kein Projekt.
+testExampleGibtEsNichtMehr() {
     setupFixture
-    printf '%s\n' \
-        'backend: uvicorn app:app --port 8000 --reload' \
-        'dashboard: npm run dev -- --port=5173' >"${FIXTURE}/project/Procfile.dev"
+    printf 'backend: uvicorn app:app --port 8000\n' >"${FIXTURE}/project/Procfile.dev"
     runScript --example
-    printf '%s\n' "${OUTPUT}" >"${FIXTURE}/project/.dev-ports.conf.sh"
-    assertThat "--example: nennt die Ports aus Procfile.dev" outputContains "5173 8000"
-    local _PORTS
-    _PORTS="$(PORTS=(); . "${FIXTURE}/project/.dev-ports.conf.sh"; echo "${PORTS[*]}")"
-    OUTPUT="${_PORTS}"
-    assertThat "--example: sourcebar, PORTS ohne die Procfile-Ports" [ -z "${_PORTS}" ]
+    assertThat "--example: Exit 1" exitCodeIs 1
+    assertThat "--example: unbekannte Option" outputContains "Unbekannte Option"
+    runScript --help
+    assertThat "--help nennt --example nicht mehr" outputLacks "--example"
     teardownFixture
 }
 
@@ -791,7 +787,7 @@ runAll() {
     testOhneArgumentKommtHilfe
     testOhneConfigKommtTipp
     testPortsOhneConfigAusProcfileUndVite
-    testBeispielConfigNenntProcfilePortsNurAlsKommentar
+    testExampleGibtEsNichtMehr
     testPortAusProcfileOhneConfig
     testProcfileUndConfigZusammen
     testShowNenntFreienUndBelegtenPort
