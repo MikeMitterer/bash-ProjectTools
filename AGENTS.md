@@ -10,7 +10,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - Projektbezogene Dev-Scripts, die über mehrere Projekte geteilt werden
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
 - **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
-  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `repo-info`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
+  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
   stehen nur in `pyproject.toml`, die Befehle in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
 - **Ohne Installation** — Konsum direkt via `PROJECT_TOOLS`-Env-Variable
@@ -52,3 +52,8 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   auslagerbare Package `src/deno/clitheme/` (Theme von clitheme). Tests:
   `deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts`
   und `tests/bash/docs-check.test.sh --run`
+- `src/python/projecttools/publish.py` — Paket nach PyPI, TestPyPI oder npm hochladen; vor
+  PyPI und npm die Release-Regel (sauber, Release-Tag der Version auf HEAD, Tag in origin),
+  git-Abfragen in `git_access/release.py`. Liest keine Zugangsdaten: twine aus der `.venv`
+  des Projekts bzw. `npm-publish` lesen sie selbst. Nur als pipx-Befehl, nicht über
+  `PROJECT_TOOLS`. Tests: `.venv/bin/python -m pytest tests/python/test_publish.py`

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mmit-projecttools"
 version = "0.13.0"
-description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link, repo-info und tag-version für eigene Projekte"
+description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info und tag-version für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
 # Hausvorgabe Python 3.14 (code-conventions); einzige Quelle der Mindestversion,
@@ -35,6 +35,7 @@ dev-ports = "projecttools.cli:dev_ports"
 dockerhub-readme = "projecttools.cli:dockerhub_readme"
 npm-publish = "projecttools.cli:npm_publish"
 pkg-link = "projecttools.cli:pkg_link"
+publish = "projecttools.cli:publish"
 repo-info = "projecttools.cli:repo_info"
 tag-version = "projecttools.cli:tag_version"
 
