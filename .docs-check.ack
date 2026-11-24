@@ -6,4 +6,5 @@ docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|bc4c428f0d17db4c5ba
 docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
-docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|144c8d1a4544709f2c922784ce382c79baba6f78|2026-11-24
+docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|f8730219bf67c02aab2217816a1160622437d5fc|2026-11-24
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|6082e684bae16cf8ee8c03cd9cf7400ceaf835b1|2026-11-24
