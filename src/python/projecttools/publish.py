@@ -239,11 +239,11 @@ def run(options: argparse.Namespace) -> int:
         root = Path(repository.root())
     except subprocess.CalledProcessError as error:
         raise PublishError("Kein Git-Repository", "Im Projekt-Root aufrufen") from error
-    if options.channel == "npm":
-        version = npm_version(Path.cwd())
-    else:
-        version = wheel_version(options.files)
     if CHANNELS[options.channel].release_rule:
+        if options.channel == "npm":
+            version = npm_version(Path.cwd())
+        else:
+            version = wheel_version(options.files)
         tag = check_release_rule(ReleaseRepository(root), version)
         report_success(f"Release-Regel erfüllt: {tag}")
     if options.channel == "npm":
@@ -257,4 +257,9 @@ def main(arguments: list[str] | None = None) -> int:
         return run(options)
     except PublishError as error:
         report(error)
+        return 1
+    except subprocess.CalledProcessError as error:
+        command = " ".join(error.cmd) if isinstance(error.cmd, list) else str(error.cmd)
+        detail = (error.stderr or "").strip()
+        report(PublishError(f"{command} scheiterte mit Exit {error.returncode}: {detail}"))
         return 1
