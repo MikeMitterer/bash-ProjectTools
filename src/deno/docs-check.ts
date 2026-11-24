@@ -2108,7 +2108,7 @@ export function parseTranslation(entry: string): Translation | string {
 /**
  * Was eine Übersetzung unverändert übernehmen muss, je Abschnitt. Abschnitt 0
  * ist alles vor der ersten Überschrift. Links auf die eigene oder die andere
- * Sprachfassung (Sprachzeile) zählen nicht; Anker im eigenen Dokument nur als
+ * Sprachfassung (Sprachzeile) zählen nicht, auch absolut auf dieses Repository; Anker im eigenen Dokument nur als
  * Anzahl, weil ihr Name aus der übersetzten Überschrift entsteht.
  */
 export interface Section {
@@ -2123,7 +2123,35 @@ export interface Section {
   paragraphs: number;
 }
 
-export function outline(text: string, path: string, pair: string[]): Section[] {
+/**
+ * https-Adresse eines Remotes wie `repo-info --url`: SSH wird https, ohne
+ * Zugangsdaten, Port und `.git`. Leer für lokale Pfade oder ohne Remote.
+ */
+export function originUrl(remote: string): string {
+  let url = remote.trim();
+  const scp = url.match(/^[^/@:]+@([^/:]+):(.+)$/);
+  if (scp) url = `https://${scp[1]}/${scp[2]}`;
+  else if (url.startsWith("ssh://")) {
+    url = "https://" + url.slice(6).replace(/^[^@/]*@/, "").replace(/^([^/:]+)(:\d+)?\//, "$1/");
+  } else if (/^https?:\/\//.test(url)) url = url.replace(/^(https?:\/\/)[^/@]*@/, "$1");
+  else return "";
+  return url.replace(/\/+$/, "").replace(/\.git$/, "");
+}
+
+/**
+ * Datei im Repository hinter einem absoluten Link auf eine Datei desselben
+ * Repositorys (`<repository>/blob/<ref>/<pfad>`, ebenso `raw`); sonst undefined.
+ * Ein Ref mit `/` trifft nicht, der Link wird dann wie jeder andere verglichen.
+ */
+export function repositoryPath(link: string, repository: string): string | undefined {
+  if (!repository || !link.toLowerCase().startsWith(`${repository.toLowerCase()}/`)) {
+    return undefined;
+  }
+  const file = link.slice(repository.length + 1).match(/^(?:blob|raw)\/[^/]+\/([^?#]+)/);
+  return file ? normalize(safeDecode(file[1])) : undefined;
+}
+
+export function outline(text: string, path: string, pair: string[], repository = ""): Section[] {
   const home = directoryOf(path);
   const sections: Section[] = [];
   const open = (heading: string, level: number, line: number) =>
@@ -2154,10 +2182,11 @@ export function outline(text: string, path: string, pair: string[]): Section[] {
         section.anchors++;
         continue;
       }
-      if (!/^[a-z][a-z0-9+.-]*:/i.test(link)) {
-        const linked = join(home, safeDecode(link.split("#")[0]));
-        if (pair.includes(linked)) continue;
-      }
+      // Sprachzeile: relativ oder absolut auf eine Datei dieses Repositorys.
+      const linked = /^[a-z][a-z0-9+.-]*:/i.test(link)
+        ? repositoryPath(link, repository)
+        : join(home, safeDecode(link.split("#")[0]));
+      if (linked !== undefined && pair.includes(linked)) continue;
       section.links.push(link);
     }
     for (const match of joined.matchAll(/`([^`]+)`/g)) section.code.push(match[1]);
@@ -2227,8 +2256,9 @@ export function checkTranslation(project: Project, translation: Translation): Tr
     }
   }
   const pair = [original, other];
-  const left = outline(readText(`${project.root}/${original}`), original, pair);
-  const right = outline(readText(`${project.root}/${other}`), other, pair);
+  const repository = originUrl(git(project.root, "remote", "get-url", "origin"));
+  const left = outline(readText(`${project.root}/${original}`), original, pair, repository);
+  const right = outline(readText(`${project.root}/${other}`), other, pair, repository);
   const findings: Finding[] = [];
   const levels = (sections: Section[]) => sections.slice(1).map((section) => section.level);
   if (levels(left).join() !== levels(right).join()) {
