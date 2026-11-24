@@ -213,21 +213,14 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
 
-# Prüf-Targets richten nichts ein; setup ist der einzige Weg (worktree_setup).
-# Ausnahme docs-check (T-91): Es läuft auch im pre-commit-Hook und richtet über
-# setup-current selbst ein. Ob der Stempel aktuell ist, prüft requireMakeSetup aus
-# BashLib make.lib.sh; vor make setup kann BashLib noch fehlen.
+# Ohne Hilfeeintrag: Fehlt die Einrichtung oder ist sie veraltet (make --question,
+# etwa nach einem neuen Befehl in pyproject.toml), läuft make setup; sonst nichts
+# (makefile-conventions, Einrichtungsvertrag). Eingerichtet wird nur über setup;
+# braucht kein BashLib, das erst mit setup kommt. Der pre-commit-Hook ruft es im
+# Checkout, nicht in seiner Kopie des Index: Dort wäre jede Datei neu, und die .venv
+# ist nur verlinkt.
 .PHONY: require-setup
 require-setup:
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
-	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(SETUP_STAMPS)
-
-# Ohne Hilfeeintrag: make setup nur, wenn die .venv fehlt oder älter ist als eine
-# Abhängigkeitsdatei (etwa ein neuer Befehl in pyproject.toml); sonst nichts. Für
-# docs-check und den pre-commit-Hook, der es im Checkout aufruft, nicht in seiner
-# Kopie des Index: Dort sind alle Dateien neu, und die .venv ist nur verlinkt.
-.PHONY: setup-current
-setup-current:
 	@$(MAKE) --no-print-directory --question $(SETUP_STAMPS) 2>/dev/null || \
 		$(MAKE) --no-print-directory setup
 
@@ -244,7 +237,7 @@ status: ## Git-Stand des Repos und offene Blocker-Issues
 ##@ Tests
 
 # Voller Prüflauf, auch für agent-lessons (integration_check: make check).
-# require-setup zuerst, damit ohne Einrichtung nichts anläuft.
+# require-setup zuerst: Es richtet bei Bedarf ein, bevor etwas anläuft.
 .PHONY: check
 check: require-setup test lint ## Alles prüfen wie vor einer Übergabe: Doku, Tests, Lint
 
@@ -254,10 +247,10 @@ test: require-setup docs-check-only test-bash test-deno test-python ## Doku und 
 DOCS_CHECK_RUN = "$${PROJECT_TOOLS}/bash/docs-check.sh" --run
 
 .PHONY: docs-check docs-check-only
-docs-check: setup-current ## Nutzerdoku gegen den Code prüfen (Links, Befehle, Variablen)
+docs-check: require-setup ## Nutzerdoku gegen den Code prüfen (Links, Befehle, Variablen)
 	@$(DOCS_CHECK_RUN)
 
-# Ohne Hilfeeintrag: die Prüfung ohne setup-current, für die Kopie im pre-commit-Hook.
+# Ohne Hilfeeintrag: die Prüfung ohne require-setup, für die Kopie im pre-commit-Hook.
 docs-check-only:
 	@$(DOCS_CHECK_RUN)
 
