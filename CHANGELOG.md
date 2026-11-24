@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.15.1+261124.2015.acbac — 2026-11-24
+
+docs-check meldet nach dem Release 0.15.0 keine Hinweise mehr; Doku zu Entwicklung und Python-Paket für den Versionssprung quittiert
+
+### Documentation
+
+- development.md und python-package.md quittiert, Basis nur Versionssprung 0.15.0 (T-93) (`851afac`)
+
 ## v0.15.0+261124.1858.24bc3 — 2026-11-24
 
 Prüf-Targets und pre-commit-Hook richten eine fehlende oder veraltete Einrichtung selbst mit make setup ein, statt abzubrechen; der Hook tut das im Checkout ohne die Git-Variablen des Commits
