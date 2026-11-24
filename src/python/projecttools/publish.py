@@ -133,16 +133,35 @@ def report_success(message: str) -> None:
     print(theme.indent_group + theme.style("✓ " + message, "SUCCESS"))
 
 
-def wheel_version(files: list[str]) -> str:
-    """Version aus den Namen der Wheels (name-version-…whl)."""
-    names = [Path(file).name for file in files if file.endswith(".whl")]
-    if any(len(name.split("-")) < 3 for name in names):
-        raise PublishError(f"Wheel-Name ohne Version: {', '.join(names)}", "make build")
-    versions = {name.split("-")[1] for name in names}
-    if not versions:
-        raise PublishError("Kein Wheel unter den Dateien", "make build")
+# Paketformate für PyPI: Wheel name-version-…whl, sdist name-version.tar.gz oder .zip.
+SDIST_SUFFIXES = (".tar.gz", ".zip")
+
+
+def file_version(name: str) -> str | None:
+    """Version aus dem Dateinamen eines Pakets; None für andere Dateien (etwa .asc)."""
+    if name.endswith(".whl"):
+        parts = name.split("-")
+        return parts[1] if len(parts) >= 3 else ""
+    for suffix in SDIST_SUFFIXES:
+        if name.endswith(suffix):
+            # Der Name im sdist ist normalisiert (_ statt -); die Version folgt dem letzten -.
+            stem, _, version = name.removesuffix(suffix).rpartition("-")
+            return version if stem else ""
+    return None
+
+
+def package_version(files: list[str]) -> str:
+    """Version der übergebenen Pakete; alle Wheels und sdists müssen dieselbe tragen."""
+    found = {Path(file).name: file_version(Path(file).name) for file in files}
+    packages = {name: version for name, version in found.items() if version is not None}
+    if not packages:
+        raise PublishError("Kein Paket (Wheel oder sdist) unter den Dateien", "make build")
+    unnamed = [name for name, version in packages.items() if not version]
+    if unnamed:
+        raise PublishError(f"Paketname ohne Version: {', '.join(unnamed)}", "make build")
+    versions = set(packages.values())
     if len(versions) > 1:
-        raise PublishError(f"Wheels mit verschiedenen Versionen: {', '.join(sorted(versions))}")
+        raise PublishError(f"Pakete mit verschiedenen Versionen: {', '.join(sorted(versions))}")
     return versions.pop()
 
 
@@ -255,7 +274,7 @@ def run(options: argparse.Namespace) -> int:
         if options.channel == "npm":
             version = npm_version(Path.cwd())
         else:
-            version = wheel_version(options.files)
+            version = package_version(options.files)
         tag = check_release_rule(ReleaseRepository(root), version)
         report_success(f"Release-Regel erfüllt: {tag}")
     if options.channel == "npm":

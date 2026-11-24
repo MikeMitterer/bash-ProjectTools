@@ -75,8 +75,9 @@ COMMANDS = {
     "publish": Command(
         "Paket vom Release-Tag nach PyPI, TestPyPI oder npm hochladen",
         "veröffentlicht",
-        "ein Release auf PyPI oder npm veröffentlichen oder auf TestPyPI proben; "
-        "`-n` prüft nur, ob der Stand veröffentlicht werden darf",
+        "ein Release auf PyPI oder npm veröffentlichen oder auf TestPyPI proben, nur auf "
+        "ausdrückliche Ansage des Menschen; ohne Ansage höchstens `-n`, das nur prüft, ob der "
+        "Stand veröffentlicht werden darf",
     ),
     "pkg-link": Command(
         "npm-Paket zwischen lokalem Repo und Registry umschalten",
@@ -266,6 +267,9 @@ def skill_text() -> str:
         "- `dev-ports` liest die Ports ohne Config aus `Procfile.dev` und der "
         "Vite-Konfiguration; eine vorhandene `.dev-ports.conf.sh` gilt weiter, eine Vorlage "
         "dafür gibt es nicht.",
+        "- `publish` braucht nur für `pypi` und `testpypi` twine in der `.venv` des Projekts "
+        "(`make setup`); es nimmt Wheels und sdists. Für `npm` gilt die Anmeldung von "
+        "`npm-publish` (`npm-publish --status`).",
     ]
     return "\n".join(lines) + "\n"
 

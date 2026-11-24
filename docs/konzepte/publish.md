@@ -111,9 +111,9 @@ nicht ab.
 abgenommenes Ticket auf dem Release-Branch. Das ist gewollt: Der Stand ist dann nicht mehr
 das Release.
 
-**V kommt vom Artefakt, nicht aus der Arbeitskopie:** bei PyPI aus dem Namen
-des Wheels unter den übergebenen Dateien, bei npm aus `version` in
-`package.json`.
+**V kommt vom Artefakt, nicht aus der Arbeitskopie:** bei PyPI aus den Namen
+der übergebenen Pakete, Wheels wie sdists, die alle dieselbe Version tragen
+müssen; bei npm aus `version` in `package.json`.
 
 **Probeziele brauchen die Regel nicht.** TestPyPI läuft ohne sie, wie in
 clitheme T-57: Dort wird vor dem Release geprobt, also bevor es den Tag gibt.
@@ -232,7 +232,7 @@ Für die Umsetzung, je in einem künstlichen Repo mit echtem git:
 - `publish pypi -n` mit dem Tag auf HEAD und in `origin`: Exit 0; ebenso
   nach dem Ablauf von `make tag-*` (Bump mit Tag, dann `changelog --commit`).
 - Ein anderer Commit nach dem Tag, ein Changelog-Commit, der mehr als
-  `CHANGELOG.md` ändert, eine unversionierte Datei, Tag nur lokal, Wheel mit
+  `CHANGELOG.md` ändert, eine unversionierte Datei, Tag nur lokal, Paket mit
   anderer Version: je Exit 1 mit Grund und nächstem Befehl.
 - `publish pypi` ohne Abschnitt in `~/.pypirc`: bricht ab, ohne nach
   einem Passwort zu fragen.
