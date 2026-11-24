@@ -101,10 +101,12 @@ def test_release_state_passes_dry_run_without_upload(project: Path) -> None:
 @pytest.mark.parametrize(
     ("case", "message", "next_step"),
     [
+        ("commit_after_tag", "ist kein docs(changelog)-Commit", f"git switch --detach {TAG}"),
+        ("changelog_and_more", "statt nur CHANGELOG.md", f"git switch --detach {TAG}"),
         (
-            "commit_after_tag",
+            "two_commits_after_tag",
             "Auf HEAD liegt kein Release-Tag v0.1.0",
-            f"git switch --detach {TAG}",
+            f"switch --detach {TAG}",
         ),
         ("untracked_file", "Stand nicht sauber: notiz.txt", "Committen oder entfernen"),
         ("tag_only_local", "liegt nur lokal", "git push --follow-tags"),
@@ -117,6 +119,14 @@ def test_release_rule_stops_with_next_step(
     wheel = WHEEL
     if case == "commit_after_tag":
         git(project, "commit", "-q", "--allow-empty", "-m", "fix: nach dem Tag")
+    elif case == "changelog_and_more":
+        (project / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+        (project / "notiz.txt").write_text("mitgenommen\n", encoding="utf-8")
+        git(project, "add", ".")
+        git(project, "commit", "-q", "-m", "docs(changelog): update release history")
+    elif case == "two_commits_after_tag":
+        changelog_commit(project)
+        git(project, "commit", "-q", "--allow-empty", "-m", "fix: nach dem Changelog")
     elif case == "untracked_file":
         (project / "notiz.txt").write_text("offen\n", encoding="utf-8")
     elif case == "tag_only_local":
@@ -129,6 +139,27 @@ def test_release_rule_stops_with_next_step(
     assert message in result.stderr
     assert next_step in result.stderr
     assert twine_calls(project) == []
+
+
+def changelog_commit(repo: Path) -> None:
+    """Zweiter Schritt von make tag-*: changelog --commit nach Bump-Commit und Tag."""
+    subprocess.run(
+        [sys.executable, str(SOURCE / "changelog.py"), "--commit"],
+        cwd=repo,
+        env=dict(os.environ, PYTHONPATH=str(SOURCE), LANGUAGE="en"),
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_changelog_commit_on_release_tag_passes(project: Path) -> None:
+    """Nach make tag-* liegt der Tag auf dem Bump-Commit, HEAD ist der Changelog-Commit."""
+    changelog_commit(project)
+    assert git(project, "log", "-1", "--format=%s") == "docs(changelog): update release history"
+    assert git(project, "tag", "--points-at", "HEAD") == ""
+    result = publish(project, "pypi", "-n", WHEEL)
+    assert result.returncode == 0, result.stderr
+    assert f"Release-Regel erfüllt: {TAG}" in result.stdout
 
 
 def test_testpypi_needs_no_release_tag_and_hands_files_to_twine(project: Path) -> None:

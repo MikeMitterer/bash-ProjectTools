@@ -33,6 +33,24 @@ class ReleaseRepository(GitRepository):
             arguments += ["--points-at", points_at]
         return self.run(*arguments).splitlines()
 
+    def changelog_commit_problem(self) -> str | None:
+        """Warum HEAD kein reiner Changelog-Commit direkt auf seinem Vorgänger ist;
+        None, wenn er es ist (make tag-* committet CHANGELOG.md nach dem Tag)."""
+        parents = self.head_parents()
+        if len(parents) != 1:
+            return "HEAD ist ein Merge" if parents else "HEAD hat keinen Vorgänger"
+        subject = self.run("log", "-1", "--format=%s", "HEAD")
+        if not subject.startswith("docs(changelog):"):
+            return f"Betreff „{subject}“ ist kein docs(changelog)-Commit"
+        paths = self.run("diff", "--name-only", "HEAD^", "HEAD").splitlines()
+        if paths != ["CHANGELOG.md"]:
+            return f"ändert {', '.join(paths) or 'nichts'} statt nur CHANGELOG.md"
+        return None
+
+    def head_parents(self) -> list[str]:
+        """Vorgänger von HEAD: keiner beim ersten Commit, zwei bei einem Merge."""
+        return self.run("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+
     def tag_object(self, tag: str) -> str:
         """Objekt hinter refs/tags/<tag>: bei einem annotierten Tag das Tag-Objekt."""
         return self.run("rev-parse", f"refs/tags/{tag}")

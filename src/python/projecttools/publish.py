@@ -164,6 +164,18 @@ def check_release_rule(repository: ReleaseRepository, version: str) -> str:
         )
     at_head = repository.release_tags(points_at="HEAD")
     matching = [tag for tag in at_head if tag_version(tag) == version]
+    if not matching and repository.head_parents():
+        # make tag-* committet CHANGELOG.md nach dem Tag: Der Tag darf eins tiefer liegen.
+        at_parent = repository.release_tags(points_at="HEAD^")
+        matching = [tag for tag in at_parent if tag_version(tag) == version]
+        problem = repository.changelog_commit_problem() if matching else None
+        if problem:
+            raise PublishError(
+                f"Nach dem Release-Tag {matching[-1]} folgt ein Commit, der kein reiner "
+                f"Changelog-Commit ist: {problem}",
+                f"Neues Release mit make tag-patch, tag-minor oder tag-major, oder das Release "
+                f"selbst: git switch --detach {matching[-1]}",
+            )
     if not matching:
         others = f" (HEAD trägt {', '.join(at_head)})" if at_head else ""
         elsewhere = [tag for tag in repository.release_tags() if tag_version(tag) == version]
