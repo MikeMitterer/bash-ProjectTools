@@ -7,3 +7,4 @@ docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d551
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/tools/docs-check.md|src/bash/docs-check.sh,src/deno/docs-check.ts|9f61fb563c15f6bc99947ddabeabb6e27fc1583a|2026-11-24
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|4b0dee0c3d1b2a4d04afed1e9a7fa5d0ec3c8969|2026-11-24
