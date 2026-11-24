@@ -127,7 +127,7 @@ EXAMPLES = (
     ),
     Example("Letzter Release-Tag", "repo-info --release-tag", "letzter Release-Tag"),
     Example(
-        "Veröffentlichen prüfen",
+        "Release prüfen",
         "publish pypi -n dist/*",
         "prüft Release-Regel und Pakete, lädt nichts hoch",
     ),
