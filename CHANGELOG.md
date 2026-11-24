@@ -2,6 +2,20 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.15.0+261124.1858.24bc3 — 2026-11-24
+
+Prüf-Targets und pre-commit-Hook richten eine fehlende oder veraltete Einrichtung selbst mit make setup ein, statt abzubrechen; der Hook tut das im Checkout ohne die Git-Variablen des Commits
+
+### Fixes
+
+- docs-check und pre-commit-Hook richten eine veraltete .venv selbst ein (T-91) (`f873021`)
+- require-setup ruft bei fehlender oder veralteter Einrichtung make setup auf (T-92) (`c076d2e`)
+
+### Documentation
+
+- cli-themes.md und python-package.md quittiert, Basis nur Versionssprung und Einrichtungs-Targets (T-91) (`da40192`)
+- cli-themes.md quittiert, Makefile nur require-setup geaendert (T-92) (`000abc7`)
+
 ## v0.14.0+261124.1824.6082e — 2026-11-24
 
 publish lädt Wheels, sdists und npm-Pakete nach PyPI, TestPyPI oder npm hoch, nach PyPI und npm nur vom Release-Tag (auch unter dem Changelog-Commit von make tag-\*); docs-check erkennt einen absoluten Sprachwechsel-Link auf das eigene Repository; makefile.test.sh scheitert nicht mehr an einem Socket als stdin
