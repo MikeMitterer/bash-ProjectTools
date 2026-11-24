@@ -46,6 +46,7 @@ diesen Skripten.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks oder alle offenen Ports samt Anwendung anzeigen, für Makefiles benannt ausgeben und samt Prozessen freigeben | `Procfile.dev`, Vite-Konfiguration |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
+| [`publish.py`](docs/tools/publish.md) | `publish` | Gebautes Paket nach PyPI, TestPyPI oder npm hochladen, nach PyPI und npm nur vom Release-Tag | Optionen |
 | [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.tag-version.conf.sh` (optional) |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
 | [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |

@@ -147,8 +147,10 @@ Was die Suiten besonders prüfen:
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
   Exit-Codes.
-- **`tests/python/`** testet Changelog, Runner und `dockerhub-readme` mit
-  temporären Git-Repositories und echten temporären venvs.
+- **`tests/python/`** testet Changelog, Runner, `dockerhub-readme` und
+  `publish` mit temporären Git-Repositories und echten temporären venvs;
+  **`test_publish.py`** ersetzt twine durch ein Skript, das seine Argumente
+  mitschreibt, und lädt nichts hoch.
   **`test_package.py`** baut das pip-Paket, installiert es ohne
   Abhängigkeiten normal und editierbar und ruft die Befehle auf; BashLib kommt
   dabei aus `BASH_LIBS` oder `bashlib-path` der `.venv`, Deno aus dem PATH.
