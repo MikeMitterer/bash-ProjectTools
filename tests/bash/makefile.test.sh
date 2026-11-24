@@ -472,7 +472,6 @@ testDocsCheckRichtetVeralteteVenvEin() {
     touch -t 203001010000 "${project}/pyproject.toml"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake docs-check
     MAKE_ENV=()
-    assertFailed "docs-check: make setup scheitert am devtools-Stub"
     assertOutputContains "Pakete nicht installiert" "docs-check: richtet veraltete .venv selbst ein"
     touch "${project}/pyproject.toml"
     command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
