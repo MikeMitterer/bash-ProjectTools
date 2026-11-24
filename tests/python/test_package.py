@@ -260,7 +260,7 @@ def test_help_hints_and_skill_share_examples(installed: Path, tmp_path: Path) ->
     assert heading, help_text
     rows = rows.splitlines()
     assert len(rows) == len(calls), rows
-    for row, call in zip(rows, calls):
+    for row, call in zip(rows, calls, strict=True):
         # Zweck und Aufruf in einer Zeile: kein Zweck bricht in der Bezeichnungsspalte um.
         assert re.fullmatch(rf"\s+\S.*?\S\s{{2,}}{re.escape(call)}", row), row
 

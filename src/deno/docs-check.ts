@@ -236,7 +236,7 @@ function settingsVariables(path: string, text: string): string[] {
       body.push(next);
     }
     const code = body.join("\n").replace(/("""|''')[\s\S]*?\1/g, "").split("\n");
-    const indent = code.find((next) => next.trim())?.match(/^[ \t]*/)![0];
+    const indent = code.find((next) => next.trim())?.match(/^[ \t]*/)?.[0];
     const prefix = code.join("\n").match(/env_prefix['"]?\s*[=:]\s*['"]([^'"]*)['"]/)?.[1] ?? "";
     for (const next of code) {
       const field = next.match(/^([ \t]*)([A-Za-z]\w*)\s*:(?!=)\s*(\S*)/);
