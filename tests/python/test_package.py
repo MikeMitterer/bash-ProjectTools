@@ -31,6 +31,7 @@ COMMANDS = [
     "dockerhub-readme",
     "npm-publish",
     "pkg-link",
+    "publish",
     "repo-info",
     "tag-version",
 ]

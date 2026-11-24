@@ -38,3 +38,6 @@ Python verwendet `from projecttools.ui.colors import HelpFormatter, Theme`; der
 Formatter liest die Optionen aus argparse. `Theme().line(label, description)`
 formatiert eine einzelne Zeile, `Theme().heading(text)` eine Überschrift;
 `role="VALUE"` färbt die rechte Spalte wie `printThemeValue` (Hinweise).
+`HelpFormatter.add_rows(title, rows)` setzt fertige Zeilen als eigenen Abschnitt
+in die Hilfe, mit Überschrift und Abständen wie die Optionen; so entstehen die
+Hinweise von `projecttools` und `publish`.

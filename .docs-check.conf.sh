@@ -183,6 +183,7 @@ DEPENDS_HINT=(
     "src/bash/tag-version.sh|docs/tools/tag-version.md|30|Werkzeug-Dokument"
     "src/python/dockerhub-readme.py|docs/tools/dockerhub-readme.md|30|Werkzeug-Dokument"
     "src/python/changelog.py|docs/tools/changelog.md|30|Werkzeug-Dokument"
+    "src/python/projecttools/publish.py,src/python/projecttools/git_access/release.py|docs/tools/publish.md|30|Werkzeug-Dokument"
     "src/python/py-run.py,src/bash/py-run.sh|docs/tools/py-run.md|30|Werkzeug-Dokument"
     "src/python/projecttools/ui/colors.py,Makefile|docs/cli-themes.md|30|Theme-Beschreibung (Python-Hilfe und Make-Ausgabe)"
     "Makefile,requirements-dev.txt,pyproject.toml,scripts|docs/development.md|30|Befehle, Einrichten und Voraussetzungen"

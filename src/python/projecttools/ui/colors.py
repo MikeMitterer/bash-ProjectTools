@@ -145,6 +145,13 @@ class HelpFormatter(argparse.RawDescriptionHelpFormatter):
                 lines[index] = self.theme.indent_target + self.theme.style(line.strip(), "SUCCESS")
         return "\n".join(lines) + "\n"
 
+    def add_rows(self, title: str, rows: list[str]) -> None:
+        """Eigener Abschnitt aus fertigen Zeilen (Theme.line), über denselben Weg wie
+        die Optionen: gleiche Überschrift und Abstände, etwa für „Hinweise“."""
+        self.start_section(title)
+        self._add_item(lambda: "".join(rows), [])
+        self.end_section()
+
     def format_help(self) -> str:
         """Abstände zwischen Abschnitten aus derselben Theme-Einstellung."""
         text = super().format_help()
