@@ -2,6 +2,33 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.14.0+261124.1824.6082e — 2026-11-24
+
+publish lädt Wheels, sdists und npm-Pakete nach PyPI, TestPyPI oder npm hoch, nach PyPI und npm nur vom Release-Tag (auch unter dem Changelog-Commit von make tag-\*); docs-check erkennt einen absoluten Sprachwechsel-Link auf das eigene Repository; makefile.test.sh scheitert nicht mehr an einem Socket als stdin
+
+### Features
+
+- Paket vom Release-Tag nach PyPI, TestPyPI oder npm hochladen (T-88) (`c1bfcbc`)
+- Release-Tag darf unter einem reinen Changelog-Commit liegen (T-88, aus T-89) (`0a351ff`)
+- Version aus Wheels und sdists, --skill nennt Ansage und bedingte Voraussetzung (T-90) (`144c8d1`)
+
+### Fixes
+
+- make in makefile.test.sh mit stdin aus /dev/null starten (T-85) (`e68f769`)
+- make lint wieder gruen (T-85) (`9f61fb5`)
+- TestPyPI ohne Wheel-Version, git-Fehler als Meldung statt Traceback (T-88) (`c3ecf44`)
+- publish in der Befehlsliste der Paket-Tests, kuerzerer Hinweis in projecttools --help (T-88) (`4b0dee0`)
+- absoluten Sprachwechsel auf dieses Repository als Sprachzeile erkennen (T-86) (`9040642`)
+
+### Documentation
+
+- Werkzeug-Dokument, README-Tabellen und Entwicklerdoku (T-88) (`e167f77`)
+- Ausnahme fuer den Changelog-Commit in der Release-Regel (T-88, aus T-89) (`fcffe3c`)
+- Konzept auf die Entscheidung aus T-89 abgleichen, docs-check-Hinweise erledigt (T-88) (`dc2b2cc`)
+- python-package.md quittiert, nur ein Hinweistext in cli.py geaendert (T-88) (`d998fc0`)
+- absoluter Sprachwechsel auf das eigene Repository (T-86) (`3d16422`)
+- python-package.md quittiert, nur --skill-Text in cli.py geaendert (T-90) (`f79f16f`)
+
 ## v0.13.0+261124.1206.7d2cf — 2026-11-24
 
 dev-ports --all gibt eine Zeile je Port in Spalten aus, die veraltete Option --example entfällt; docs-check prüft die --skill-Ausgaben gegen das Paket (SKILLS, Ausnahmen mit Grund)
