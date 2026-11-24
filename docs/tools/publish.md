@@ -57,8 +57,16 @@ Der erste, der nicht gilt, beendet den Lauf.
 | # | Bedingung | Meldung nennt |
 |---|---|---|
 | 1 | Der Stand ist sauber: keine geänderten, vorgemerkten oder unversionierten Dateien (ignorierte wie `dist/` zählen nicht) | die Dateien |
-| 2 | Auf HEAD liegt ein Release-Tag `vV+…` | `make tag-patch`, `make tag-minor` oder `make tag-major`; liegt der Tag auf einem älteren Commit, `git switch --detach <tag>` |
+| 2 | Auf HEAD liegt ein Release-Tag `vV+…`, oder er liegt eins tiefer und HEAD ist der Changelog-Commit von `make tag-*` | `make tag-patch`, `make tag-minor` oder `make tag-major`; liegt der Tag auf einem älteren Commit, `git switch --detach <tag>` |
 | 3 | Derselbe Tag liegt unverändert in `origin` | `git push --follow-tags` |
+
+**Der Changelog-Commit nach dem Tag zählt zum Release.** `make tag-*` setzt den
+Tag auf den Commit mit der neuen Version und committet `CHANGELOG.md` danach.
+Deshalb darf der Tag auf dem Vorgänger von HEAD liegen, wenn HEAD kein Merge
+ist, sein Betreff mit `docs(changelog):` beginnt und er nur `CHANGELOG.md`
+ändert. Ändert er mehr oder ist er ein anderer Commit, nennt die Meldung den
+Grund. Wer direkt vom Tag installiert, bekommt ein `CHANGELOG.md` ohne den
+Abschnitt dieses Releases; auf dem Release-Branch steht er.
 
 **V kommt vom Paket, nicht aus der Arbeitskopie:** bei PyPI aus dem Namen des
 Wheels unter den übergebenen Dateien, bei npm aus `version` in
