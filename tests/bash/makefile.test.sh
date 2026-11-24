@@ -116,7 +116,9 @@ assertFailed() {
 # Startet make in der Kopie mit leerer Umgebung und BASH_LIBS dieser Suite;
 # Ausgabe ohne Farbcodes in ${output}, Exit-Code in ${rc}. MAKE_PATH ersetzt den
 # PATH, MAKE_ENV (Array) setzt weitere Variablen und geht vor, auch BASH_LIBS=
-# (dann BashLib aus .tools/ oder der .venv).
+# (dann BashLib aus .tools/ oder der .venv). stdin kommt aus /dev/null, nicht
+# vom Aufrufer: Ist stdin ein Socket (Node-Aufrufer) und fehlt SHLVL (env -i),
+# liest Bash im Rezept ~/.bashrc statt BASH_ENV, und make.lib.sh fehlt (T-85).
 runMake() {
     runMakeIn "${fixture}/project" "$@"
 }
@@ -131,7 +133,7 @@ runMakeIn() {
     shift
     rc=0
     output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" BASH_LIBS="${BASH_LIBS}" \
-        "${MAKE_ENV[@]+"${MAKE_ENV[@]}"}" make --no-print-directory "$@" 2>&1)" || rc=$?
+        "${MAKE_ENV[@]+"${MAKE_ENV[@]}"}" make --no-print-directory "$@" </dev/null 2>&1)" || rc=$?
     output="$(printf '%s' "${output}" | sed $'s/\x1b\\[[0-9;]*m//g')"
 }
 
