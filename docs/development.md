@@ -60,15 +60,14 @@ Doku wie `make docs-check`.
 `make setup` ist der einzige Weg, das Projekt einzurichten, und lässt sich
 beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
 `requirements-dev.txt`, eine eingebundene Requirements-Datei oder
-`pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. `make test`, `make test-python` und
-`make lint` richten nichts selbst ein: Fehlt die Einrichtung oder ist sie
-veraltet, brechen sie mit dem Hinweis auf `make setup` ab. Anders `make docs-check`
-und der pre-commit-Hook: Fehlt die Einrichtung oder ist sie veraltet, etwa nach
-einem neuen Befehl in `pyproject.toml`, führen sie zuerst `make setup` aus und
-prüfen danach; der Hook tut das im Checkout, nicht in seiner Kopie des
-vorgemerkten Stands. Fehlt BashLib,
-nennen `make help`, `make info`, `make hints` und die Prüf-Targets ebenfalls
-`make setup` als nächsten Schritt.
+`pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. Die
+Prüf-Targets (`make check`, `make test`, `make test-python`, `make lint`,
+`make docs-check`) und der pre-commit-Hook richten selbst ein: Fehlt die
+Einrichtung oder ist sie veraltet, etwa nach einem neuen Befehl in
+`pyproject.toml`, führen sie zuerst `make setup` aus und prüfen danach; ist sie
+aktuell, läuft kein `make setup`. Der Hook tut das im Checkout, nicht in seiner
+Kopie des vorgemerkten Stands. Fehlt BashLib, nennen `make help`, `make info`
+und `make hints` `make setup` als nächsten Schritt.
 
 Die Make-Targets verwenden immer die Skripte aus diesem Checkout, nicht die
 aus `PROJECT_TOOLS` der Umgebung.

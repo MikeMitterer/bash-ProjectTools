@@ -155,43 +155,36 @@ teardownFixture() {
     fi
 }
 
-# require-setup bindet requireMakeSetup aus BashLib an; wie es die Meldung
-# formuliert, prueft BashLib. Hier nur: Abbruch ohne und mit veraltetem
-# Stempel, Exit 0 mit aktuellem, und check/test-python haengen daran.
+# require-setup richtet ein, statt abzubrechen (T-92): Fehlt die Einrichtung oder
+# ist sie veraltet, laeuft make setup, auch fuer check, test-python und docs-check;
+# mit aktuellem Stempel nicht. Ohne BashLib genauso, es kommt erst mit setup. Belegt
+# ueber den devtools-Stub: make setup ruft ihn, mit DEVTOOLS_RC scheitert es mit
+# „Pakete nicht installiert“.
 testRequireSetup() {
-    if sed -n '/^require-setup:/,/^$/p' "${fixture}/project/Makefile" | grep -q 'requireMakeSetup --make'; then
-        report 0 "require-setup: ruft requireMakeSetup aus BashLib"
-    else
-        report 1 "require-setup: ruft requireMakeSetup aus BashLib ${YELLOW}(eigene Stempelpruefung)${NC}"
-    fi
-    runMake require-setup
-    assertFailed "require-setup: ohne Einrichtung Abbruch"
-    runMake test-python
-    assertFailed "test-python: haengt an require-setup"
-    runMake check
-    assertFailed "check: haengt an require-setup"
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project" target
+    makeToolStubs "${bin}" "${log}"
+    MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    for target in require-setup check test-python docs-check; do
+        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
+        assertOutputContains "Pakete nicht installiert" "${target}: ohne Einrichtung laeuft make setup"
+    done
 
-    mkdir -p "${fixture}/project/.venv"
-    touch "${fixture}/project/.venv/.installed"
-    runMake require-setup
-    assertEquals "0" "${rc}" "require-setup: Stempel aktuell"
+    touch "${project}/.venv/.installed"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    assertEquals "0" "${rc}" "require-setup: Stempel aktuell, Exit 0"
+    assertEquals "no" "$([[ -s "${log}" ]] && echo yes || echo no)" \
+        "require-setup: Stempel aktuell, kein make setup"
 
-    touch -t 203001010000 "${fixture}/project/requirements-dev.txt"
-    runMake require-setup
-    assertFailed "require-setup: Stempel aelter als requirements-dev.txt"
-    command rm -rf -- "${fixture}/project/.venv"
-
-    # Vor make setup: weder BASH_LIBS noch bashlib-path im PATH oder in der .venv.
-    MAKE_ENV=(BASH_LIBS=)
-    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake require-setup
+    touch -t 203001010000 "${project}/requirements-dev.txt"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
     MAKE_ENV=()
-    assertFailed "require-setup: ohne BashLib Abbruch"
-    assertOutputContains "BashLib fehlt" "require-setup: meldet fehlende BashLib"
-    assertOutputContains "make setup" "require-setup: nennt make setup"
-    assertEquals "no" "$([[ "${output}" == *"pipx install"* ]] && echo yes || echo no)" \
-        "require-setup: kein globales BashLib per pipx als Ausweg (q-12)"
-    # help und info nennen vor make setup ebenfalls make setup, ohne rohe Fehler.
-    local target
+    assertOutputContains "Pakete nicht installiert" \
+        "require-setup: Stempel aelter als requirements-dev.txt, make setup laeuft"
+    touch -t 202001010000 "${project}/requirements-dev.txt"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv"
+
+    # help und info nennen vor make setup make setup, ohne rohe Fehler.
     for target in help info; do
         MAKE_ENV=(BASH_LIBS=)
         MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake "${target}"
@@ -203,7 +196,7 @@ testRequireSetup() {
     done
     # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
     assertEquals "no" "$([[ "${output}" == *"tools.lib.sh"* ]] && echo yes || echo no)" \
-        "require-setup: ohne BashLib keine rohen Fehler von repo-info"
+        "info: ohne BashLib keine rohen Fehler von repo-info"
 }
 
 # pyproject.toml gehoert zu den Abhaengigkeiten der Einrichtung: BashLib und
@@ -211,14 +204,20 @@ testRequireSetup() {
 testEinrichtungHaengtAnPyproject() {
     assertEquals "yes" "$(grep -qxE -- '-e \.' "${fixture}/project/requirements-dev.txt" && echo yes)" \
         "requirements-dev.txt installiert das Projekt selbst (-e .)"
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log"
+    makeToolStubs "${bin}" "${log}"
     mkdir -p "${fixture}/project/.venv"
     touch -t 202001010000 "${fixture}/project/.venv/.installed"
     touch -t 202001010000 "${fixture}/project/requirements-dev.txt" \
         "${fixture}/project/src/python/dockerhub-readme.requirements.txt"
     touch "${fixture}/project/pyproject.toml"
-    runMake require-setup
-    assertFailed "require-setup: pyproject.toml neuer als der Stempel"
-    command rm -rf -- "${fixture}/project/.venv"
+    # Stub statt echtem devtools: make setup liefe sonst mit pip und Netz.
+    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    MAKE_ENV=()
+    assertOutputContains "Pakete nicht installiert" \
+        "require-setup: pyproject.toml neuer als der Stempel, make setup laeuft"
+    command rm -rf -- "${bin}" "${log}" "${fixture}/project/.venv"
 }
 
 # Legt in $1 ein bashlib-path an, das $2 ausgibt.
@@ -457,26 +456,6 @@ testSetupBringtWerkzeuge() {
     command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
 }
 
-# docs-check richtet eine veraltete .venv selbst ein (T-91), etwa nach einem neuen
-# Befehl in pyproject.toml; bei aktuellem Stempel startet es kein make setup. Belegt
-# ueber den devtools-Stub: make setup ruft ihn, und mit DEVTOOLS_RC scheitert es.
-testDocsCheckRichtetVeralteteVenvEin() {
-    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
-    makeToolStubs "${bin}" "${log}"
-    git -C "${project}" init -q
-    mkdir -p "${project}/.venv" && touch "${project}/.venv/.installed"
-    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
-    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake docs-check
-    assertEquals "no" "$([[ -s "${log}" ]] && echo yes || echo no)" \
-        "docs-check: aktuelle .venv, kein make setup"
-    touch -t 203001010000 "${project}/pyproject.toml"
-    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake docs-check
-    MAKE_ENV=()
-    assertOutputContains "Pakete nicht installiert" "docs-check: richtet veraltete .venv selbst ein"
-    touch "${project}/pyproject.toml"
-    command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
-}
-
 # build richtet fehlende Einrichtung selbst ein, statt mit „make setup“ abzubrechen:
 # Ohne .venv laeuft die Einrichtung an (hier scheitert sie am devtools-Stub).
 testBuildOhneSetup() {
@@ -612,7 +591,6 @@ runAll() {
     testTagPatchVerknuepftDieSchritte
     testSetupBringtWerkzeuge
     testBuildOhneSetup
-    testDocsCheckRichtetVeralteteVenvEin
     testInstallUndUninstall
     testCleanEntferntBuildReste
     testKeineEigeneLogik
