@@ -1,5 +1,5 @@
 """Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish, pkg-link, repo-info und tag-version.
+dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info und tag-version.
 
 Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
 liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
@@ -72,6 +72,12 @@ COMMANDS = {
         "veröffentlicht",
         "npm-Paket in die Registry hochladen oder die npm-Anmeldung prüfen",
     ),
+    "publish": Command(
+        "Paket vom Release-Tag nach PyPI, TestPyPI oder npm hochladen",
+        "veröffentlicht",
+        "ein Release auf PyPI oder npm veröffentlichen oder auf TestPyPI proben; "
+        "`-n` prüft nur, ob der Stand veröffentlicht werden darf",
+    ),
     "pkg-link": Command(
         "npm-Paket zwischen lokalem Repo und Registry umschalten",
         "schreibt",
@@ -88,6 +94,7 @@ COMMANDS = {
         "Release erstellen, Version heben und taggen; nie von Hand hochzählen",
     ),
 }
+
 
 @dataclass(frozen=True)
 class Example:
@@ -119,6 +126,11 @@ EXAMPLES = (
         "Version heben und lokal taggen",
     ),
     Example("Letzter Release-Tag", "repo-info --release-tag", "letzter Release-Tag"),
+    Example(
+        "Veröffentlichen prüfen",
+        "publish pypi -n dist/*",
+        "prüft Release-Regel und Pakete, lädt nichts hoch",
+    ),
 )
 
 
@@ -203,6 +215,12 @@ def pkg_link() -> int:
     return _run_bash("pkg-link")
 
 
+def publish() -> int:
+    from projecttools.publish import main as publish_main
+
+    return publish_main()
+
+
 def repo_info() -> int:
     return _run_bash("repo-info")
 
@@ -268,22 +286,17 @@ class OverviewParser(argparse.ArgumentParser):
     def format_help(self) -> str:
         theme = Theme()
         formatter = self._get_formatter()
-
-        def add_rows(title: str, rows: list[str]) -> None:
-            # Eigener Abschnitt über denselben Weg wie die Optionen: gleiche Überschrift.
-            formatter.start_section(title)
-            formatter._add_item(lambda: "".join(rows), [])
-            formatter.end_section()
-
         formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
         formatter.add_text(self.description)
-        add_rows("Befehle", [theme.line(name, entry.summary) for name, entry in COMMANDS.items()])
+        formatter.add_rows(
+            "Befehle", [theme.line(name, entry.summary) for name, entry in COMMANDS.items()]
+        )
         for group in self._action_groups:
             formatter.start_section(group.title)
             formatter.add_arguments(group._group_actions)
             formatter.end_section()
         # Wert in der Rolle VALUE wie printThemeValue unter „Hints“ der Bash-Werkzeuge.
-        add_rows("Hinweise", [theme.line(e.hint, e.call, role="VALUE") for e in EXAMPLES])
+        formatter.add_rows("Hinweise", [theme.line(e.hint, e.call, role="VALUE") for e in EXAMPLES])
         # Jede Ausgabe endet mit einer Leerzeile (code-conventions).
         return "\n" + formatter.format_help() + "\n"
 
