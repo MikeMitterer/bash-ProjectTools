@@ -11,7 +11,8 @@ Voraussetzung: Git. Für PyPI und TestPyPI braucht das Projekt `twine` in seiner
 `.venv` (Entwicklungsabhängigkeit, `make setup`), für npm gelten die
 Voraussetzungen von [`npm-publish`](npm-publish.md). `publish` gibt es nur als
 Befehl des pipx-Pakets (siehe [README](../../README.de.md#schnellstart)), nicht
-über `PROJECT_TOOLS`.
+über `PROJECT_TOOLS`. Hintergrund und Entscheidungen:
+[Konzept publish](../konzepte/publish.md).
 
 ## Übersicht
 

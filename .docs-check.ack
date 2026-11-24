@@ -6,5 +6,4 @@ docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|bc4c428f0d17db4c5ba
 docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
-docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|975db77044aff31f41c5cc88a98690c529b2c429|2026-11-18
-docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|2d9f868b7c5e5560e084e17c9b3367bc58eb39f2|2026-11-21
+docs/tools/docs-check.md|src/bash/docs-check.sh,src/deno/docs-check.ts|9f61fb563c15f6bc99947ddabeabb6e27fc1583a|2026-11-24

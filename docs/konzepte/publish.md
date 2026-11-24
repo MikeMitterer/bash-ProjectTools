@@ -1,23 +1,23 @@
 # Konzept: publish – veröffentlichen vom Release-Tag
 
 Stand: 2026-11-24. Entstanden in DevTools (Konzept C-55, umgestellt mit
-DevTools T-57) und von dort hierher übernommen; umgesetzt wird es mit
-ProjectTools T-88. Schließt an das Konzept „install, setup und build“ von
+DevTools T-57) und von dort hierher übernommen; umgesetzt mit ProjectTools
+T-88, Befehl beschrieben in [publish](../tools/publish.md). Schließt an das Konzept „install, setup und build“ von
 DevTools an (dort docs/konzepte/install-setup-build.md, T-43, Abschnitt PyPI).
 
 ## Kurzfassung
 
-**Das Changelog kommt in den getaggten Commit, und veröffentlicht wird nur von
-einem Stand, auf dem der Release-Tag der Version liegt** (Mike, 2026-11-24:
-„Was ist eigentlich wenn das Changelog.md vor!!! dem jeweiligen Tag
-geschrieben wird, der commit wäre dann noch innerhalb des Tags und das Problem
-wäre gelöst“).
+**Veröffentlicht wird nur von einem Stand, auf dem der Release-Tag der Version
+liegt; der Changelog-Commit von `make tag-*` direkt auf dem Tag zählt dazu.**
 
-- **Ursache behoben statt umgangen:** `make tag-*` schreibt `CHANGELOG.md`
-  heute nach dem Tag. Künftig liegen Versionssprung und Changelog in einem
-  Commit, und der Tag steht auf der Spitze des Release-Branches.
-- **Die Release-Regel wird klein:** sauberer Stand, Release-Tag der Version
-  auf HEAD, Tag unverändert in `origin`.
+- **`changelog` und `tag-*` bleiben unabhängig** (Mike, 2026-11-24: „changelog
+  und tag-* - die beide Funktionalitäten müssen auch noch unabhängig
+  voneinander funktionieren. Nicht dass die eine immer die andere bedingt“).
+  `make tag-*` schreibt `CHANGELOG.md` weiter nach dem Tag; der zuerst
+  geplante Umbau (Changelog vor dem Tag, ProjectTools T-87) entfällt.
+- **Die Release-Regel ist klein:** sauberer Stand, Release-Tag der Version
+  auf HEAD oder unter einem reinen Changelog-Commit, Tag unverändert in
+  `origin`.
 - **`publish <kanal>` aus ProjectTools** prüft die Regel und übergibt an das
   Werkzeug des Kanals: twine für PyPI, `npm-publish` für npm. Nur dieses
   Werkzeug liest Zugangsdaten. ProjectTools führt die ganze Release-Kette
@@ -61,44 +61,32 @@ Exit 3 ab. `pushImage2DockerHub` lädt diesen Build-Tag und `latest` hoch;
 überschrieben wird nur `latest`. Die Aussage in C-55, ein Versions-Tag werde
 überschrieben, trifft nicht zu.
 
-## Changelog im getaggten Commit
+## Changelog nach dem Tag
 
-**`tag-version <stufe>` schreibt `CHANGELOG.md`, bevor es committet und
-taggt.** Der Ablauf danach:
+**`make tag-*` bleibt, wie es ist; die Release-Regel nimmt den
+Changelog-Commit an.** Zuerst war geplant, das Changelog vor Commit und Tag zu
+schreiben (Mike, 2026-11-24: „Was ist eigentlich wenn das Changelog.md vor!!!
+dem jeweiligen Tag geschrieben wird“). Das hätte `changelog` und `tag-version`
+aneinander gebunden: Die Überschrift eines Release nennt den vollen Tag mit dem
+Hash des getaggten Commits, und ein Commit kann seinen eigenen Hash nicht
+enthalten. Format und Werkzeuge hätten umgebaut werden müssen (ProjectTools
+T-87, abgelehnt).
 
-1. Nächste Version berechnen (`semVerNext`, BashLib).
-2. `changelog` schreibt `CHANGELOG.md` mit dem kommenden Release: Version,
-   heutiges Datum, Kurztext aus `--message`, Commits seit dem letzten Tag.
-3. Ein Commit „chore: bump version to X“ mit Versionsdatei und `CHANGELOG.md`.
-4. Tag `vX+YYMMDD.HHMM.hash` auf diesem Commit.
-5. `tag-version --fast-forward` wie bisher.
+Stattdessen gilt der Tag auch dann als Release-Stand, wenn er direkt unter
+HEAD liegt und HEAD
 
-**Die Überschrift eines Release nennt nur die Version.** Heute steht dort der
-volle Tag (`## v0.7.0+261119.1249.b3946 — 2026-11-19`), und sein Build-Teil
-endet mit dem Hash des getaggten Commits. Ein Commit kann seinen eigenen Hash
-nicht enthalten; die Überschrift lautet deshalb `## v0.7.0 — 2026-11-19`, für
-alle Releases. Der volle Tag bleibt in git.
+- kein Merge ist,
+- einen Betreff mit `docs(changelog):` hat und
+- nur `CHANGELOG.md` ändert.
 
-Was dafür zu ändern ist:
+Genau diesen Commit legt `changelog --commit` im Rezept `make tag-*` an
+(gemessen am Release BashLib 0.15.0: Tag `v0.15.0+261124.1611.6224d` auf dem
+Bump-Commit, danach `docs(changelog): update release history` als Spitze von
+master). Veröffentlicht wird damit von HEAD, mit dem vollständigen Changelog.
 
-- **`changelog` (ProjectTools)** liest Releases heute nur aus vorhandenen
-  Tags (`releases()`). Es bekommt eine Angabe für das kommende Release und die
-  Überschrift ohne Build-Teil. `changelog --generate` nach dem Taggen muss
-  dieselbe Datei ergeben wie der Lauf davor.
-- **`semVerBump` (BashLib)** committet die Versionsdatei und nimmt
-  `CHANGELOG.md` mit. Beim Lesen fiel auf: Seine Prüfung auf einen geänderten
-  Stand sieht nur Nichtvorgemerktes, und `git commit` nimmt Vorgemerktes mit;
-  ob das als Vertrag reicht oder ein eigener Parameter besser ist, entscheidet
-  das Ticket in BashLib und belegt es mit einem Test.
-- **Die Makefiles der Projekte müssen nicht sofort mit.** Ihr Rezept ruft nach
-  `tag-version` noch `changelog --commit`; das committet nur, wenn sich die
-  Datei geändert hat (`commit_changelog`). Schreibt `tag-version` dieselbe
-  Datei schon vorher, bleibt der Aufruf ohne Wirkung. Das Ticket in
-  ProjectTools belegt das mit einem Lauf des alten Rezepts; die Zeile fällt in
-  den Projekten bei Gelegenheit weg.
-
-Nicht ausprobiert und deshalb Auftrag an die Folgetickets: ob ein Werkzeug den
-vollen Tag aus der Überschrift liest.
+**Grenze:** Wer direkt vom Tag installiert (`pipx install …@<tag>`), bekommt
+ein `CHANGELOG.md` ohne den Abschnitt dieses Releases; auf dem Release-Branch
+steht er.
 
 ## Die Release-Regel
 
@@ -109,7 +97,7 @@ nächsten Befehl.
 | # | Bedingung | Prüfung | Meldung nennt |
 |---|---|---|---|
 | 1 | Der Stand ist sauber, auch ohne unversionierte Dateien | `git status --porcelain` ist leer | die Dateien |
-| 2 | Auf HEAD liegt ein Release-Tag der Version V | `git tag --points-at HEAD`, gefiltert mit dem Muster für Release-Tags (`v[0-9]*` wie `repo-info --release-tag`), Version gleich V | `make tag-patch\|minor\|major`, oder `git switch --detach <tag>`, wenn es den Tag weiter hinten gibt |
+| 2 | Auf HEAD liegt ein Release-Tag der Version V, oder er liegt auf `HEAD^` und HEAD ist ein reiner Changelog-Commit ([Changelog nach dem Tag](#changelog-nach-dem-tag)) | `git tag --points-at HEAD` bzw. `HEAD^`, gefiltert mit dem Muster für Release-Tags (`v[0-9]*` wie `repo-info --release-tag`), Version gleich V | `make tag-patch\|minor\|major`, oder `git switch --detach <tag>`, wenn es den Tag weiter hinten gibt; bei einem anderen Commit auf dem Tag dazu den Grund |
 | 3 | Der Tag liegt als dasselbe Objekt in `origin` | `git ls-remote --tags origin refs/tags/<tag>` gegen `git rev-parse refs/tags/<tag>` | `git push --follow-tags` |
 
 **Der Release-Branch gehört nicht zur Regel.** `tag-version` taggt nur auf dem
@@ -119,8 +107,8 @@ Tags, und `publish` muss den Release-Branch nicht kennen. Wer von Hand auf
 einem anderen Branch taggt, umgeht `tag-version` bewusst; das fängt die Regel
 nicht ab.
 
-**Ein Commit nach dem Tag verlangt ein neues Release**, auch ein abgenommenes
-Ticket auf dem Release-Branch. Das ist gewollt: Der Stand ist dann nicht mehr
+**Jeder andere Commit nach dem Tag verlangt ein neues Release**, auch ein
+abgenommenes Ticket auf dem Release-Branch. Das ist gewollt: Der Stand ist dann nicht mehr
 das Release.
 
 **V kommt vom Artefakt, nicht aus der Arbeitskopie:** bei PyPI aus dem Namen
@@ -138,9 +126,9 @@ Tag und Changelog, und dort liegt schon `npm-publish`, an das `publish npm`
 und den Hook). DevTools bleibt bei Installieren, Prüfen und Aktualisieren der
 Werkzeuge; `devtools check-dist` prüft gebaute Pakete weiter beim Bauen.
 
-**`gitDockerTag` und `STRICT` ändern sich nicht.** `STRICT=1` ist mit dem
-neuen Ablauf auf dem Release-Branch wieder erfüllbar, und ein Release-Image
-trägt kein `.ahead1` mehr, weil kein Commit mehr nach dem Tag folgt.
+**`gitDockerTag` und `STRICT` ändern sich nicht.** Docker gehört nicht zu
+`publish`; ein Image vom Release-Branch trägt nach `make tag-*` weiter
+`.ahead1` für den Changelog-Commit.
 
 ## publish
 
@@ -220,35 +208,32 @@ Jedes nennt dieses Konzept und die anderen (Regel `mehrere-repos`).
 
 | Ticket | Inhalt | nach |
 |---|---|---|
-| BashLib T-83 | `semVerBump` nimmt `CHANGELOG.md` in den Bump-Commit mit, belegt mit einem Test | – |
-| ProjectTools T-87 | `changelog` kennt das kommende Release und schreibt Überschriften ohne Build-Teil; `tag-version <stufe>` schreibt das Changelog vor Commit und Tag; das alte Rezept `make tag-*` läuft weiter | BashLib T-83 |
-| ProjectTools T-88 | `publish` mit Release-Regel für `pypi`, `testpypi` und `npm` nach diesem Konzept | – |
-| clitheme T-60 | Makefile ruft `publish` aus ProjectTools; dort entfallen scripts/publish.sh und tests/test_publish.py; T-58 und T-59 schließen als ersetzt | ProjectTools T-87, ProjectTools T-88 |
-| DevTools, neues Ticket | `docs/konzepte/publish.md` in DevTools durch einen Verweis hierher ersetzen | – |
+| BashLib T-83 (erledigt) | dokumentiert, dass `semVerBump` Vorgemerktes in den Bump-Commit nimmt; nichts hängt mehr davon ab | – |
+| ProjectTools T-88 | `publish` mit Release-Regel für `pypi`, `testpypi` und `npm` nach diesem Konzept, samt Ausnahme für den Changelog-Commit (aus T-89) | – |
+| clitheme T-60 | Makefile ruft `publish` aus ProjectTools; dort entfallen scripts/publish.sh und tests/test_publish.py; T-58 und T-59 schließen als ersetzt | ProjectTools T-88 |
+| DevTools T-58 | `docs/konzepte/publish.md` in DevTools durch einen Verweis hierher ersetzen | ProjectTools T-88 |
 
 Ersetzt und verworfen: DevTools T-56 (`devtools publish`), clitheme T-59
-(Makefile über `devtools publish`).
+(Makefile über `devtools publish`), ProjectTools T-87 (Changelog vor dem Tag)
+und T-89 (in T-88 aufgegangen).
 
 Das Board führt keine Vorgänger aus einem anderen Projekt; die Reihenfolge
-steht deshalb im Hintergrund der Tickets. Bis T-87 ausgeliefert ist, erfüllt
-ein Stand nach `make tag-*` die Release-Regel nur auf einem losgelösten
-Checkout des Tags.
+steht deshalb im Hintergrund der Tickets.
 
 Die Docker-Projekte brauchen kein Ticket. Die Skills makefile-conventions und
-versioning-conventions (Rezept `tag-*`) haben kein Board und ziehen nach der
-Abnahme von ProjectTools T-87 nach.
+versioning-conventions haben kein Board; das Target `publish` aus diesem
+Konzept übernehmen sie nach der Abnahme von ProjectTools T-88. Das Rezept
+`tag-*` bleibt unverändert.
 
 ## Prüfung
 
 Für die Umsetzung, je in einem künstlichen Repo mit echtem git:
 
-- Nach `tag-version patch` liegt der Tag auf HEAD, `CHANGELOG.md` nennt die
-  neue Version, und `changelog --generate` ändert die Datei nicht.
-- Das alte Rezept (`tag-version`, `changelog --commit`, `--fast-forward`)
-  erzeugt keinen Commit nach dem Tag.
-- `publish pypi -n` auf diesem Stand mit dem Tag in `origin`: Exit 0.
-- Ein Commit nach dem Tag, eine unversionierte Datei, Tag nur lokal, Wheel mit
-  anderer Version: je Exit 1 mit dem nächsten Befehl.
+- `publish pypi -n` mit dem Tag auf HEAD und in `origin`: Exit 0; ebenso
+  nach dem Ablauf von `make tag-*` (Bump mit Tag, dann `changelog --commit`).
+- Ein anderer Commit nach dem Tag, ein Changelog-Commit, der mehr als
+  `CHANGELOG.md` ändert, eine unversionierte Datei, Tag nur lokal, Wheel mit
+  anderer Version: je Exit 1 mit Grund und nächstem Befehl.
 - `publish pypi` ohne Abschnitt in `~/.pypirc`: bricht ab, ohne nach
   einem Passwort zu fragen.
 - `publish testpypi` läuft ohne Tag bis zur Prüfung von twine.
