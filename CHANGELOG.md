@@ -2,6 +2,29 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.13.0+261124.1206.7d2cf — 2026-11-24
+
+dev-ports --all gibt eine Zeile je Port in Spalten aus, die veraltete Option --example entfällt; docs-check prüft die --skill-Ausgaben gegen das Paket (SKILLS, Ausnahmen mit Grund)
+
+### Breaking changes
+
+- veraltete Option --example entfernt (T-84) (`41da603`)
+
+### Features
+
+- --all als Tabelle, eine Zeile je Port (T-82) (`fa15e53`)
+- --skill-Ausgaben gegen das Paket pruefen (T-83) (`38468b9`)
+
+### Fixes
+
+- --all misst das Terminal der Ausgabe, ~ nur fuer das Home (T-82) (`4cbe566`)
+- SKILLS prueft den vorgemerkten Stand, Namen nur mit Definition (T-83) (`af96de2`)
+- --skill nennt die Vorlagen konkret, dev-ports ohne Vorlage (T-84) (`12f3eb6`)
+- SKILLS-Aufruf wie Bash zerlegen, Namen an der geladenen Bibliothek pruefen (T-83) (`4731a6e`)
+- Bibliotheken ohne Umgehung ihrer Schutzabfragen laden (T-83) (`19edc69`)
+- ausgenommene Bibliotheken und Links nach aussen nicht laden (T-83) (`7e1514a`)
+- Bibliothek nur laden, wenn ihr physischer Pfad der versionierte ist (T-83) (`e091233`)
+
 ## v0.12.0+261121.2308.3755c — 2026-11-21
 
 dev-ports liest Ports ohne Config aus Procfile.dev (--port, PORT=) und der Vite-Konfiguration, gibt sie benannt aus (--list, --port-of) und zeigt mit --all alle offenen Ports samt Anwendung; docs-check erkennt Anker mit Unterstrich, Make-Includes über Variablen und pydantic-Settings; .docs-check.ack bleibt versioniert
