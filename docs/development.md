@@ -55,14 +55,18 @@ die Werkzeuge aus `.dev-tools.conf.sh` nach `.tools/`; die Datei nennt keins,
 weil BashLib nur in der `.venv` liegt, und devtools meldet „nichts zu tun“.
 Außerhalb des Checkouts ändert `make setup` nichts. Ein frischer Klon braucht so
 nur die Werkzeuge aus der Tabelle oben. Der Hook prüft vor jedem Commit die vorgemerkte
-Doku mit `make docs-check`.
+Doku wie `make docs-check`.
 
 `make setup` ist der einzige Weg, das Projekt einzurichten, und lässt sich
 beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
 `requirements-dev.txt`, eine eingebundene Requirements-Datei oder
 `pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. `make test`, `make test-python` und
 `make lint` richten nichts selbst ein: Fehlt die Einrichtung oder ist sie
-veraltet, brechen sie mit dem Hinweis auf `make setup` ab. Fehlt BashLib,
+veraltet, brechen sie mit dem Hinweis auf `make setup` ab. Anders `make docs-check`
+und der pre-commit-Hook: Fehlt die Einrichtung oder ist sie veraltet, etwa nach
+einem neuen Befehl in `pyproject.toml`, führen sie zuerst `make setup` aus und
+prüfen danach; der Hook tut das im Checkout, nicht in seiner Kopie des
+vorgemerkten Stands. Fehlt BashLib,
 nennen `make help`, `make info`, `make hints` und die Prüf-Targets ebenfalls
 `make setup` als nächsten Schritt.
 
@@ -83,7 +87,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
 | `make lint` | Shellcheck, `deno lint` und Ruff |
-| `make docs-check` | Nur die Doku-Prüfung |
+| `make docs-check` | Nur die Doku-Prüfung; richtet eine veraltete `.venv` vorher mit `make setup` ein |
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make build` | Wheel und sdist für externe User unter `dist/` bauen; fehlt die Einrichtung, holt es sie nach, statt mit „make setup“ abzubrechen. `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |

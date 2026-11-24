@@ -457,6 +457,27 @@ testSetupBringtWerkzeuge() {
     command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
 }
 
+# docs-check richtet eine veraltete .venv selbst ein (T-91), etwa nach einem neuen
+# Befehl in pyproject.toml; bei aktuellem Stempel startet es kein make setup. Belegt
+# ueber den devtools-Stub: make setup ruft ihn, und mit DEVTOOLS_RC scheitert es.
+testDocsCheckRichtetVeralteteVenvEin() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    makeToolStubs "${bin}" "${log}"
+    git -C "${project}" init -q
+    mkdir -p "${project}/.venv" && touch "${project}/.venv/.installed"
+    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake docs-check
+    assertEquals "no" "$([[ -s "${log}" ]] && echo yes || echo no)" \
+        "docs-check: aktuelle .venv, kein make setup"
+    touch -t 203001010000 "${project}/pyproject.toml"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake docs-check
+    MAKE_ENV=()
+    assertFailed "docs-check: make setup scheitert am devtools-Stub"
+    assertOutputContains "Pakete nicht installiert" "docs-check: richtet veraltete .venv selbst ein"
+    touch "${project}/pyproject.toml"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
+}
+
 # build richtet fehlende Einrichtung selbst ein, statt mit „make setup“ abzubrechen:
 # Ohne .venv laeuft die Einrichtung an (hier scheitert sie am devtools-Stub).
 testBuildOhneSetup() {
@@ -592,6 +613,7 @@ runAll() {
     testTagPatchVerknuepftDieSchritte
     testSetupBringtWerkzeuge
     testBuildOhneSetup
+    testDocsCheckRichtetVeralteteVenvEin
     testInstallUndUninstall
     testCleanEntferntBuildReste
     testKeineEigeneLogik
