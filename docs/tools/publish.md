@@ -7,8 +7,8 @@ und npm nur von einem Stand, der das Release genau trifft: PyPI und npm nehmen
 jede Version nur einmal an, ein falsch veröffentlichtes Paket lässt sich nicht
 ersetzen.
 
-Voraussetzung: Git. Für PyPI und TestPyPI braucht das Projekt `twine` in seiner
-`.venv` (Entwicklungsabhängigkeit, `make setup`), für npm gelten die
+Voraussetzung: Git. Nur für PyPI und TestPyPI braucht das Projekt `twine` in
+seiner `.venv` (Entwicklungsabhängigkeit, `make setup`), für npm gelten die
 Voraussetzungen von [`npm-publish`](npm-publish.md). `publish` gibt es nur als
 Befehl des pipx-Pakets (siehe [README](../../README.de.md#schnellstart)), nicht
 über `PROJECT_TOOLS`. Hintergrund und Entscheidungen:
@@ -69,9 +69,12 @@ ist, sein Betreff mit `docs(changelog):` beginnt und er nur `CHANGELOG.md`
 Grund. Wer direkt vom Tag installiert, bekommt ein `CHANGELOG.md` ohne den
 Abschnitt dieses Releases; auf dem Release-Branch steht er.
 
-**V kommt vom Paket, nicht aus der Arbeitskopie:** bei PyPI aus dem Namen des
-Wheels unter den übergebenen Dateien, bei npm aus `version` in
-`package.json`. Ein Commit nach dem Tag verlangt ein neues Release.
+**V kommt vom Paket, nicht aus der Arbeitskopie:** bei PyPI aus den Namen der
+übergebenen Pakete, Wheels (`name-version-….whl`) wie sdists
+(`name-version.tar.gz` oder `.zip`); tragen sie verschiedene Versionen, endet
+der Lauf. Andere Dateien wie Signaturen zählen nicht. Bei npm kommt V aus
+`version` in `package.json`. Ein Commit nach dem Tag verlangt ein neues
+Release.
 
 [↑ Übersicht](#übersicht)
 

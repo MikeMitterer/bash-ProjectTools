@@ -141,6 +141,24 @@ def test_release_rule_stops_with_next_step(
     assert twine_calls(project) == []
 
 
+def test_sdist_alone_carries_the_version(project: Path) -> None:
+    """Auch ohne Wheel: die Version kommt aus dem sdist (name-version.tar.gz)."""
+    sdist = "dist/demo-0.1.0.tar.gz"
+    (project / sdist).touch()
+    result = publish(project, "pypi", "-n", sdist)
+    assert result.returncode == 0, result.stderr
+    assert twine_calls(project) == [f"check --strict -- {sdist}"]
+
+
+def test_wheel_and_sdist_must_share_the_version(project: Path) -> None:
+    sdist = "dist/demo-0.2.0.tar.gz"
+    (project / sdist).touch()
+    result = publish(project, "pypi", "-n", WHEEL, sdist)
+    assert result.returncode == 1
+    assert "Pakete mit verschiedenen Versionen: 0.1.0, 0.2.0" in result.stderr
+    assert twine_calls(project) == []
+
+
 def changelog_commit(repo: Path) -> None:
     """Zweiter Schritt von make tag-*: changelog --commit nach Bump-Commit und Tag."""
     subprocess.run(
