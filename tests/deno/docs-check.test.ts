@@ -1107,6 +1107,49 @@ Deno.test("Sprachfassungen: Gliederung und übernommene Teile je Abschnitt", () 
   }
 });
 
+Deno.test("Sprachfassungen: absoluter Sprachwechsel auf dieses Repository zählt nicht", () => {
+  const base = "https://github.com/Owner/app/blob/master";
+  const repo = smallRepo("translation-absolute", {
+    "README.md": `# App\n\nEnglish · [Deutsch](${base}/README.de.md)\n\n## Setup\n\nText.\n`,
+    "README.de.md": `# App\n\n[English](${base}/README.md) · Deutsch\n\n## Einrichten\n\nText.\n`,
+    // Absoluter Link auf eine andere Datei und auf ein fremdes Repo, nur auf Englisch.
+    "other/README.md": `# App\n\nEnglish · [Deutsch](https://github.com/Fremd/app/blob/master/` +
+      `other/README.de.md)\n\n## Setup\n\nSee the [guide](${base}/docs/guide.md).\n`,
+    "other/README.de.md": `# App\n\n[English](${base}/other/README.md) · Deutsch\n\n` +
+      `## Einrichten\n\nSiehe die Anleitung.\n`,
+  });
+  // SSH-Adresse wie bei einem Klon über SSH: docs-check leitet die https-Adresse ab.
+  new Deno.Command("git", {
+    args: ["-C", repo, "remote", "add", "origin", "git@github.com:Owner/app.git"],
+  })
+    .outputSync();
+  commitAt(repo, daysAgo(1));
+  try {
+    const ok = run("--root", repo, "--translation", "README.md|README.de.md");
+    assert(ok.code === 0, `absoluter Sprachwechsel besteht:\n${ok.output}`);
+    assert(
+      lineFor(ok.output, "README.md ↔ README.de.md").includes("gleich gegliedert"),
+      `keine Abweichung:\n${ok.output}`,
+    );
+
+    const other = run("--root", repo, "--translation", "other/README.md|other/README.de.md");
+    assert(other.code === 1, `andere Links bleiben Abweichungen:\n${other.output}`);
+    for (
+      const link of [
+        `${base}/docs/guide.md`,
+        "https://github.com/Fremd/app/blob/master/other/README.de.md",
+      ]
+    ) {
+      assert(
+        other.output.includes(`Link nur in other/README.md: ${link}`),
+        `${link} bleibt Abweichung:\n${other.output}`,
+      );
+    }
+  } finally {
+    Deno.removeSync(repo, { recursive: true });
+  }
+});
+
 /** Repo mit Variablengruppe THEME_COLOR_* im Code und Befehlen mit --make im README. */
 function prefixFixture(): string {
   const repo = Deno.makeTempDirSync({ prefix: "docs-check-prefix-" });

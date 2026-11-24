@@ -445,7 +445,12 @@ Problem; eine Quittung gibt es dafür nicht.
 
 Was sich übersetzen darf, zählt nicht: Linktexte, Anker im eigenen Dokument
 (nur ihre Anzahl), die Sprachzeile mit Links auf die beiden Fassungen und die
-Beschriftungen in Mermaid-Diagrammen (nur die Anzahl der Diagramme). Ob der
+Beschriftungen in Mermaid-Diagrammen (nur die Anzahl der Diagramme). Die
+Sprachzeile darf auch absolut auf das eigene Repository zeigen, etwa
+`https://github.com/<owner>/<repo>/blob/master/README.de.md` für ein README,
+das zugleich als Projektseite auf PyPI dient; die Adresse des Repositorys
+leitet die Prüfung aus `origin` ab. Ein absoluter Link auf eine andere Datei
+oder ein anderes Repository wird verglichen wie jeder andere Link. Ob der
 übersetzte Text dasselbe sagt, prüft das nicht; dafür bleibt `DEPENDS` mit
 Frist. Beispiel: Fehlt in `README.de.md` im Abschnitt „Lizenz“ der Link auf
 `LICENSING.md`, meldet die Prüfung „Link nur in README.md: LICENSING.md“.
