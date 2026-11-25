@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
-| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build` und `make build-check` rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`build-check` ab v0.8.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit Befehlen ab v0.10.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -59,8 +59,12 @@ Doku wie `make docs-check`.
 
 `make setup` ist der einzige Weg, das Projekt einzurichten, und lässt sich
 beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
-`requirements-dev.txt`, eine eingebundene Requirements-Datei oder
-`pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. Die
+`requirements-dev.txt`, eine eingebundene Requirements-Datei oder der Stempel
+der Abhängigkeiten `.venv/.dependencies` neuer ist als die Stempeldatei
+`.venv/.installed`. Den Stempel der Abhängigkeiten schreibt `devtools tstamp`
+beim Einlesen des Makefiles, und nur, wenn sich in `pyproject.toml` die
+Abhängigkeiten oder die Befehle (`[project.scripts]`) ändern; ein reiner
+Versionssprung nach `make tag-*` macht die Einrichtung nicht veraltet. Die
 Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,
 `make test-python`, `make lint`, `make docs-check`) und der pre-commit-Hook
 richten selbst ein: Fehlt die
@@ -145,7 +149,8 @@ Was die Suiten besonders prüfen:
   Pfad.
 - **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
   Umgebung und prüft nur, was das Makefile selbst zusagt: `require-setup` samt
-  veralteter Stempeldatei, `setup` mit BashLib aus der `.venv`, die Reihenfolge
+  veralteter Stempeldatei (Versionssprung ohne, neue Abhängigkeit oder neuer
+  Befehl mit `make setup`), `setup` mit BashLib aus der `.venv`, die Reihenfolge
   der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
   `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
   werden, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
