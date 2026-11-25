@@ -275,6 +275,19 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
 
+# Macht die Einrichtung in $1 aktuell, ohne make setup: Beim Einlesen schreibt make
+# den Stempel der Abhaengigkeiten (devtools tstamp), danach kommt .venv/.installed.
+# Ein Stempel in der Zukunft taugt nicht, make warnt dann mit wechselnder Sekundenzahl.
+#
+# Params:
+#   $1 - Arbeitskopie
+#   $2 - PATH fuer make, mit devtools
+markSetupCurrent() {
+    mkdir -p "$1/.venv"
+    MAKE_PATH="$2" runMakeIn "$1" -n status
+    touch "$1/.venv/.installed"
+}
+
 # Legt in $1 ein bashlib-path an, das $2 ausgibt.
 fakeBashlibPath() {
     mkdir -p "$1"
@@ -298,9 +311,8 @@ testBashLibReihenfolge() {
     fakeBashlibPath "${pipx_bin}" "${pipx_lib}"
     fakeBashlibPath "${project}/.tools/bin" "${tools_lib}"
     fakeBashlibPath "${project}/.venv/bin" "${venv_lib}"
-    # Stempel in der Zukunft: neuer als der Stempel der Abhaengigkeiten, den make beim
-    # Einlesen schreibt, sonst installierte setup echt nach und ersetzte bashlib-path.
-    touch -t 203001010000 "${project}/.venv/.installed"
+    # Sonst installierte setup echt nach und ersetzte das bashlib-path der .venv.
+    markSetupCurrent "${project}" "${PATH}"
     local -r path_with_pipx="${pipx_bin}:${PATH}"
 
     MAKE_ENV=(BASH_LIBS="${env_lib}")
@@ -387,8 +399,9 @@ testPfadMitSonderzeichen() {
     for dir in "${plain}" "${odd}"; do
         command cp -R "${fixture}/project" "${dir}"
         git -C "${dir}" init -q
-        mkdir -p "${dir}/.venv"
-        touch "${dir}/.venv/.installed"
+        # Sonst installierte setup echt nach, und pip-Warnungen (Cache) erschienen nur
+        # in einem der beiden Ordner.
+        markSetupCurrent "${dir}" "${MAKE_PATH}"
     done
     for target in setup require-setup; do
         runMakeIn "${plain}" "${target}"
