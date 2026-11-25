@@ -45,7 +45,8 @@
 #
 # SKILLS nennt Aufrufe wie ".venv/bin/projecttools --skill|<grund>". Beim Lauf
 # ueber das ganze Projekt startet dieses Skript jeden Aufruf im Projekt-Root und
-# dazu `<befehl> --help` fuer das Paket und jeden Befehl unter "## Befehle";
+# dazu `<befehl> --help` fuer das Paket und jeden Befehl unter "## Befehle"
+# (bei `<paket> <befehl>` dessen `<paket> <befehl> --help`);
 # die Deno-Pruefung bekommt nur die Ausgaben und startet selbst nichts ausser
 # git und clitheme. KNOWN_SKILL_NAMES nimmt Optionen ("<befehl> --option|<grund>"),
 # Namen ("<name>|<grund>") und ganze Bibliotheken ("<datei>|<grund>") mit Grund
@@ -582,14 +583,15 @@ checkSkillLibraries() {
 # Startet jeden Aufruf aus SKILLS im Projekt-Root und legt je Aufruf einen
 # Ordner fuer die Deno-Pruefung an: call, reason, exit und output.md (stdout),
 # dazu help/<befehl>.txt und help/<befehl>.exit fuer `<befehl> --help` des
-# Pakets (Ueberschrift "# <paket>") und jedes Befehls unter "## Befehle" und
-# names.tsv mit dem Ergebnis von checkSkillLibraries.
+# Pakets (Ueberschrift "# <paket>") und jedes Befehls unter "## Befehle", bei
+# `<paket> <befehl>` unter diesem Namen mit Leerzeichen, und names.tsv mit dem
+# Ergebnis von checkSkillLibraries.
 # Die Ordner landen als --skill-dir in SKILL_ARGS.
 collectSkillArgs() {
     SKILL_ARGS=()
     [[ ${#SKILLS[@]} -gt 0 ]] || return 0
     SKILL_DIR="$(mktemp -d "${TMPDIR:-/tmp}/docs-check-skills.XXXXXX")"
-    local entry call index=0 dir name rc
+    local entry call index=0 dir name rc package words=()
     for entry in "${SKILLS[@]}"; do
         index=$((index + 1))
         dir="${SKILL_DIR}/${index}"
@@ -603,15 +605,25 @@ collectSkillArgs() {
         [[ ${rc} -eq 0 ]] || { SKILL_ARGS+=(--skill-dir "${dir}"); continue; }
         splitSkillCall "${call}"
         # Paketname aus der ersten Ueberschrift, Befehle als `name` am Anfang
-        # der Listenzeilen unter "## Befehle" (Format im tools-Skill)
+        # der Listenzeilen unter "## Befehle" (Format im tools-Skill): ein Wort
+        # (eigener Befehl) oder `<paket> <befehl>` (Unterbefehl des Pakets, etwa
+        # `devtools status`), dann `<paket> <befehl> --help`.
+        package="$(sed -nE '/^# /{s/^# +([^[:space:]]+).*/\1/p;q;}' "${dir}/output.md")"
         while IFS= read -r name; do
-            [[ "${name}" =~ ^[A-Za-z0-9._-]+$ && ! -e "${dir}/help/${name}.exit" ]] || continue
+            [[ -n "${name}" && ! -e "${dir}/help/${name}.exit" ]] || continue
+            if [[ "${name}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+                words=("$(skillCommand "${name}")")
+            elif [[ "${name}" =~ ^([A-Za-z0-9._-]+)\ ([A-Za-z0-9._-]+)$ && "${BASH_REMATCH[1]}" == "${package}" ]]; then
+                words=("$(skillCommand "${package}")" "${BASH_REMATCH[2]}")
+            else
+                continue
+            fi
             rc=0
-            env ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} "$(skillCommand "${name}")" --help \
+            env ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} "${words[@]}" --help \
                 > "${dir}/help/${name}.txt" 2>&1 </dev/null || rc=$?
             printf '%s' "${rc}" > "${dir}/help/${name}.exit"
         done < <(
-            sed -nE '/^# /{s/^# +([^[:space:]]+).*/\1/p;q;}' "${dir}/output.md"
+            printf '%s\n' "${package}"
             # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
             sed -nE '/^## Befehle/,/^## /s/^- `([^`]+)`.*/\1/p' "${dir}/output.md"
         )

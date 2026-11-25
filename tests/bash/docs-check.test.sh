@@ -552,6 +552,55 @@ EOF
         "${fixture}"/*.marker "${fixture}/skill.conf.sh"
 }
 
+# SKILLS mit Unterbefehlen: Eine Zeile "- `<paket> <befehl>`" unter "## Befehle"
+# fuehrt zu `<paket> <befehl> --help`; Optionen hinter `<paket> <befehl>` zaehlen
+# gegen diese Hilfe, nicht gegen die des Pakets. Das Paket zeigt seine Beispiele
+# in der eigenen --help (wie devtools); eine falsche Option darf sich dort nicht
+# selbst bestaetigen. Einen Unterbefehl, dessen --help scheitert, gibt es nicht.
+# shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
+testSkillUnterbefehlGegenEigeneHilfe() {
+    mkdir -p "${fixture}/bin"
+    cat > "${fixture}/bin/sub" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    --skill)
+        cat <<'MD'
+# sub
+
+## Befehle
+
+- `sub run` (schreibt): Etwas tun. Wann: schnell mit `--fast`, alt mit `--slow`.
+- `sub gone` (liest): Gibt es nicht mehr.
+
+## Beispiele
+
+```sh
+sub run --fast      # schnell
+sub run --bogus     # falsch
+sub --version       # Version
+```
+MD
+        ;;
+    --help) printf 'usage: sub [--help] [--version] [--skill] {run}\n\n  sub run --fast\n  sub run --bogus\n  sub run --slow\n' ;;
+    run) [[ "${2:-}" == --help ]] && echo "usage: sub run [--fast] [-h | --help]" ;;
+    *) echo "unbekannt: ${1:-}" >&2; exit 2 ;;
+esac
+EOF
+    chmod +x "${fixture}/bin/sub"
+    git -C "${fixture}" add -f bin/sub
+    printf '# shellcheck disable=SC2034\nSKILLS=("bin/sub --skill|Unterbefehle")\n' > "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "1" "${rc}" "Unterbefehl: falsche Option und fehlender Befehl ergeben Exit-Code 1"
+    assertOutputContains "sub run --bogus" "Unterbefehl: Option im Beispiel gegen sub run --help"
+    assertOutputContains "sub run --slow" "Unterbefehl: Option unter Befehle gegen sub run --help"
+    assertOutputContains "sub gone --help" "Unterbefehl: scheiternde Hilfe gemeldet"
+    assertOutputLacks "sub run --fast" "Unterbefehl: Option aus sub run --help gilt"
+    assertOutputLacks "sub --version" "Unterbefehl: Option des Pakets weiter aus seiner --help"
+
+    git -C "${fixture}" rm -q -r --cached bin
+    command rm -rf -- "${fixture}/bin" "${fixture}/skill.conf.sh"
+}
+
 testUngueltigerAusdruckBrichtAb() {
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\nFORBIDDEN=("/[/")\n' > "${fixture}/broken.conf.sh"
     runScript --config broken.conf.sh --run
@@ -589,6 +638,7 @@ runAll() {
     testCodeVariablenAusConfig
     testBekannteMakeTargetsAusConfig
     testSkillAusgabeGegenPaket
+    testSkillUnterbefehlGegenEigeneHilfe
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

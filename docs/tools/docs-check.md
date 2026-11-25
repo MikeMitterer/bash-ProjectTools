@@ -341,7 +341,12 @@ Ausgabe:
   Aufruf (`PYTHONPATH=src/python …`) gelten auch dafür. Jede Option, die in einem
   Beispiel oder in Code-Formatierung hinter einem dieser Befehle steht, muss
   in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
-  gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Optionen
+  gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Ein
+  Befehl unter `## Befehle` ist entweder ein eigener Befehl aus einem Wort
+  (`` - `changelog` ``) oder ein Unterbefehl des Pakets
+  (`` - `devtools status` ``); für ihn läuft `<paket> <befehl> --help`, und
+  Optionen hinter `<paket> <befehl>` zählen gegen diese Hilfe, nicht gegen die
+  des Pakets. Optionen
   anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
 - **Namen gegen die Bibliothek:** Für jede Zeile
   `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
