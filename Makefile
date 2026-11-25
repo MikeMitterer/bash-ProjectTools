@@ -7,6 +7,9 @@ SHELL := bash
 # würde OME und $(shell …) liefe. Im Rezept nur als "$${MSG:-}".
 override MSG := $(value MSG)
 export MSG
+# ARGS für make test-python ebenso; im Rezept nur als $${ARGS:-}, als Worte ohne Shell-Text.
+override ARGS := $(value ARGS)
+export ARGS
 
 WORKSPACE    := $(CURDIR)
 WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
@@ -42,6 +45,11 @@ ifndef BASH_LIBS
 BASH_LIBS := $(shell { test -x .tools/bin/bashlib-path && .tools/bin/bashlib-path; } || \
 	{ test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; } 2>/dev/null)
 endif
+# Noch keins (frischer Klon): make ermittelt es dann bei jedem Rezept neu, damit
+# Targets nach dem make setup aus require-bashlib es im selben Lauf finden (q-49).
+ifeq ($(BASH_LIBS),)
+BASH_LIBS = $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path 2>/dev/null)
+endif
 export BASH_LIBS
 
 # Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
@@ -52,7 +60,7 @@ export BASH_LIBS
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Nur für
 # Rezepte, die vor make setup laufen und BashLib dann noch nicht haben (setup,
-# $(VENV)/.installed, REQUIRE_MAKE_LIB, clean); sie melden so auch das Fehlen
+# $(VENV)/.installed, require-bashlib, clean); sie melden so auch das Fehlen
 # von BashLib selbst. Nach require-setup direkt printThemeStatus aus cli.lib.sh.
 # Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
@@ -62,9 +70,13 @@ STATUS = status() { \
 # Meldung, wenn BashLib fehlt: Vor make setup gibt es keins, ein globales zählt nicht.
 BASHLIB_MISSING = status ✗ "BashLib fehlt, erst einrichten: make setup" ERR
 
-# Bricht ab, wenn make.lib.sh fehlt; vor make setup kann BashLib noch fehlen.
-# Im Rezept: @$(STATUS); $(REQUIRE_MAKE_LIB)
-REQUIRE_MAKE_LIB = [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { $(BASHLIB_MISSING); exit 1; } >&2
+# Hauptcheckout dieses Repositorys für einen kopierbaren Befehl, in einfachen
+# Anführungszeichen ohne Backslash (' wird '"'"'): BashLib bis v0.10 gibt Meldungen
+# mit printf %b aus, das \' verschluckte. Ohne Git scheitert mainCheckoutSq.
+# Im Rezept: @$(MAIN_CHECKOUT_SQ); main=$$(mainCheckoutSq)
+MAIN_CHECKOUT_SQ = mainCheckoutSq() { local common; \
+	common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1; \
+	printf "'%s'" "$$(dirname "$$common" | sed "s/'/'\"'\"'/g")"; }
 
 # Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
 # aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
@@ -92,7 +104,9 @@ export HELP_FILES = $(value MAKEFILE_LIST)
 # help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede
 # Rezeptzeile; so ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet
 # BASH_ENV aus, darum der Verweis auf BASH_LIBS statt des Pfads; ein $(…) im
-# Pfad bleibt Text.
+# Pfad bleibt Text. Vorbedingungen wie require-bashlib erben es; fehlt die Datei
+# (vor make setup), übergeht Bash BASH_ENV ohne Meldung. Ohne private, das make 3.81
+# nicht kennt.
 help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
@@ -100,41 +114,40 @@ help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 # tag-* mit „<jetzt> → <danach>“; kurz gehalten, damit tag-minor auch bei
 # 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
-help: ## Alle verfügbaren Befehle anzeigen
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
+help: require-bashlib ## Alle verfügbaren Befehle anzeigen
 	@showMakeHeader "$${PROJECT_NAME}"
 	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
-info: ## Pfade, BashLib und Python-Umgebung dieser Arbeitskopie anzeigen
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
+info: require-bashlib ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie anzeigen
 	@echo
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
 	@printMakeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
 	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
 	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP}"
+	@printMakeValue DEVTOOLS_TAG     '$(DEVTOOLS_TAG)'
+	@printMakeValue devtools         "$$(devtools --version 2>/dev/null || echo 'fehlt (make install installiert es)')"
 	@echo
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) aus repo-info
 # (docs/tools/repo-info.md): Nichts davon steht fest im Makefile, und die
 # Ausgaben enthalten nur erlaubte Zeichen, auch der Ersatz ohne Remote bzw. Tag.
 # Relativer Pfad: make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
-# repo-info braucht BashLib; vor make setup bleiben beide leer, ohne rohe Fehler
-# bei jedem make-Aufruf (hints braucht BashLib ohnehin).
-REPO_URL    := $(shell src/bash/repo-info.sh --url 2>/dev/null)
-RELEASE_TAG := $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
+# Mit = statt := läuft repo-info nur, wenn hints den Wert braucht, und erst nach
+# dem make setup aus require-bashlib; ohne BashLib bleiben beide leer, ohne rohe Fehler.
+REPO_URL    = $(shell src/bash/repo-info.sh --url 2>/dev/null)
+RELEASE_TAG = $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
 
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
-hints: ## Links, Installation und Tipps für die tägliche Arbeit
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
+hints: require-bashlib ## Links, Installation und Tipps für die tägliche Arbeit
 	@printMakeHeading "Links"
 	@printMakeValue   "Repository"        '$(REPO_URL)'
 	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
 	@printMakeHeading "Installieren"
 	@printMakeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
-	@printMakeValue   "Diese Arbeitskopie" "make install"
+	@$(MAIN_CHECKOUT_SQ); printMakeValue "Diese Arbeitskopie" "make -C $$(mainCheckoutSq || printf '%s' "$${WORKSPACE_SQ}") install"
 	@printMakeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
 	@printMakeHeading "Im Alltag"
 	@printMakeValue   "Einrichten"        "make setup"
@@ -154,19 +167,17 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 # dem lokalen Repo, sonst von GitHub. Braucht weder setup noch BashLib. Neue
 # Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
 .PHONY: install
-install: require-main-checkout install-starter ## Befehle dieser Arbeitskopie überall nutzbar; Änderungen wirken sofort
+install: require-main-checkout install-starter ## Diese Arbeitskopie überall nutzbar machen; Änderungen wirken sofort
 	@$(DEV_TOOLS) exec -- pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim
 # Aufräumen und hinterließe eine kaputte Installation. Ohne Git nichts zu prüfen.
-# Den Pfad ohne Backslash quoten (' wird '"'"'): BashLib bis v0.10 gibt Meldungen
-# mit printf %b aus, das \' verschluckte, und der Befehl wäre nicht kopierbar.
 .PHONY: require-main-checkout
 require-main-checkout:
-	@$(STATUS); common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; \
-		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == "$$common" ]] || { \
-		main=$$(dirname "$$common" | sed "s/'/'\"'\"'/g"); \
-		status ✗ "make install nur im Hauptcheckout: make -C '$$main' install" ERR >&2; exit 1; }
+	@$(STATUS); $(MAIN_CHECKOUT_SQ); main=$$(mainCheckoutSq) || exit 0; \
+		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == \
+		"$$(git rev-parse --path-format=absolute --git-common-dir)" ]] || { \
+		status ✗ "make install nur im Hauptcheckout: make -C $$main install" ERR >&2; exit 1; }
 
 # Ohne Hilfeeintrag: Fehlt der Starter, installiert install ihn einmal je Rechner
 # mit Quelle und Tag aus .dev-tools.conf.sh (Konzept DevTools T-43); die übrigen
@@ -182,6 +193,14 @@ uninstall: ## ProjectTools vom Rechner entfernen (Gegenstück zu install)
 	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
 	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
+
+# Setzt den Checkout zurück: Einrichtung (.venv, .tools), Paket-Builds und Caches;
+# das nächste Target, das die Einrichtung braucht, ruft make setup selbst auf.
+.PHONY: clean
+clean: ## Checkout zurücksetzen: .venv, .tools, dist, build, Caches löschen
+	@find src tests -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf {} +
+	@rm -rf .pytest_cache .ruff_cache build dist $(VENV) .tools
+	@$(STATUS); status ✓ "zurückgesetzt; das nächste Target richtet mit make setup neu ein" OK
 
 # Idempotent: Die .venv wird nur neu abgeglichen, wenn eine Abhängigkeitsdatei
 # neuer ist als die Stempeldatei. Werkzeuge aus .dev-tools.conf.sh kommen nach
@@ -224,6 +243,19 @@ require-setup:
 	@$(MAKE) --no-print-directory --question $(SETUP_STAMPS) 2>/dev/null || \
 		$(MAKE) --no-print-directory setup
 
+# Ohne Hilfeeintrag: Fehlt BashLib (frischer Klon), läuft make setup (q-49); fehlt
+# es danach noch, bricht es mit Grund ab. Mit BashLib nichts, auch bei veralteter
+# Einrichtung: help, info, hints, version und tags brauchen nur BashLib. Zwei
+# Targets, weil make die Umgebung eines Targets einmal anlegt: Die Prüfung sieht
+# BASH_LIBS erst als eigenes Target nach dem make setup.
+.PHONY: require-bashlib setup-without-bashlib
+setup-without-bashlib:
+	@[[ -r "$${BASH_LIBS}/make.lib.sh" ]] || $(MAKE) --no-print-directory setup
+
+require-bashlib: setup-without-bashlib
+	@$(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { \
+		status ✗ "BashLib fehlt auch nach make setup: BASH_LIBS setzen oder .venv prüfen" ERR >&2; exit 1; }
+
 # ─── Status ──────────────────────────────────────────────────────────────────
 
 ##@ Status
@@ -255,16 +287,16 @@ docs-check-only:
 	@$(DOCS_CHECK_RUN)
 
 .PHONY: test-bash
-test-bash: ## Nur die Bash-Tests
+test-bash: require-setup ## Nur die Bash-Tests
 	@./scripts/test-bash.sh --run
 
 .PHONY: test-deno
-test-deno: ## Nur die Deno-Tests (docs-check)
+test-deno: require-setup ## Nur die Deno-Tests (docs-check)
 	@deno test --allow-read --allow-write --allow-run=git,deno,bash,script,clitheme --allow-env=TERM,BASH_LIBS,PATH tests/deno/ src/deno/clitheme/
 
 .PHONY: test-python
 test-python: require-setup ## Nur die Python-Tests  [ARGS="-k name"]
-	@$(VENV)/bin/python -m pytest -q tests/python $(ARGS)
+	@set -f; $(VENV)/bin/python -m pytest -q tests/python $${ARGS:-}
 
 # Shellcheck nur für Bash-Skripte: changelog.sh und dockerhub-readme.sh sind
 # Links auf den Python-Einstieg py-run.py.
@@ -274,13 +306,6 @@ lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
 	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus ✓ "Lint sauber" OK
-
-# Löscht nur Erzeugtes (Caches, Reste von Paket-Builds); .venv bleibt.
-.PHONY: clean
-clean: ## Caches und Build-Reste löschen; .venv bleibt
-	@find src tests -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf {} +
-	@rm -rf .pytest_cache .ruff_cache build dist
-	@$(STATUS); status ✓ "aufgeräumt" OK
 
 # ─── Paket ───────────────────────────────────────────────────────────────────
 
@@ -310,16 +335,21 @@ build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale R
 
 ##@ Versionierung
 
+# Ohne Hilfeeintrag: Vorbedingung von version, tags und tag-* (Versionierungs-
+# Fragment); fehlt BashLib, richtet require-bashlib es zuerst ein.
+.PHONY: precheck
+precheck: require-bashlib
+	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
+		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
+
 .PHONY: version
-version: ## Version in pyproject.toml und letzter Release-Tag
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
+version: precheck ## Version in pyproject.toml und letzter Release-Tag
 	@echo
 	@showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: ## Die letzten 10 Release-Tags mit Nachricht
-	@$(STATUS); $(REQUIRE_MAKE_LIB)
+tags: precheck ## Die letzten 10 Release-Tags mit Nachricht
 	@echo
 	@showReleaseTags 10
 	@echo
@@ -342,7 +372,7 @@ export CHANGELOG_LANGUAGE
 # Version und Tag (docs/tools/tag-version.md), dann der Changelog-Commit, zuletzt
 # develop vorspulen; jeder Commit nach dem Vorspulen blockierte develop wieder.
 # Veröffentlicht wird mit git push --follow-tags.
-tag-major tag-minor tag-patch:
+tag-major tag-minor tag-patch: precheck
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${PROJECT_TOOLS}/bash/changelog.sh" --commit
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" --fast-forward
