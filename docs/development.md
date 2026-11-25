@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
-| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install` und `make build` rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (ab v0.6.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build` und `make build-check` rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`build-check` ab v0.8.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -90,7 +90,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make status` | Git-Status und offene Blocker-Issues |
 | `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
 | `make build` | Wheel und sdist für externe User unter `dist/` bauen; fehlt die Einrichtung, holt es sie nach, statt mit „make setup“ abzubrechen. `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
-| `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --help`. Scheitert es, nennt es die verlangten Git-Tags |
+| `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren, über `devtools build-check`: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --version`; die Ergebniszeile nennt die Version. Scheitert es, zeigt es die letzten Zeilen von pip und für jeden Tag, der noch nicht auf dem Remote liegt, den Push-Befehl |
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
 | `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
@@ -202,8 +202,8 @@ make build-check
 ```
 
 Auf diesem Rechner scheitert `make build-check`, solange ein verlangter Tag,
-etwa der BashLib-Tag, nur lokal existiert; dann vorher im jeweiligen Repo
-`git push --follow-tags` ausführen. `make install` baut dagegen kein Paket: Es
+etwa der BashLib-Tag, nur lokal existiert; die Meldung nennt dann je Tag den
+Befehl `git -C <repo> push --follow-tags` für das jeweilige Repo. `make install` baut dagegen kein Paket: Es
 installiert diese Arbeitskopie editierbar.
 
 `make tag-patch` (ebenso `tag-minor`, `tag-major`) erledigt alles lokal, nur
