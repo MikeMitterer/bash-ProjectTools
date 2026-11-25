@@ -2,6 +2,26 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.16.0+261125.1353.5151b — 2026-11-25
+
+docs-check SKILLS prüft Unterbefehle, Python-Bibliotheken und englische --skill-Ausgaben; Makefile nach makefile-conventions (Einrichtungsstempel an den Abhängigkeiten, BASH\_LIBS mit =, require-bash-libs), build-check über devtools
+
+### Features
+
+- SKILLS prüft Unterbefehle \`paket befehl\` gegen ihre eigene --help (T-94) (`f9be3cd`)
+- build-check über devtools build-check, scripts/build-check.sh entfällt (T-95) (`893ab12`)
+- SKILLS prüft Python-Bibliotheken und Unterbefehle aus mehreren Wörtern (T-97) (`85e7de9`)
+- SKILLS prüft englische --skill-Ausgaben und meldet fehlenden Befehlsabschnitt (T-99) (`ed6814c`)
+
+### Fixes
+
+- Makefile an makefile-conventions angeglichen (T-96) (`2a5cdc4`)
+- fehlender Befehlsabschnitt in --skill ist ein Hinweis, kein Problem (T-99, R1-F1) (`b57d86b`)
+
+### Other changes
+
+- BASH\_LIBS mit = und require-bash-libs wie im Standard-Header (T-100) (`601e1d6`)
+
 ## v0.15.1+261124.2015.acbac — 2026-11-24
 
 docs-check meldet nach dem Release 0.15.0 keine Hinweise mehr; Doku zu Entwicklung und Python-Paket für den Versionssprung quittiert
