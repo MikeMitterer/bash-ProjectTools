@@ -2395,9 +2395,10 @@ function helpNames(help: string, option: string): boolean {
 
 /**
  * Optionen hinter einem Befehl in Wörtern eines Shell-Aufrufs: ab dem Befehl
- * bis zum Ende des Abschnitts (`|`, `;`, `&&`, `$(` …). Steht hinter dem
- * Befehl ein Unterbefehl, für den es eine eigene Hilfe gibt (`paket befehl`),
- * gehören die Optionen danach zu ihm. Text in Anführungszeichen zählt nicht.
+ * bis zum Ende des Abschnitts (`|`, `;`, `&&`, `$(` …). Stehen hinter dem
+ * Befehl Unterbefehle, für die es eine eigene Hilfe gibt (`paket befehl`,
+ * `paket befehl unterbefehl`), gehören die Optionen danach zum längsten davon.
+ * Text in Anführungszeichen zählt nicht.
  */
 function optionsAfterCommand(
   code: string,
@@ -2410,10 +2411,18 @@ function optionsAfterCommand(
     let start = words.findIndex((word) => commands.has(baseName(word)));
     if (start < 0) continue;
     let command = baseName(words[start]);
-    const sub = `${command} ${words[start + 1] ?? ""}`;
-    if (commands.has(sub)) {
-      command = sub;
-      start += 1;
+    // Längster Unterbefehl mit eigener Hilfe; in Frage kommen die Wörter bis zur ersten Option.
+    let prefix = command;
+    for (
+      let index = start + 1;
+      index < words.length && /^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(words[index]);
+      index++
+    ) {
+      prefix = `${prefix} ${words[index]}`;
+      if (commands.has(prefix)) {
+        command = prefix;
+        start = index;
+      }
     }
     for (const word of words.slice(start + 1)) {
       if (/^[<>]|^\d?>/.test(word)) break;
