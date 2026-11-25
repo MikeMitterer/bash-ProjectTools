@@ -2395,8 +2395,9 @@ function helpNames(help: string, option: string): boolean {
 
 /**
  * Optionen hinter einem Befehl in Wörtern eines Shell-Aufrufs: ab dem Befehl
- * bis zum Ende des Abschnitts (`|`, `;`, `&&`, `$(` …). Text in
- * Anführungszeichen zählt nicht.
+ * bis zum Ende des Abschnitts (`|`, `;`, `&&`, `$(` …). Steht hinter dem
+ * Befehl ein Unterbefehl, für den es eine eigene Hilfe gibt (`paket befehl`),
+ * gehören die Optionen danach zu ihm. Text in Anführungszeichen zählt nicht.
  */
 function optionsAfterCommand(
   code: string,
@@ -2406,9 +2407,14 @@ function optionsAfterCommand(
   const unquoted = code.replace(/"[^"]*"|'[^']*'/g, '""');
   for (const segment of unquoted.split(/\|\||&&|[|;`()]|\$\(/)) {
     const words = segment.trim().split(/\s+/);
-    const start = words.findIndex((word) => commands.has(baseName(word)));
+    let start = words.findIndex((word) => commands.has(baseName(word)));
     if (start < 0) continue;
-    const command = baseName(words[start]);
+    let command = baseName(words[start]);
+    const sub = `${command} ${words[start + 1] ?? ""}`;
+    if (commands.has(sub)) {
+      command = sub;
+      start += 1;
+    }
     for (const word of words.slice(start + 1)) {
       if (/^[<>]|^\d?>/.test(word)) break;
       const option = word.match(/^(--?[A-Za-z0-9][A-Za-z0-9_-]*)(=.*)?$/)?.[1];
@@ -2423,7 +2429,8 @@ function optionsAfterCommand(
  * Befehl des Pakets gegen dessen `--help` und jeden Namen hinter „Wichtig:“
  * unter „## Bibliotheken“ nach dem Ergebnis, das docs-check.sh an der geladenen
  * Bibliothek ermittelt hat. Befehle sind die, für
- * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“).
+ * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“, dort auch
+ * `paket befehl` als Unterbefehl mit eigener Hilfe).
  */
 export function checkSkill(
   run: SkillRun,
