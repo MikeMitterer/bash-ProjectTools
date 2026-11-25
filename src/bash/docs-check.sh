@@ -500,6 +500,31 @@ skillLibraryExempt() {
     return 1
 }
 
+# Prueft die Namen einer Python-Bibliothek ("- `<modul>` (Python): …"): importiert
+# das Modul mit dem Python des Aufrufs (neben SKILL_PROGRAM, sonst python3 aus
+# dem PATH) und den Zuweisungen aus SKILLS (etwa PYTHONPATH), im Projekt-Root.
+# Ausgabe je Name: Name und ok|missing; scheitert der Import, nichts (noload).
+#
+# Params:
+#   $1 - Modul
+#   $@ - Namen hinter "Wichtig:"
+checkPythonNames() {
+    local -r module="$1"
+    shift
+    local python="python3"
+    [[ "${SKILL_PROGRAM}" == */* && -x "${SKILL_PROGRAM%/*}/python" ]] && python="${SKILL_PROGRAM%/*}/python"
+    [[ "${module}" =~ ^[A-Za-z_][A-Za-z0-9_.]*$ ]] || return 0
+    env -u BASH_ENV -u ENV ${SKILL_ASSIGNMENTS[@]+"${SKILL_ASSIGNMENTS[@]}"} "${python}" -c '
+import importlib, sys
+try:
+    module = importlib.import_module(sys.argv[1])
+except BaseException:
+    sys.exit(0)
+for name in sys.argv[2:]:
+    print(name, "ok" if hasattr(module, name.removesuffix("()")) else "missing", sep="\t")
+' "${module}" "$@" </dev/null 2>/dev/null || true
+}
+
 # Prueft die Namen unter "## Bibliotheken" einer --skill-Ausgabe an der
 # Implementierung: Je Zeile "- `<datei>`: … Wichtig: `<name>`, …" wird die
 # Datei (versioniert im geprueften Stand gesucht, ueber ihren absoluten Pfad,
@@ -511,7 +536,8 @@ skillLibraryExempt() {
 # (noload); Voraussetzungen gibt das Projekt als Zuweisung im SKILLS-Aufruf mit.
 # Nicht geladen werden: eine Bibliothek, die KNOWN_SKILL_NAMES als Ganzes
 # ausnimmt (known), und eine Datei, die als Link versioniert ist oder deren
-# physischer Pfad nicht genau der versionierte ist (link).
+# physischer Pfad nicht genau der versionierte ist (link). Eine Zeile
+# "- `<modul>` (Python): …" prueft checkPythonNames ueber den Import des Moduls.
 # Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload|known|link.
 #
 # Params:
@@ -535,6 +561,13 @@ checkSkillLibraries() {
         root="$(pwd -P)"
         if skillLibraryExempt "${lib}"; then
             state="known"
+        elif [[ "${line}" == "- \`${lib}\` (Python)"* ]]; then
+            result="$(checkPythonNames "${lib}" "${names[@]+"${names[@]}"}")"
+            for name in "${names[@]+"${names[@]}"}"; do
+                state="$(awk -F '\t' -v n="${name}" '$1 == n { print $2; exit }' <<<"${result}")"
+                printf '%s\t%s\t%s\t%s\n' "${line_no}" "${lib}" "${name}" "${state:-noload}"
+            done
+            continue
         else
             file="$(git ls-files -- "${lib}" "*/${lib}" 2>/dev/null | head -n 1)"
             [[ -n "${file}" ]] || state="nofile"
@@ -606,15 +639,16 @@ collectSkillArgs() {
         splitSkillCall "${call}"
         # Paketname aus der ersten Ueberschrift, Befehle als `name` am Anfang
         # der Listenzeilen unter "## Befehle" (Format im tools-Skill): ein Wort
-        # (eigener Befehl) oder `<paket> <befehl>` (Unterbefehl des Pakets, etwa
-        # `devtools status`), dann `<paket> <befehl> --help`.
+        # (eigener Befehl) oder `<paket> <befehl> …` (Unterbefehl des Pakets, etwa
+        # `devtools status` oder `sub cfg set`), dann `<paket> <befehl> … --help`.
         package="$(sed -nE '/^# /{s/^# +([^[:space:]]+).*/\1/p;q;}' "${dir}/output.md")"
         while IFS= read -r name; do
             [[ -n "${name}" && ! -e "${dir}/help/${name}.exit" ]] || continue
             if [[ "${name}" =~ ^[A-Za-z0-9._-]+$ ]]; then
                 words=("$(skillCommand "${name}")")
-            elif [[ "${name}" =~ ^([A-Za-z0-9._-]+)\ ([A-Za-z0-9._-]+)$ && "${BASH_REMATCH[1]}" == "${package}" ]]; then
-                words=("$(skillCommand "${package}")" "${BASH_REMATCH[2]}")
+            elif [[ "${name}" =~ ^[A-Za-z0-9._-]+(\ [A-Za-z0-9._-]+)+$ && "${name%% *}" == "${package}" ]]; then
+                read -ra words <<<"${name}"
+                words=("$(skillCommand "${package}")" "${words[@]:1}")
             else
                 continue
             fi

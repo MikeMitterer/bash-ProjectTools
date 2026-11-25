@@ -343,10 +343,11 @@ Ausgabe:
   in dessen Hilfe vorkommen; in der Zeile eines Befehls unter `## Befehle`
   gehört auch eine Option ohne Befehl davor (`` `--all` ``) zu ihm. Ein
   Befehl unter `## Befehle` ist entweder ein eigener Befehl aus einem Wort
-  (`` - `changelog` ``) oder ein Unterbefehl des Pakets
-  (`` - `devtools status` ``); für ihn läuft `<paket> <befehl> --help`, und
-  Optionen hinter `<paket> <befehl>` zählen gegen diese Hilfe, nicht gegen die
-  des Pakets. Optionen
+  (`` - `changelog` ``) oder ein Unterbefehl des Pakets aus mehreren Wörtern
+  (`` - `devtools status` ``, `` - `sub cfg set` ``); für ihn läuft
+  `<paket> <befehl> … --help`, und Optionen dahinter zählen gegen diese Hilfe,
+  nicht gegen die des Pakets. Passen mehrere, gilt der längste
+  (`sub cfg set --key` gegen `sub cfg set --help`, nicht gegen `sub cfg --help`). Optionen
   anderer Programme (`grep -v`) und Text in Anführungszeichen zählen nicht;
 - **Namen gegen die Bibliothek:** Für jede Zeile
   `` - `<datei>`: … Wichtig: `<name>`, … `` unter `## Bibliotheken` lädt
@@ -366,6 +367,15 @@ Ausgabe:
   npm-Projekt), nimmt sie ein Eintrag mit ihrem Dateinamen in
   `KNOWN_SKILL_NAMES` als Ganzes aus; docs-check lädt sie dann gar nicht. Fehlt die Datei im Repo, ist das
   ebenfalls ein Problem.
+- **Namen gegen ein Python-Modul:** Steht „(Python)“ hinter dem Namen
+  (`` - `cli_theme` (Python): … Wichtig: `Output`, … ``), importiert
+  `docs-check.sh` das Modul mit dem Python des Aufrufs (`python` neben dem
+  Programm, etwa `.venv/bin/python`, sonst `python3` aus dem `PATH`), mit den
+  Zuweisungen aus `SKILLS` (etwa `PYTHONPATH=src`) und im Projekt-Root. Jeder
+  Name hinter „Wichtig:“ muss danach ein Attribut des Moduls sein; scheitert
+  der Import, sind die Namen ungeprüft und ein Problem. Der Import führt den
+  Code des Moduls aus, wie das Laden einer Bash-Bibliothek; ein Eintrag mit dem
+  Modulnamen in `KNOWN_SKILL_NAMES` nimmt es als Ganzes aus.
 
 Jeder Befund ist ein Problem. Ebenso ein Aufruf, der mit einem anderen
 Exit-Code als 0 endet oder nichts ausgibt, und ein Befehl, dessen `--help`
