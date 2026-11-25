@@ -301,9 +301,14 @@ testPythonBootstrapNurAusUmgebung() {
 }
 
 # Ein Pfad mit Apostroph, Leerzeichen und $(…) aendert nur den Pfad in der
-# Ausgabe; die Shell fuehrt nichts davon aus.
+# Ausgabe; die Shell fuehrt nichts davon aus. Geprueft wird das Makefile, darum
+# der devtools-Stub: Das echte devtools lehnt einen Checkout-Pfad mit $ selbst ab
+# (DevTools T-53), sein Verhalten haengt also vom installierten Stand ab.
 testPfadMitSonderzeichen() {
     local name="it's \$(touch PWNED)" plain="${fixture}/plainws" odd target dir normal strange odd_sq
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log"
+    makeToolStubs "${bin}" "${log}"
+    local MAKE_PATH="${bin}:${PATH}"
     odd="${fixture}/${name}"
     # Wie WORKSPACE_SQ im Makefile.
     odd_sq="'$(printf '%s' "${odd}" | sed "s/'/'\\\\''/g")'"
@@ -327,7 +332,9 @@ testPfadMitSonderzeichen() {
     done
     assertEquals "no" "$([[ -e "${odd}/PWNED" || -e "${fixture}/PWNED" ]] && echo yes || echo no)" \
         "Pfad: \$(touch PWNED) nicht ausgefuehrt"
-    command rm -rf -- "${odd}" "${plain}" "${fixture}/PWNED"
+    assertEquals "2" "$(grep -cx 'devtools --project install' "${log}")" \
+        "Pfad: setup ruft devtools in beiden Ordnern"
+    command rm -rf -- "${odd}" "${plain}" "${fixture}/PWNED" "${bin}" "${log}"
 }
 
 # deno aus der venv (.venv/tools), auch wenn der PATH keins kennt.
