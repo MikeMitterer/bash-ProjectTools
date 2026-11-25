@@ -39,16 +39,16 @@ PACKAGE := $(shell sed -nE 's/^name *= *"([a-z0-9-]+)"$$/\1/p' pyproject.toml 2>
 
 # BashLib ist Voraussetzung (q-12, Konzept DevTools T-20): ein gesetztes
 # BASH_LIBS geht vor, sonst bashlib-path aus .tools/ dieses Checkouts, sonst aus
-# der .venv (make setup installiert BashLib über pyproject.toml). Ein global
-# installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts.
+# der .venv. Die .venv bleibt Quelle, weil ProjectTools BashLib als Abhängigkeit
+# in pyproject.toml führt: make setup installiert es dorthin, .tools/ bleibt dafür
+# leer (q-34). Ein global installiertes zählt nicht, so gilt in jedem Worktree der
+# Tag des Projekts. Mit = statt := (makefile-conventions, Standard-Header): make
+# ermittelt den Wert je Target neu, so sieht ein Target nach require-bash-libs
+# (make setup) BashLib im selben Lauf.
+BASHLIB_PATH = { test -x .tools/bin/bashlib-path && .tools/bin/bashlib-path; } || \
+	{ test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; }
 ifndef BASH_LIBS
-BASH_LIBS := $(shell { test -x .tools/bin/bashlib-path && .tools/bin/bashlib-path; } || \
-	{ test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; } 2>/dev/null)
-endif
-# Noch keins (frischer Klon): make ermittelt es dann bei jedem Rezept neu, damit
-# Targets nach dem make setup aus require-bashlib es im selben Lauf finden (q-49).
-ifeq ($(BASH_LIBS),)
-BASH_LIBS = $(shell test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path 2>/dev/null)
+BASH_LIBS = $(shell $(BASHLIB_PATH) 2>/dev/null)
 endif
 export BASH_LIBS
 
@@ -60,7 +60,7 @@ export BASH_LIBS
 
 # Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Nur für
 # Rezepte, die vor make setup laufen und BashLib dann noch nicht haben (setup,
-# $(VENV)/.installed, require-bashlib, clean); sie melden so auch das Fehlen
+# $(VENV)/.installed, require-bash-libs, clean); sie melden so auch das Fehlen
 # von BashLib selbst. Nach require-setup direkt printThemeStatus aus cli.lib.sh.
 # Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
@@ -110,7 +110,7 @@ export HELP_FILES = $(value MAKEFILE_LIST)
 # help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede
 # Rezeptzeile; so ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet
 # BASH_ENV aus, darum der Verweis auf BASH_LIBS statt des Pfads; ein $(…) im
-# Pfad bleibt Text. Vorbedingungen wie require-bashlib erben es; fehlt die Datei
+# Pfad bleibt Text. Vorbedingungen wie require-bash-libs erben es; fehlt die Datei
 # (vor make setup), übergeht Bash BASH_ENV ohne Meldung. Ohne private, das make 3.81
 # nicht kennt.
 help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
@@ -120,12 +120,12 @@ help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 # tag-* mit „<jetzt> → <danach>“; kurz gehalten, damit tag-minor auch bei
 # 99.99.99 → 99.100.0 in 100 Zeichen passt.
 .PHONY: help
-help: require-bashlib ## Alle verfügbaren Befehle anzeigen
+help: require-bash-libs ## Alle verfügbaren Befehle anzeigen
 	@showMakeHeader "$${PROJECT_NAME}"
 	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
-info: require-bashlib ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie anzeigen
+info: require-bash-libs ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie anzeigen
 	@echo
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
@@ -141,13 +141,13 @@ info: require-bashlib ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie
 # Ausgaben enthalten nur erlaubte Zeichen, auch der Ersatz ohne Remote bzw. Tag.
 # Relativer Pfad: make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
 # Mit = statt := läuft repo-info nur, wenn hints den Wert braucht, und erst nach
-# dem make setup aus require-bashlib; ohne BashLib bleiben beide leer, ohne rohe Fehler.
+# dem make setup aus require-bash-libs; ohne BashLib bleiben beide leer, ohne rohe Fehler.
 REPO_URL    = $(shell src/bash/repo-info.sh --url 2>/dev/null)
 RELEASE_TAG = $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
 
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
-hints: require-bashlib ## Links, Installation und Tipps für die tägliche Arbeit
+hints: require-bash-libs ## Links, Installation und Tipps für die tägliche Arbeit
 	@printMakeHeading "Links"
 	@printMakeValue   "Repository"        '$(REPO_URL)'
 	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
@@ -216,10 +216,9 @@ clean: ## Checkout zurücksetzen: .venv, .tools, dist, build, Caches löschen
 setup: $(SETUP_STAMPS) ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Git-Hook
 	@git config core.hooksPath .githooks
 	@$(REQUIRE_STARTER); $(DEV_TOOLS) install
-	@lib="$${BASH_LIBS:-$$($(VENV)/bin/bashlib-path 2>/dev/null)}"; \
-	$(STATUS); \
-	if [[ -r "$$lib/tools.lib.sh" ]]; then \
-		status ✓ "BashLib: $$lib" OK; \
+	@$(STATUS); \
+	if [[ -r "$${BASH_LIBS}/version.lib.sh" ]]; then \
+		status ✓ "BashLib: $${BASH_LIBS}" OK; \
 	else \
 		$(BASHLIB_MISSING); \
 	fi
@@ -255,16 +254,15 @@ require-setup:
 		$(MAKE) --no-print-directory setup
 
 # Ohne Hilfeeintrag: Fehlt BashLib (frischer Klon), läuft make setup (q-49); fehlt
-# es danach noch, bricht es mit Grund ab. Mit BashLib nichts, auch bei veralteter
-# Einrichtung: help, info, hints, version und tags brauchen nur BashLib. Zwei
-# Targets, weil make die Umgebung eines Targets einmal anlegt: Die Prüfung sieht
-# BASH_LIBS erst als eigenes Target nach dem make setup.
-.PHONY: require-bashlib setup-without-bashlib
-setup-without-bashlib:
-	@[[ -r "$${BASH_LIBS}/make.lib.sh" ]] || $(MAKE) --no-print-directory setup
-
-require-bashlib: setup-without-bashlib
-	@$(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { \
+# es danach weiter, bricht es mit Grund ab (makefile-conventions, Frischer Klon). Mit
+# BashLib nichts, auch bei veralteter Einrichtung: help, info, hints, version und tags
+# brauchen nur BashLib. Als Vorbedingung, damit das Target danach BASH_LIBS neu
+# ermittelt. Die Prüfung nach setup fragt bashlib-path direkt: BASH_LIBS dieses
+# Targets steht schon fest.
+.PHONY: require-bash-libs
+require-bash-libs:
+	@$(STATUS); test -r "$${BASH_LIBS}/version.lib.sh" || { $(MAKE) --no-print-directory setup && \
+		test -r "$$($(BASHLIB_PATH))/version.lib.sh"; } || { \
 		status ✗ "BashLib fehlt auch nach make setup: BASH_LIBS setzen oder .venv prüfen" ERR >&2; exit 1; }
 
 # ─── Status ──────────────────────────────────────────────────────────────────
@@ -348,9 +346,9 @@ build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale R
 ##@ Versionierung
 
 # Ohne Hilfeeintrag: Vorbedingung von version, tags und tag-* (Versionierungs-
-# Fragment); fehlt BashLib, richtet require-bashlib es zuerst ein.
+# Fragment); fehlt BashLib, richtet require-bash-libs es zuerst ein.
 .PHONY: precheck
-precheck: require-bashlib
+precheck: require-bash-libs
 	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
 		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
 

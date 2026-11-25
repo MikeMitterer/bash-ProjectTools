@@ -158,7 +158,8 @@ teardownFixture() {
 # require-setup richtet ein, statt abzubrechen (T-92): Fehlt die Einrichtung oder
 # ist sie veraltet, laeuft make setup, auch fuer check, die test-*-Targets und
 # docs-check; mit aktuellem Stempel nicht. Ohne BashLib genauso, es kommt erst mit
-# setup; help, info, hints, version und tags richten dann ebenso ein (q-49).
+# setup; help, info, hints, version und tags richten dann ueber require-bash-libs
+# ebenso ein (q-49, makefile-conventions „Frischer Klon“).
 # Belegt ueber den devtools-Stub: make setup ruft ihn, mit DEVTOOLS_RC scheitert
 # es mit „Pakete nicht installiert“.
 testRequireSetup() {
@@ -202,14 +203,20 @@ testRequireSetup() {
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "${target}: mit BashLib kein make setup"
     done
-    # Bringt make setup BashLib, findet help es im selben Lauf.
-    command rm -rf -- "${project}/.venv"
+    # Bringt make setup BashLib, finden help und version es im selben Lauf: BASH_LIBS
+    # steht im Kopf mit =, nicht mit := (makefile-conventions, Standard-Header).
     git -C "${project}" init -q
-    MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=$(command -v python3.14)")
-    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake help
-    MAKE_ENV=()
-    assertEquals "0" "${rc}" "help: nach make setup im selben Lauf Exit 0"
-    assertOutputContains "Alle verfügbaren Befehle anzeigen" "help: nach make setup die Hilfe"
+    for target in help version; do
+        command rm -rf -- "${project}/.venv"
+        : > "${log}"
+        MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
+        MAKE_ENV=()
+        assertEquals "0" "${rc}" "${target}: nach make setup im selben Lauf Exit 0"
+        assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "${target}: genau ein make setup"
+        [[ "${target}" == help ]] && assertOutputContains "Alle verfügbaren Befehle anzeigen" "help: nach make setup die Hilfe"
+    done
+    assertOutputContains "Release-Tag" "version: nach make setup Version und Release-Tag"
     command rm -rf -- "${project}/.venv" "${project}/.git"
     # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
     MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5)
@@ -291,7 +298,9 @@ testBashLibReihenfolge() {
     fakeBashlibPath "${pipx_bin}" "${pipx_lib}"
     fakeBashlibPath "${project}/.tools/bin" "${tools_lib}"
     fakeBashlibPath "${project}/.venv/bin" "${venv_lib}"
-    touch "${project}/.venv/.installed"
+    # Stempel in der Zukunft: neuer als der Stempel der Abhaengigkeiten, den make beim
+    # Einlesen schreibt, sonst installierte setup echt nach und ersetzte bashlib-path.
+    touch -t 203001010000 "${project}/.venv/.installed"
     local -r path_with_pipx="${pipx_bin}:${PATH}"
 
     MAKE_ENV=(BASH_LIBS="${env_lib}")
