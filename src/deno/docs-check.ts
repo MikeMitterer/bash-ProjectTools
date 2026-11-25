@@ -2444,7 +2444,7 @@ function optionsAfterCommand(
  * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“, dort auch
  * `paket befehl` als Unterbefehl mit eigener Hilfe). Englische Ausgaben (Paket
  * ohne passende Übersetzung) zählen gleich: „## Commands“, „## Libraries“,
- * „Important:“. Fehlt der Befehlsabschnitt ganz, ist das ein Problem: Sonst
+ * „Important:“. Fehlt der Befehlsabschnitt ganz, meldet es einen Hinweis: Sonst
  * bliebe die Ausgabe ungeprüft und hieße trotzdem „in Ordnung“.
  */
 export function checkSkill(
@@ -2530,14 +2530,16 @@ export function checkSkill(
     }
   });
 
+  // Ein Hinweis, kein Problem: Manche Pakete haben bewusst keine Befehle für
+  // Agenten (agent-lessons --skill); englische Ausgaben erkennt commandSection schon.
   if (!commandSection) {
     add({
       lines: [],
-      level: "problem",
+      level: "check",
       message: "Die Ausgabe hat keinen Abschnitt „## Befehle“ (englisch „## Commands“); " +
         "Befehle und ihre Optionen bleiben ungeprüft.",
-      advice:
-        "--skill-Ausgabe nach dem Format im tools-Skill gliedern: „# <paket>“, „## Befehle“, „## Beispiele“.",
+      advice: "Befehle für Agenten unter „## Befehle“ aufführen (Format im tools-Skill); " +
+        "hat das Paket keine, ist nichts zu tun.",
     });
   }
 

@@ -630,8 +630,9 @@ EOF
 
 # SKILLS auf Englisch (fehlende oder veraltete Uebersetzung des Pakets): "## Commands",
 # "## Libraries" und "Important:" werden geprueft wie "## Befehle", "## Bibliotheken"
-# und "Wichtig:". Eine Ausgabe ganz ohne Befehlsabschnitt ist ein Problem, nicht
-# stillschweigend in Ordnung.
+# und "Wichtig:". Eine Ausgabe ganz ohne Befehlsabschnitt meldet einen Hinweis,
+# nicht stillschweigend „in Ordnung“, aber auch keinen Fehler: Manche Pakete
+# haben bewusst keine Befehle fuer Agenten (agent-lessons, R1-F1).
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillEnglischeAusgabe() {
     mkdir -p "${fixture}/bin" "${fixture}/pylib/engpkg"
@@ -675,8 +676,9 @@ EOF
 
     printf '# shellcheck disable=SC2034\nSKILLS=("bin/eng --plain|ohne Abschnitte")\n' > "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
-    assertEquals "1" "${rc}" "ohne Befehlsabschnitt: Exit-Code 1"
+    assertEquals "0" "${rc}" "ohne Befehlsabschnitt: Hinweis, kein Fehler (Exit-Code 0)"
     assertOutputContains "## Befehle" "ohne Befehlsabschnitt: nennt das erwartete Format"
+    assertOutputContains "1 Hinweis" "ohne Befehlsabschnitt: als Hinweis gezaehlt"
 
     git -C "${fixture}" rm -q -r --cached bin pylib
     command rm -rf -- "${fixture:?}/bin" "${fixture:?}/pylib" "${fixture:?}/skill.conf.sh"

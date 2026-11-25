@@ -334,8 +334,10 @@ Hand im Code und veralten unbemerkt. Beim Lauf über das ganze Projekt startet
 Ausgabe. Eine englische Ausgabe, etwa wenn dem Paket die Übersetzung fehlt
 oder ein Text neu und noch nicht übersetzt ist, zählt gleich: `## Commands`
 für `## Befehle`, `## Libraries` für `## Bibliotheken`, „Important:“ für
-„Wichtig:“. Hat die Ausgabe weder `## Befehle` noch `## Commands`, ist das ein
-Problem, weil Befehle und Optionen sonst ungeprüft blieben. Geprüft wird:
+„Wichtig:“. Hat die Ausgabe weder `## Befehle` noch `## Commands`, meldet
+docs-check einen Hinweis: Befehle und Optionen bleiben dann ungeprüft, das soll
+sichtbar sein. Ein Fehler ist es nicht, weil manche Pakete bewusst keine Befehle
+für Agenten beschreiben (`agent-lessons --skill`). Geprüft wird:
 
 - **wie ein Dokument** mit allen Regeln oben (Links ab dem Projekt-Root,
   Make-Targets, Variablen, verbotener Text, Platzhalter);
