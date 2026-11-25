@@ -296,10 +296,11 @@ build: $(SETUP_STAMPS) ## Paket für externe User unter dist/ bauen und prüfen
 		status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
 	@$(REQUIRE_STARTER); $(DEV_TOOLS) check-dist dist/*
 
-# Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
+# Wie ein externer User oder CI: das Wheel aus dist/ in einer frischen venv, ohne
+# rechnerlokale Zuordnung (DevTools T-50); die Ergebniszeile nennt die Version.
 .PHONY: build-check
 build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale Repos
-	@./scripts/build-check.sh --run
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) build-check --python "$${PYTHON_BOOTSTRAP}" -- projecttools --version
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 

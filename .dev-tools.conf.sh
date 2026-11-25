@@ -7,8 +7,9 @@
 # DevTools selbst: Das Makefile ruft das einmal je Rechner installierte devtools auf (Starter);
 # weicht dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus DEVTOOLS_SOURCE weiter.
 # make setup braucht devtools exec (ab v0.4.0) und eine Config ohne Werkzeug als „nichts zu
-# tun“ (ab v0.6.0, DevTools T-47).
-DEVTOOLS_TAG=v0.6.0+261112.1845.78162
+# tun“ (ab v0.6.0, DevTools T-47), make build-check braucht devtools build-check (ab v0.8.0,
+# DevTools T-50).
+DEVTOOLS_TAG=v0.8.0+261125.0956.d94ac
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
 # Weitere Werkzeuge gibt es hier nicht: ProjectTools ist dieses Repo selbst, und BashLib kommt
