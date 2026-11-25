@@ -75,10 +75,16 @@ export PYTHON_BOOTSTRAP
 VENV := .venv
 # Was setup herstellt und require-setup prüft; build hängt daran (Konzept DevTools T-43).
 SETUP_STAMPS := $(VENV)/.installed
-# Abhängigkeitsdateien der Entwicklungs-venv; requirements-dev.txt bindet die
-# des Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
+# Abhängigkeiten aus pyproject.toml ohne Version als eigener Stempel: devtools
+# tstamp schreibt ihn nur, wenn sie sich ändern, so macht ein Versionssprung
+# (make tag-*) die .venv nicht veraltet (T-98, DevTools T-60). Beim Einlesen,
+# damit make --question (require-setup) den neuen Stand sieht.
+DEPENDENCIES := $(VENV)/.dependencies
+$(shell $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
+# Abhängigkeiten der Entwicklungs-venv; requirements-dev.txt bindet die des
+# Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
 # Einrichtung als veraltet.
-VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt pyproject.toml
+VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt $(DEPENDENCIES)
 # deno aus der venv (Abhängigkeit in pyproject.toml) vorn im PATH. Ein eigener
 # Ordner mit nur dem deno-Link, damit Python und pytest der venv nichts verdecken.
 VENV_TOOLS := $(VENV)/tools
@@ -212,6 +218,11 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
+
+# Fehlt der Stempel der Abhängigkeiten (etwa ohne Starter beim Einlesen), legt
+# diese Regel ihn an; ohne Starter bricht sie mit dessen Installationsbefehl ab.
+$(DEPENDENCIES):
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) tstamp "$@" pyproject.toml
 
 # Ohne Hilfeeintrag: Fehlt die Einrichtung oder ist sie veraltet (make --question,
 # etwa nach einem neuen Befehl in pyproject.toml), läuft make setup; sonst nichts

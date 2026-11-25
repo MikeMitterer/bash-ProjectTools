@@ -199,25 +199,42 @@ testRequireSetup() {
         "info: ohne BashLib keine rohen Fehler von repo-info"
 }
 
-# pyproject.toml gehoert zu den Abhaengigkeiten der Einrichtung: BashLib und
-# deno kommen ueber `-e .` aus seinen dependencies.
-testEinrichtungHaengtAnPyproject() {
+# Der Stempel der .venv folgt den Abhaengigkeiten aus pyproject.toml (devtools
+# tstamp, T-98): Ein Versionssprung wie bei make tag-* macht die Einrichtung
+# nicht veraltet, eine geaenderte Abhaengigkeit startet genau ein make setup.
+# requirements-dev.txt installiert das Projekt selbst (-e .), so kommen BashLib
+# und deno aus dessen dependencies.
+testEinrichtungFolgtDenAbhaengigkeiten() {
     assertEquals "yes" "$(grep -qxE -- '-e \.' "${fixture}/project/requirements-dev.txt" && echo yes)" \
         "requirements-dev.txt installiert das Projekt selbst (-e .)"
-    local bin="${fixture}/stubbin" log="${fixture}/tools.log"
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    local pyproject="${fixture}/project/pyproject.toml"
     makeToolStubs "${bin}" "${log}"
-    mkdir -p "${fixture}/project/.venv"
-    touch -t 202001010000 "${fixture}/project/.venv/.installed"
-    touch -t 202001010000 "${fixture}/project/requirements-dev.txt" \
-        "${fixture}/project/src/python/dockerhub-readme.requirements.txt"
-    touch "${fixture}/project/pyproject.toml"
-    # Stub statt echtem devtools: make setup liefe sonst mit pip und Netz.
+    command cp -- "${pyproject}" "${pyproject}.orig"
+    mkdir -p "${project}/.venv"
     MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    # Beim Einlesen schreibt devtools tstamp den Stempel der Abhaengigkeiten.
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
+    assertEquals "yes" "$([[ -s "${project}/.venv/.dependencies" ]] && echo yes || echo no)" \
+        "Einlesen: Stempel .venv/.dependencies angelegt"
+    touch -t 202001010000 "${project}/.venv/.dependencies" "${project}/requirements-dev.txt" \
+        "${project}/src/python/dockerhub-readme.requirements.txt"
+    touch -t 202101010000 "${project}/.venv/.installed"
+
+    sed -E 's/^version = ".*"/version = "99.0.0"/' "${pyproject}.orig" > "${pyproject}"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    assertEquals "0" "${rc}" "Versionssprung: require-setup Exit 0"
+    assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "Versionssprung: kein make setup"
+
+    sed -E 's/"deno>=2"/"deno>=2.1"/' "${pyproject}.orig" > "${pyproject}"
+    : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
     MAKE_ENV=()
-    assertOutputContains "Pakete nicht installiert" \
-        "require-setup: pyproject.toml neuer als der Stempel, make setup laeuft"
-    command rm -rf -- "${bin}" "${log}" "${fixture}/project/.venv"
+    assertOutputContains "Pakete nicht installiert" "Abhaengigkeit geaendert: make setup laeuft"
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "Abhaengigkeit geaendert: genau ein make setup"
+    command mv -- "${pyproject}.orig" "${pyproject}"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
 
 # Legt in $1 ein bashlib-path an, das $2 ausgibt.
@@ -426,12 +443,17 @@ testTagPatchVerknuepftDieSchritte() {
 
 # Legt in $1 Stubs fuer devtools und pipx an; beide haengen ihren Aufruf an $2 an.
 # devtools fuehrt den Befehl hinter -- aus (wie devtools exec), DEVTOOLS_RC laesst
-# es scheitern; pipx gibt bei list PIPX_LIST aus und endet mit PIPX_RC.
+# es scheitern; tstamp reicht es an das installierte devtools weiter (schreibt nur
+# den Stempel); pipx gibt bei list PIPX_LIST aus und endet mit PIPX_RC.
 makeToolStubs() {
     local -r bin="$1" log="$2"
+    local real
+    real="$(command -v devtools || true)"
     mkdir -p "${bin}"
     cat > "${bin}/devtools" <<STUB
 #!/bin/sh
+# tstamp schreibt nur einen Stempel: an das echte devtools, ohne Eintrag im Log.
+[ "\$2" = tstamp ] && [ -x "${real}" ] && exec "${real}" "\$@"
 echo "devtools \$*" >> "${log}"
 [ -n "\${DEVTOOLS_RC:-}" ] && exit "\${DEVTOOLS_RC}"
 while [ "\$#" -gt 0 ] && [ "\$1" != "--" ]; do shift; done
@@ -494,7 +516,7 @@ testInstallUndUninstall() {
         "install: pipx install --force -e <Arbeitskopie>"
     assertEquals "yes" "$(grep -q '^devtools --project exec -- pipx install' "${log}" && echo yes)" \
         "install: ueber devtools --project exec (Zuordnung)"
-    assertEquals "no" "$([[ -e "${project}/.venv" ]] && echo yes || echo no)" "install: kein setup"
+    assertEquals "no" "$([[ -e "${project}/.venv/.installed" ]] && echo yes || echo no)" "install: kein setup"
 
     : > "${log}"
     MAKE_ENV=(BASH_LIBS= PIPX_RC=3)
@@ -587,7 +609,7 @@ runAll() {
     echo
 
     testRequireSetup
-    testEinrichtungHaengtAnPyproject
+    testEinrichtungFolgtDenAbhaengigkeiten
     testBashLibReihenfolge
     testPythonBootstrapAusRequiresPython
     testPythonBootstrapNurAusUmgebung
