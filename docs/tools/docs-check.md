@@ -331,7 +331,11 @@ tools-Skill: `# <paket>`, `## Befehle`, `## Beispiele`, optional
 `--help`; Beispiele, „Wann“-Texte und die Namen hinter „Wichtig:“ stehen von
 Hand im Code und veralten unbemerkt. Beim Lauf über das ganze Projekt startet
 `docs-check.sh` jeden Aufruf aus `SKILLS` im Projekt-Root und prüft die
-Ausgabe:
+Ausgabe. Eine englische Ausgabe, etwa wenn dem Paket die Übersetzung fehlt
+oder ein Text neu und noch nicht übersetzt ist, zählt gleich: `## Commands`
+für `## Befehle`, `## Libraries` für `## Bibliotheken`, „Important:“ für
+„Wichtig:“. Hat die Ausgabe weder `## Befehle` noch `## Commands`, ist das ein
+Problem, weil Befehle und Optionen sonst ungeprüft blieben. Geprüft wird:
 
 - **wie ein Dokument** mit allen Regeln oben (Links ab dem Projekt-Root,
   Make-Targets, Variablen, verbotener Text, Platzhalter);

@@ -538,24 +538,33 @@ for name in sys.argv[2:]:
 # ausnimmt (known), und eine Datei, die als Link versioniert ist oder deren
 # physischer Pfad nicht genau der versionierte ist (link). Eine Zeile
 # "- `<modul>` (Python): …" prueft checkPythonNames ueber den Import des Moduls.
+# Englische Ausgaben (Paket ohne passende Uebersetzung) zaehlen gleich:
+# "## Libraries" und "Important:".
 # Ausgabe je Name: Zeile, Datei, Name und ok|missing|nofile|noload|known|link.
 #
 # Params:
 #   $1 - Ausgabe (output.md)
 checkSkillLibraries() {
     local -r output="$1"
-    local line_no=0 section="" line lib file lib_dir names=() name state result root abs mode
+    local line_no=0 section="" line lib file lib_dir names=() name state result root abs mode marker
     while IFS= read -r line; do
         line_no=$((line_no + 1))
         if [[ "${line}" == "## "* ]]; then
             section="${line#\#\# }"
             continue
         fi
-        [[ "${section}" == "Bibliotheken" && "${line}" == "- \`"*"Wichtig:"* ]] || continue
+        [[ "${section}" == "Bibliotheken" || "${section}" == "Libraries" ]] || continue
+        if [[ "${line}" == "- \`"*"Wichtig:"* ]]; then
+            marker="Wichtig:"
+        elif [[ "${line}" == "- \`"*"Important:"* ]]; then
+            marker="Important:"
+        else
+            continue
+        fi
         lib="${line#- \`}"
         lib="${lib%%\`*}"
         # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
-        mapfile -t names < <(grep -oE '`[^`]+`' <<<"${line#*Wichtig:}" | tr -d '`')
+        mapfile -t names < <(grep -oE '`[^`]+`' <<<"${line#*"${marker}"}" | tr -d '`')
         state=""
         file=""
         root="$(pwd -P)"
@@ -638,7 +647,8 @@ collectSkillArgs() {
         [[ ${rc} -eq 0 ]] || { SKILL_ARGS+=(--skill-dir "${dir}"); continue; }
         splitSkillCall "${call}"
         # Paketname aus der ersten Ueberschrift, Befehle als `name` am Anfang
-        # der Listenzeilen unter "## Befehle" (Format im tools-Skill): ein Wort
+        # der Listenzeilen unter "## Befehle" (englisch "## Commands", Format im
+        # tools-Skill): ein Wort
         # (eigener Befehl) oder `<paket> <befehl> …` (Unterbefehl des Pakets, etwa
         # `devtools status` oder `sub cfg set`), dann `<paket> <befehl> … --help`.
         package="$(sed -nE '/^# /{s/^# +([^[:space:]]+).*/\1/p;q;}' "${dir}/output.md")"
@@ -659,7 +669,7 @@ collectSkillArgs() {
         done < <(
             printf '%s\n' "${package}"
             # shellcheck disable=SC2016  # Backticks sind Markdown im Muster
-            sed -nE '/^## Befehle/,/^## /s/^- `([^`]+)`.*/\1/p' "${dir}/output.md"
+            sed -nE '/^## (Befehle|Commands)/,/^## /s/^- `([^`]+)`.*/\1/p' "${dir}/output.md"
         )
         checkSkillLibraries "${dir}/output.md" > "${dir}/names.tsv"
         SKILL_ARGS+=(--skill-dir "${dir}")

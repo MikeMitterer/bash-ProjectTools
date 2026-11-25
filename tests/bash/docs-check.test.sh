@@ -628,6 +628,60 @@ EOF
     command rm -rf -- "${fixture}/bin" "${fixture}/pylib" "${fixture}/skill.conf.sh"
 }
 
+# SKILLS auf Englisch (fehlende oder veraltete Uebersetzung des Pakets): "## Commands",
+# "## Libraries" und "Important:" werden geprueft wie "## Befehle", "## Bibliotheken"
+# und "Wichtig:". Eine Ausgabe ganz ohne Befehlsabschnitt ist ein Problem, nicht
+# stillschweigend in Ordnung.
+# shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
+testSkillEnglischeAusgabe() {
+    mkdir -p "${fixture}/bin" "${fixture}/pylib/engpkg"
+    cat > "${fixture}/bin/eng" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    --skill)
+        cat <<'MD'
+# eng
+
+## Commands
+
+- `eng run` (writes): Do something. When: fast with `--fast`.
+
+## Examples
+
+```sh
+eng run --bogus     # wrong
+```
+
+## Libraries
+
+- `engpkg` (Python): Helpers. When: always. Important: `Present`, `Missing`
+MD
+        ;;
+    --plain) printf '# eng\n\nNo sections here.\n' ;;
+    --help) printf 'usage: eng [--help] [--skill] {run}\n\n  eng run --bogus\n' ;;
+    run) [[ "${2:-}" == --help ]] && echo "usage: eng run [--fast] [-h | --help]" ;;
+    *) exit 2 ;;
+esac
+EOF
+    chmod +x "${fixture}/bin/eng"
+    printf 'Present = 1\n' > "${fixture}/pylib/engpkg/__init__.py"
+    git -C "${fixture}" add -f bin/eng pylib
+    printf '# shellcheck disable=SC2034\nSKILLS=("PYTHONPATH=pylib bin/eng --skill|englisch")\n' > "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "1" "${rc}" "englisch: Befunde ergeben Exit-Code 1"
+    assertOutputContains "eng run --bogus" "englisch: Option gegen eng run --help"
+    assertOutputContains "\`Missing\`" "englisch: Name hinter Important: gegen das Modul"
+    assertOutputLacks "\`Present\`" "englisch: vorhandener Name gilt"
+
+    printf '# shellcheck disable=SC2034\nSKILLS=("bin/eng --plain|ohne Abschnitte")\n' > "${fixture}/skill.conf.sh"
+    runScript --config skill.conf.sh --run
+    assertEquals "1" "${rc}" "ohne Befehlsabschnitt: Exit-Code 1"
+    assertOutputContains "## Befehle" "ohne Befehlsabschnitt: nennt das erwartete Format"
+
+    git -C "${fixture}" rm -q -r --cached bin pylib
+    command rm -rf -- "${fixture:?}/bin" "${fixture:?}/pylib" "${fixture:?}/skill.conf.sh"
+}
+
 testUngueltigerAusdruckBrichtAb() {
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\nFORBIDDEN=("/[/")\n' > "${fixture}/broken.conf.sh"
     runScript --config broken.conf.sh --run
@@ -666,6 +720,7 @@ runAll() {
     testBekannteMakeTargetsAusConfig
     testSkillAusgabeGegenPaket
     testSkillUnterbefehlGegenEigeneHilfe
+    testSkillEnglischeAusgabe
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

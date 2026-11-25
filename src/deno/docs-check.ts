@@ -2347,6 +2347,9 @@ export interface SkillRun {
   names: Array<{ line: number; library: string; name: string; state: string }>;
 }
 
+/** Überschrift des Befehlsabschnitts einer --skill-Ausgabe, deutsch oder englisch. */
+const SKILL_COMMAND_SECTIONS = new Set(["Befehle", "Commands"]);
+
 /** Ort, unter dem eine --skill-Ausgabe als Dokument geprüft wird: Links gelten ab der Wurzel. */
 const SKILL_PLACEMENT = "--skill-ausgabe.md";
 
@@ -2439,7 +2442,10 @@ function optionsAfterCommand(
  * unter „## Bibliotheken“ nach dem Ergebnis, das docs-check.sh an der geladenen
  * Bibliothek ermittelt hat. Befehle sind die, für
  * die docs-check.sh `--help` abgelegt hat (Paket und „## Befehle“, dort auch
- * `paket befehl` als Unterbefehl mit eigener Hilfe).
+ * `paket befehl` als Unterbefehl mit eigener Hilfe). Englische Ausgaben (Paket
+ * ohne passende Übersetzung) zählen gleich: „## Commands“, „## Libraries“,
+ * „Important:“. Fehlt der Befehlsabschnitt ganz, ist das ein Problem: Sonst
+ * bliebe die Ausgabe ungeprüft und hieße trotzdem „in Ordnung“.
  */
 export function checkSkill(
   run: SkillRun,
@@ -2488,6 +2494,7 @@ export function checkSkill(
 
   let section = "";
   let fenced = false;
+  let commandSection = false;
   text.split("\n").forEach((content, index) => {
     const line = index + 1;
     if (FENCE.test(content)) {
@@ -2504,10 +2511,13 @@ export function checkSkill(
     const heading = content.match(/^#{1,6}\s+(.*)$/);
     if (heading) {
       section = heading[1].trim();
+      if (/^##\s/.test(content) && SKILL_COMMAND_SECTIONS.has(section)) commandSection = true;
       return;
     }
     // Unter „## Befehle“ gehören Optionen ohne Befehl davor zum Befehl der Zeile.
-    const lead = section === "Befehle" ? content.match(/^-\s+`([^`]+)`/)?.[1] : undefined;
+    const lead = SKILL_COMMAND_SECTIONS.has(section)
+      ? content.match(/^-\s+`([^`]+)`/)?.[1]
+      : undefined;
     const owner = lead && commands.has(lead) ? lead : undefined;
     for (const [, span] of content.matchAll(/`([^`]+)`/g)) {
       const uses = optionsAfterCommand(span, commands);
@@ -2519,6 +2529,17 @@ export function checkSkill(
       }
     }
   });
+
+  if (!commandSection) {
+    add({
+      lines: [],
+      level: "problem",
+      message: "Die Ausgabe hat keinen Abschnitt „## Befehle“ (englisch „## Commands“); " +
+        "Befehle und ihre Optionen bleiben ungeprüft.",
+      advice:
+        "--skill-Ausgabe nach dem Format im tools-Skill gliedern: „# <paket>“, „## Befehle“, „## Beispiele“.",
+    });
+  }
 
   for (const { line, library, name, state } of run.names) {
     // „known“: Bibliothek als Ganzes ausgenommen, docs-check.sh hat sie nicht geladen.
