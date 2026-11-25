@@ -156,15 +156,16 @@ teardownFixture() {
 }
 
 # require-setup richtet ein, statt abzubrechen (T-92): Fehlt die Einrichtung oder
-# ist sie veraltet, laeuft make setup, auch fuer check, test-python und docs-check;
-# mit aktuellem Stempel nicht. Ohne BashLib genauso, es kommt erst mit setup. Belegt
-# ueber den devtools-Stub: make setup ruft ihn, mit DEVTOOLS_RC scheitert es mit
-# „Pakete nicht installiert“.
+# ist sie veraltet, laeuft make setup, auch fuer check, die test-*-Targets und
+# docs-check; mit aktuellem Stempel nicht. Ohne BashLib genauso, es kommt erst mit
+# setup; help, info, hints, version und tags richten dann ebenso ein (q-49).
+# Belegt ueber den devtools-Stub: make setup ruft ihn, mit DEVTOOLS_RC scheitert
+# es mit „Pakete nicht installiert“.
 testRequireSetup() {
     local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project" target
     makeToolStubs "${bin}" "${log}"
     MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
-    for target in require-setup check test-python docs-check; do
+    for target in require-setup check test-python test-bash test-deno docs-check; do
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         assertOutputContains "Pakete nicht installiert" "${target}: ohne Einrichtung laeuft make setup"
     done
@@ -182,26 +183,47 @@ testRequireSetup() {
     assertOutputContains "Pakete nicht installiert" \
         "require-setup: Stempel aelter als requirements-dev.txt, make setup laeuft"
     touch -t 202001010000 "${project}/requirements-dev.txt"
-    command rm -rf -- "${bin}" "${log}" "${project}/.venv"
+    command rm -rf -- "${project}/.venv"
 
-    # help und info nennen vor make setup make setup, ohne rohe Fehler.
-    for target in help info; do
-        MAKE_ENV=(BASH_LIBS=)
-        MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake "${target}"
+    # Ohne BashLib laeuft genau ein make setup; scheitert es, bricht das Target
+    # mit dessen Meldung ab, ohne rohe Fehler. Mit BashLib laeuft keins.
+    for target in help info hints version tags; do
+        : > "${log}"
+        MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         MAKE_ENV=()
-        assertFailed "${target}: ohne BashLib Abbruch"
-        assertOutputContains "BashLib fehlt, erst einrichten: make setup" "${target}: nennt make setup"
+        assertFailed "${target}: ohne BashLib und mit scheiterndem setup Abbruch"
+        assertOutputContains "Pakete nicht installiert" "${target}: ohne BashLib laeuft make setup"
+        assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "${target}: genau ein make setup"
         assertEquals "no" "$([[ "${output}" == *"No such file"* || "${output}" == *"not found"* ]] && echo yes || echo no)" \
             "${target}: ohne BashLib keine rohen Fehler"
+        command rm -rf -- "${project}/.venv"
+        : > "${log}"
+        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
+        assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "${target}: mit BashLib kein make setup"
     done
+    # Bringt make setup BashLib, findet help es im selben Lauf.
+    command rm -rf -- "${project}/.venv"
+    git -C "${project}" init -q
+    MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake help
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "help: nach make setup im selben Lauf Exit 0"
+    assertOutputContains "Alle verfügbaren Befehle anzeigen" "help: nach make setup die Hilfe"
+    command rm -rf -- "${project}/.venv" "${project}/.git"
     # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
+    MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake info
+    MAKE_ENV=()
     assertEquals "no" "$([[ "${output}" == *"tools.lib.sh"* ]] && echo yes || echo no)" \
         "info: ohne BashLib keine rohen Fehler von repo-info"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
 
 # Der Stempel der .venv folgt den Abhaengigkeiten aus pyproject.toml (devtools
 # tstamp, T-98): Ein Versionssprung wie bei make tag-* macht die Einrichtung
-# nicht veraltet, eine geaenderte Abhaengigkeit startet genau ein make setup.
+# nicht veraltet; eine geaenderte Abhaengigkeit oder ein neuer Befehl in
+# [project.scripts] (sein Einstieg in .venv/bin) startet genau ein make setup.
 # requirements-dev.txt installiert das Projekt selbst (-e .), so kommen BashLib
 # und deno aus dessen dependencies.
 testEinrichtungFolgtDenAbhaengigkeiten() {
@@ -230,9 +252,18 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     sed -E 's/"deno>=2"/"deno>=2.1"/' "${pyproject}.orig" > "${pyproject}"
     : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
-    MAKE_ENV=()
     assertOutputContains "Pakete nicht installiert" "Abhaengigkeit geaendert: make setup laeuft"
     assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "Abhaengigkeit geaendert: genau ein make setup"
+
+    command cp -- "${pyproject}.orig" "${pyproject}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
+    touch -t 202001010000 "${project}/.venv/.dependencies"
+    awk '{ print } /^\[project.scripts\]$/ { print "neu-befehl = \"projecttools.cli:main\"" }' \
+        "${pyproject}.orig" > "${pyproject}"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    MAKE_ENV=()
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "neuer Befehl: genau ein make setup"
     command mv -- "${pyproject}.orig" "${pyproject}"
     command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
@@ -317,6 +348,21 @@ testPythonBootstrapNurAusUmgebung() {
     command rm -rf -- "${fixture}/project/PWNED2" "${fixture}/project/.venv"
 }
 
+# ARGS von der Kommandozeile erreicht pytest als Worte, nie als Shell-Text.
+testArgsNurAusUmgebung() {
+    local venv="${fixture}/project/.venv"
+    mkdir -p "${venv}/bin"
+    printf '#!/bin/sh\necho "PYTEST-ARGS $*"\n' > "${venv}/bin/python"
+    chmod +x "${venv}/bin/python"
+    touch "${venv}/.installed"
+    runMake test-python "ARGS=-k x; touch PWNED3"
+    assertEquals "no" "$([[ -e "${fixture}/project/PWNED3" ]] && echo yes || echo no)" \
+        "ARGS: ; touch PWNED3 nicht ausgefuehrt"
+    runMake test-python "ARGS=-k changelog"
+    assertOutputContains "PYTEST-ARGS -m pytest -q tests/python -k changelog" "ARGS: als Worte an pytest"
+    command rm -rf -- "${fixture}/project/PWNED3" "${venv}"
+}
+
 # Ein Pfad mit Apostroph, Leerzeichen und $(…) aendert nur den Pfad in der
 # Ausgabe; die Shell fuehrt nichts davon aus. Geprueft wird das Makefile, darum
 # der devtools-Stub: Das echte devtools lehnt einen Checkout-Pfad mit $ selbst ab
@@ -359,6 +405,9 @@ testDenoAusVenv() {
     mkdir -p "${fixture}/project/.venv/tools"
     printf '#!/bin/sh\necho "VENV-DENO $*"\n' > "${fixture}/project/.venv/tools/deno"
     chmod +x "${fixture}/project/.venv/tools/deno"
+    # Eingerichtet: Stempel der Abhaengigkeiten aelter als der der Einrichtung.
+    touch -t 202001010000 "${fixture}/project/.venv/.dependencies"
+    touch "${fixture}/project/.venv/.installed"
     MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake test-deno
     assertOutputContains "VENV-DENO test" "test-deno: nimmt deno aus .venv/tools"
     command rm -rf -- "${fixture}/project/.venv"
@@ -443,8 +492,10 @@ testTagPatchVerknuepftDieSchritte() {
 
 # Legt in $1 Stubs fuer devtools und pipx an; beide haengen ihren Aufruf an $2 an.
 # devtools fuehrt den Befehl hinter -- aus (wie devtools exec), DEVTOOLS_RC laesst
-# es scheitern; tstamp reicht es an das installierte devtools weiter (schreibt nur
-# den Stempel); pipx gibt bei list PIPX_LIST aus und endet mit PIPX_RC.
+# es scheitern; mit STUB_BASHLIB legt exec statt dessen .venv/bin/bashlib-path an,
+# das STUB_BASHLIB ausgibt (wie pip mit BashLib, ohne Netz); tstamp reicht es an
+# das installierte devtools weiter (schreibt nur den Stempel); pipx gibt bei list
+# PIPX_LIST aus und endet mit PIPX_RC.
 makeToolStubs() {
     local -r bin="$1" log="$2"
     local real
@@ -456,6 +507,10 @@ makeToolStubs() {
 [ "\$2" = tstamp ] && [ -x "${real}" ] && exec "${real}" "\$@"
 echo "devtools \$*" >> "${log}"
 [ -n "\${DEVTOOLS_RC:-}" ] && exit "\${DEVTOOLS_RC}"
+if [ -n "\${STUB_BASHLIB:-}" ] && [ "\$2" = exec ]; then
+    mkdir -p .venv/bin && printf '#!/bin/sh\necho "%s"\n' "\${STUB_BASHLIB}" > .venv/bin/bashlib-path
+    chmod +x .venv/bin/bashlib-path; exit 0
+fi
 while [ "\$#" -gt 0 ] && [ "\$1" != "--" ]; do shift; done
 [ "\$#" -gt 0 ] && { shift; exec "\$@"; }
 exit 0
@@ -554,6 +609,15 @@ testInstallUndUninstall() {
         "install: Befehl ohne Backslash, uebersteht printf %b"
     eval "set -- ${command}"
     assertEquals "${odd}" "${3:-}" "install: Befehl nennt den Hauptcheckout unveraendert"
+    # hints nennt aus dem Worktree denselben Befehl fuer den Hauptcheckout.
+    local saved_env=("${MAKE_ENV[@]+"${MAKE_ENV[@]}"}")
+    MAKE_ENV=()
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMakeIn "${oddwt}" hints
+    MAKE_ENV=("${saved_env[@]+"${saved_env[@]}"}")
+    command="$(sed -n 's/.*Diese Arbeitskopie *//p' <<< "${output}" | head -1)"
+    eval "set -- ${command}"
+    assertEquals "make -C ${odd} install" "${1:-} ${2:-} ${3:-} ${4:-}" \
+        "hints: aus dem Worktree make -C <Hauptcheckout> install"
     command rm -rf -- "${odd}" "${oddwt}"
 
     : > "${log}"
@@ -572,13 +636,27 @@ testInstallUndUninstall() {
     command rm -rf -- "${bin}" "${log}" "${wt}" "${project}/.git"
 }
 
-testCleanEntferntBuildReste() {
-    mkdir -p "${fixture}/project/build/lib" "${fixture}/project/src/python/demo.egg-info"
+# clean setzt den Checkout zurueck: Einrichtung und Build-Reste.
+testCleanSetztCheckoutZurueck() {
+    local project="${fixture}/project" dir
+    mkdir -p "${project}/build/lib" "${project}/dist" "${project}/.venv/bin" "${project}/.tools/bin" \
+        "${project}/src/python/demo.egg-info"
+    touch "${project}/.venv/.installed"
     runMake clean
     assertEquals "0" "${rc}" "clean: Exit 0"
-    assertEquals "no" "$([[ -e "${fixture}/project/build" ]] && echo yes || echo no)" "clean: build/ entfernt"
-    assertEquals "no" "$([[ -e "${fixture}/project/src/python/demo.egg-info" ]] && echo yes || echo no)" \
-        "clean: *.egg-info entfernt"
+    for dir in build dist .venv .tools src/python/demo.egg-info; do
+        assertEquals "no" "$([[ -e "${project}/${dir}" ]] && echo yes || echo no)" "clean: ${dir} entfernt"
+    done
+}
+
+# info zeigt den Stand der Werkzeuge, auch ohne Starter.
+testInfoZeigtWerkzeuge() {
+    local tag
+    tag="$(sed -n 's/^DEVTOOLS_TAG=//p' "${fixture}/project/.dev-tools.conf.sh")"
+    MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake info
+    assertEquals "0" "${rc}" "info: ohne Starter Exit 0"
+    assertOutputContains "${tag}" "info: nennt DEVTOOLS_TAG"
+    assertOutputContains "fehlt" "info: ohne Starter fehlt"
 }
 
 # Das Makefile hat keine eigene Ausgabe- oder Versionslogik: kein MakeLib, kein
@@ -613,6 +691,7 @@ runAll() {
     testBashLibReihenfolge
     testPythonBootstrapAusRequiresPython
     testPythonBootstrapNurAusUmgebung
+    testArgsNurAusUmgebung
     testPfadMitSonderzeichen
     testDenoAusVenv
     testSetupOhneIndexKlar
@@ -621,7 +700,8 @@ runAll() {
     testSetupBringtWerkzeuge
     testBuildOhneSetup
     testInstallUndUninstall
-    testCleanEntferntBuildReste
+    testCleanSetztCheckoutZurueck
+    testInfoZeigtWerkzeuge
     testKeineEigeneLogik
 
     echo

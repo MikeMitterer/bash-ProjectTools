@@ -557,6 +557,9 @@ EOF
 # gegen diese Hilfe, nicht gegen die des Pakets. Das Paket zeigt seine Beispiele
 # in der eigenen --help (wie devtools); eine falsche Option darf sich dort nicht
 # selbst bestaetigen. Einen Unterbefehl, dessen --help scheitert, gibt es nicht.
+# Bei Befehlen aus mehreren Woertern gewinnt der laengste (`sub cfg set` vor
+# `sub cfg`). Eine Bibliothek mit "(Python)" wird mit den Zuweisungen des
+# Aufrufs importiert; jeder Name hinter "Wichtig:" muss ein Attribut des Moduls sein.
 # shellcheck disable=SC2016  # Backticks sind Markdown, keine Ersetzung
 testSkillUnterbefehlGegenEigeneHilfe() {
     mkdir -p "${fixture}/bin"
@@ -571,6 +574,8 @@ case "${1:-}" in
 
 - `sub run` (schreibt): Etwas tun. Wann: schnell mit `--fast`, alt mit `--slow`.
 - `sub gone` (liest): Gibt es nicht mehr.
+- `sub cfg` (liest): Einstellungen zeigen.
+- `sub cfg set` (schreibt): Einstellung setzen.
 
 ## Beispiele
 
@@ -578,17 +583,33 @@ case "${1:-}" in
 sub run --fast      # schnell
 sub run --bogus     # falsch
 sub --version       # Version
+sub cfg set --key x # setzen
+sub cfg set --wrong # falsch
 ```
+
+## Bibliotheken
+
+- `subpkg` (Python): Hilfen. Wann: immer. Wichtig: `Present`, `Gone`
+- `nopkg` (Python): Fehlt. Wann: nie. Wichtig: `Thing`
 MD
         ;;
-    --help) printf 'usage: sub [--help] [--version] [--skill] {run}\n\n  sub run --fast\n  sub run --bogus\n  sub run --slow\n' ;;
+    --help) printf 'usage: sub [--help] [--version] [--skill] {run,cfg}\n\n  sub run --fast\n  sub run --bogus\n  sub run --slow\n  sub cfg set --wrong\n' ;;
     run) [[ "${2:-}" == --help ]] && echo "usage: sub run [--fast] [-h | --help]" ;;
+    cfg)
+        case "${2:-}" in
+            --help) echo "usage: sub cfg {set} [-h | --help]" ;;
+            set) [[ "${3:-}" == --help ]] && echo "usage: sub cfg set [--key KEY] [-h | --help]" ;;
+            *) exit 2 ;;
+        esac
+        ;;
     *) echo "unbekannt: ${1:-}" >&2; exit 2 ;;
 esac
 EOF
     chmod +x "${fixture}/bin/sub"
-    git -C "${fixture}" add -f bin/sub
-    printf '# shellcheck disable=SC2034\nSKILLS=("bin/sub --skill|Unterbefehle")\n' > "${fixture}/skill.conf.sh"
+    mkdir -p "${fixture}/pylib/subpkg"
+    printf 'Present = 1\n' > "${fixture}/pylib/subpkg/__init__.py"
+    git -C "${fixture}" add -f bin/sub pylib
+    printf '# shellcheck disable=SC2034\nSKILLS=("PYTHONPATH=pylib bin/sub --skill|Unterbefehle")\n' > "${fixture}/skill.conf.sh"
     runScript --config skill.conf.sh --run
     assertEquals "1" "${rc}" "Unterbefehl: falsche Option und fehlender Befehl ergeben Exit-Code 1"
     assertOutputContains "sub run --bogus" "Unterbefehl: Option im Beispiel gegen sub run --help"
@@ -596,9 +617,15 @@ EOF
     assertOutputContains "sub gone --help" "Unterbefehl: scheiternde Hilfe gemeldet"
     assertOutputLacks "sub run --fast" "Unterbefehl: Option aus sub run --help gilt"
     assertOutputLacks "sub --version" "Unterbefehl: Option des Pakets weiter aus seiner --help"
+    assertOutputContains "sub cfg set --wrong" "Unterbefehl: laengster Befehl, Option fehlt in sub cfg set --help"
+    assertOutputLacks "--key" "Unterbefehl: laengster Befehl gewinnt, --key aus sub cfg set --help"
+    assertOutputContains "\`Gone\` steht unter" "Python: fehlendes Attribut gemeldet"
+    assertOutputLacks "\`Present\`" "Python: vorhandenes Attribut gilt (PYTHONPATH aus dem Aufruf)"
+    assertOutputContains "\`nopkg\` lässt sich nicht laden" "Python: Modul ohne Import gemeldet"
+    assertOutputLacks "liegt aber nicht versioniert" "Python: kein Fehlbefund nofile"
 
-    git -C "${fixture}" rm -q -r --cached bin
-    command rm -rf -- "${fixture}/bin" "${fixture}/skill.conf.sh"
+    git -C "${fixture}" rm -q -r --cached bin pylib
+    command rm -rf -- "${fixture}/bin" "${fixture}/pylib" "${fixture}/skill.conf.sh"
 }
 
 testUngueltigerAusdruckBrichtAb() {

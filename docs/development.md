@@ -25,7 +25,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
-| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build` und `make build-check` rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`build-check` ab v0.8.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit Befehlen ab v0.10.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
@@ -59,15 +59,22 @@ Doku wie `make docs-check`.
 
 `make setup` ist der einzige Weg, das Projekt einzurichten, und lässt sich
 beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
-`requirements-dev.txt`, eine eingebundene Requirements-Datei oder
-`pyproject.toml` neuer ist als die Stempeldatei `.venv/.installed`. Die
-Prüf-Targets (`make check`, `make test`, `make test-python`, `make lint`,
-`make docs-check`) und der pre-commit-Hook richten selbst ein: Fehlt die
+`requirements-dev.txt`, eine eingebundene Requirements-Datei oder der Stempel
+der Abhängigkeiten `.venv/.dependencies` neuer ist als die Stempeldatei
+`.venv/.installed`. Den Stempel der Abhängigkeiten schreibt `devtools tstamp`
+beim Einlesen des Makefiles, und nur, wenn sich in `pyproject.toml` die
+Abhängigkeiten oder die Befehle (`[project.scripts]`) ändern; ein reiner
+Versionssprung nach `make tag-*` macht die Einrichtung nicht veraltet. Die
+Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,
+`make test-python`, `make lint`, `make docs-check`) und der pre-commit-Hook
+richten selbst ein: Fehlt die
 Einrichtung oder ist sie veraltet, etwa nach einem neuen Befehl in
 `pyproject.toml`, führen sie zuerst `make setup` aus und prüfen danach; ist sie
 aktuell, läuft kein `make setup`. Der Hook tut das im Checkout, nicht in seiner
-Kopie des vorgemerkten Stands. Fehlt BashLib, nennen `make help`, `make info`
-und `make hints` `make setup` als nächsten Schritt.
+Kopie des vorgemerkten Stands. Fehlt BashLib, etwa im frischen Klon, rufen
+`make help`, `make info`, `make hints`, `make version` und `make tags` zuerst
+`make setup` auf (Entscheidung q-49); mit BashLib richten sie nichts ein, auch
+bei veralteter Einrichtung.
 
 Die Make-Targets verwenden immer die Skripte aus diesem Checkout, nicht die
 aus `PROJECT_TOOLS` der Umgebung.
@@ -79,8 +86,8 @@ aus `PROJECT_TOOLS` der Umgebung.
 | Befehl | Zweck |
 |---|---|
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
-| `make info` | Pfade, BashLib und Python-Umgebung dieser Arbeitskopie |
-| `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps |
+| `make info` | Pfade, BashLib, Python-Umgebung, `DEVTOOLS_TAG` und die Version des Starters `devtools` („fehlt“ ohne Starter) |
+| `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps; `make install` mit dem Pfad des Hauptcheckouts, auch aus einem Worktree |
 | `make install` | ProjectTools für den User aus dieser Arbeitskopie installieren, editierbar über `devtools exec -- pipx install --force -e`: Die Befehle aus `[project.scripts]` zeigen auf `src/` und ersetzen eine Installation per Release-Tag, BashLib kommt mit rechnerlokaler Zuordnung aus dem lokalen Repo. Braucht weder `make setup` noch BashLib; fehlt der Starter, installiert es ihn zuerst. Nur im Hauptcheckout, in einem Worktree bricht es ab und nennt den Hauptcheckout. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make uninstall` | ProjectTools mit `pipx uninstall` entfernen; ist es nicht installiert, sagt es das und endet ohne Fehler |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
@@ -88,7 +95,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make lint` | Shellcheck, `deno lint` und Ruff |
 | `make docs-check` | Nur die Doku-Prüfung; richtet eine veraltete `.venv` vorher mit `make setup` ein |
 | `make status` | Git-Status und offene Blocker-Issues |
-| `make clean` | Test- und Lint-Caches und Reste von Paket-Builds löschen |
+| `make clean` | Checkout zurücksetzen: `.venv`, `.tools`, `dist`, `build`, Test- und Lint-Caches; das nächste Target, das die Einrichtung braucht, ruft `make setup` selbst auf |
 | `make build` | Wheel und sdist für externe User unter `dist/` bauen; fehlt die Einrichtung, holt es sie nach, statt mit „make setup“ abzubrechen. `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
 | `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren, über `devtools build-check`: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --version`; die Ergebniszeile nennt die Version. Scheitert es, zeigt es die letzten Zeilen von pip und für jeden Tag, der noch nicht auf dem Remote liegt, den Push-Befehl |
 | `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
@@ -97,7 +104,9 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
 Einzelne Teile laufen auch über `make test-bash`, `make test-deno` und
-`make test-python`; `ARGS` reicht Optionen an pytest weiter:
+`make test-python`; `ARGS` reicht Optionen an pytest weiter, als einzelne
+Wörter, ohne dass die Shell sie auswertet (Anführungszeichen darin gruppieren
+also nicht):
 
 ```bash
 make test-python ARGS="-k changelog"
@@ -140,7 +149,8 @@ Was die Suiten besonders prüfen:
   Pfad.
 - **`tests/bash/makefile.test.sh`** startet `make` in einer Kopie mit leerer
   Umgebung und prüft nur, was das Makefile selbst zusagt: `require-setup` samt
-  veralteter Stempeldatei, `setup` mit BashLib aus der `.venv`, die Reihenfolge
+  veralteter Stempeldatei (Versionssprung ohne, neue Abhängigkeit oder neuer
+  Befehl mit `make setup`), `setup` mit BashLib aus der `.venv`, die Reihenfolge
   der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
   `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
   werden, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
