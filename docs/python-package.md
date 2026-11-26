@@ -34,4 +34,6 @@ entfernt, laufen die Befehle weiter: Die Bash-Werkzeuge brauchen kein Python,
 `projecttools`, `changelog`, `publish` und `dockerhub-readme` nehmen dann
 `python3` aus dem `PATH`. Neu installieren ist erst nötig, wenn auch das
 fehlt. Aus einem Checkout gestartet (`bin/<befehl>`), nimmt der Starter alles
-aus dessen `src/` und BashLib und Deno aus dessen `.venv`.
+aus dessen `src/` und BashLib und Deno aus dessen `.venv`. Eine editierbare
+Installation von vor dieser Umstellung behält ihre Python-Starter, bis
+`make install` erneut läuft; bis dahin funktionieren sie weiter.

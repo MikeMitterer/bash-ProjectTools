@@ -175,6 +175,46 @@ def python_environment() -> dict[str, str]:
     return environment
 
 
+# Übergang für alte Python-Starter: Eine editierbare Installation von vor T-101 hat in
+# bin/ noch Starter aus [project.scripts], die diese Funktionen aufrufen. Sie laufen
+# weiter, bis `make install` sie durch die Bash-Starter (bin/projecttools) ersetzt;
+# neue Installationen rufen die Bash-Skripte direkt.
+def _run_bash(name: str) -> int:
+    script = tool_root() / "bash" / f"{name}.sh"
+    environment = tool_environment()
+    environment["PROJECTTOOLS_APPNAME"] = name
+    os.execve(script, [str(script), *sys.argv[1:]], environment)
+    return 1  # pragma: no cover - execve kehrt nicht zurück
+
+
+def docs_check() -> int:
+    return _run_bash("docs-check")
+
+
+def repo_status() -> int:
+    return _run_bash("repo-status")
+
+
+def dev_ports() -> int:
+    return _run_bash("dev-ports")
+
+
+def npm_publish() -> int:
+    return _run_bash("npm-publish")
+
+
+def pkg_link() -> int:
+    return _run_bash("pkg-link")
+
+
+def repo_info() -> int:
+    return _run_bash("repo-info")
+
+
+def tag_version() -> int:
+    return _run_bash("tag-version")
+
+
 def _run_python(name: str) -> int:
     """Python-Werkzeug über py-run.py, mit eigener venv aus <name>.requirements.txt.
 

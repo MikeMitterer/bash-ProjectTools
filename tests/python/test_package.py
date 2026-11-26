@@ -375,6 +375,31 @@ def test_commands_survive_dead_interpreter(
     assert version.stdout.strip() == VERSION, version.stderr
 
 
+def test_old_python_starters_keep_working(installed: Path, tmp_path: Path) -> None:
+    """Übergang: Eine editierbare Installation von vor T-101 hat in bin/ noch die alten
+    Python-Starter aus [project.scripts] (projecttools.cli:<befehl>); bis `make install`
+    sie ersetzt, laufen sie weiter."""
+    for command in COMMANDS:
+        function = "main" if command == "projecttools" else command.replace("-", "_")
+        starter = tmp_path / command
+        starter.write_text(
+            f"#!{installed / 'bin/python'}\n"
+            "import sys\n"
+            f"from projecttools.cli import {function}\n"
+            f"sys.exit({function}())\n",
+            encoding="utf-8",
+        )
+        starter.chmod(0o755)
+        result = subprocess.run(
+            [str(starter), "--help"],
+            cwd=tmp_path,
+            env={**os.environ, "BASH_LIBS": BASH_LIBS},
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"{command}: {result.stderr}"
+
+
 @pytest.mark.parametrize("kind", ["installed", "installed_dead"])
 def test_package_in_working_directory_does_not_shadow_cli(
     kind: str, request: pytest.FixtureRequest, tmp_path: Path
