@@ -115,11 +115,13 @@ if [[ -f ${_script} && ! -L ${_script} ]]; then
 fi
 
 # Python-Werkzeug: projecttools.cli.<name> (Bindestrich → Unterstrich), projecttools → main.
-# addsitedir liest auch die .pth der editierbaren Installation; -E -s wie der pipx-Starter.
+# addsitedir liest auch die .pth der editierbaren Installation. -I (isoliert, schließt -E und
+# -s ein): kein Code aus dem aktuellen Verzeichnis, ein Ordner projecttools/ im Projekt
+# ersetzt nicht das installierte Paket.
 _function="${_NAME//-/_}"
 [[ ${_NAME} == projecttools ]] && _function="main"
 _interpreter="$(_python)" || _fail "kein Python gefunden (python3 im PATH); ${_NAME} braucht Python"
-exec "${_interpreter}" -E -s -c '
+exec "${_interpreter}" -I -c '
 import site, sys
 _, origin, source, packages, function, *arguments = sys.argv
 if source:

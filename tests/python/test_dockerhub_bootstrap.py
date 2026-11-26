@@ -43,11 +43,14 @@ def test_python_hilfe_funktioniert_ohne_installierte_pakete() -> None:
     assert "--preview" in result.stdout and "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("existing", ["none", "fresh", "dead"])
 def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
-    tmp_path: Path, existing: bool
+    tmp_path: Path, existing: str
 ) -> None:
-    """PIP_FIND_LINKS/PIP_NO_INDEX erlauben dieselbe Installation mit lokalen Wheels."""
+    """PIP_FIND_LINKS/PIP_NO_INDEX erlauben dieselbe Installation mit lokalen Wheels.
+
+    dead: Die Werkzeug-venv stammt von einem Python, das Homebrew inzwischen entfernt
+    hat (bin/python* zeigen ins Leere); der Runner baut sie neu, statt zu scheitern."""
     project = tmp_path / "consumer with spaces"
     project.mkdir()
     (project / "docker").mkdir(exist_ok=True)
@@ -59,7 +62,7 @@ def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
     project_python.write_text("#!/bin/sh\nexit 42\n")
     project_python.chmod(0o755)
     original = project_python.read_bytes()
-    if existing:
+    if existing != "none":
         subprocess.run(
             [sys.executable, "-m", "venv", "--without-pip", str(runtime.parent.parent)], check=True
         )
@@ -67,13 +70,17 @@ def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
             subprocess.run([str(runtime), "-c", "import httpx"], capture_output=True).returncode
             != 0
         )
+    if existing == "dead":
+        for link in runtime.parent.glob("python*"):
+            link.unlink()
+            link.symlink_to("/nonexistent/python3.99")
     environment = {
         **os.environ,
         "PYTHON_BOOTSTRAP": sys.executable,
         "XDG_CACHE_HOME": str(tmp_path / "cache"),
         "PIP_NO_CACHE_DIR": "1",
     }
-    if not existing:
+    if existing == "none":
         environment.pop("PYTHON_BOOTSTRAP", None)
     command = [
         str(SCRIPT),

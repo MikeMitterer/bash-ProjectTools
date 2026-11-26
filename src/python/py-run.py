@@ -219,28 +219,30 @@ def tool_python(engine: Path, arguments: list[str]) -> Path:
             _("The tool environment must not be a symlink. Check the ProjectTools cache directory.")
         )
     interpreter = venv / "bin/python"
-    if not interpreter.exists():
-        if not run_command([str(bootstrap), "-m", "venv", str(venv)]):
+    usable = [
+        str(interpreter),
+        "-c",
+        f"import pathlib,sys; assert sys.version_info >= {minimum_python()}; assert "
+        "sys.prefix != sys.base_prefix; assert "
+        "pathlib.Path(sys.prefix).resolve() == "
+        "pathlib.Path(sys.argv[1]).resolve()",
+        str(venv),
+    ]
+    # Fehlt der Interpreter oder taugt er nicht mehr (etwa nach einem Python-Wechsel von
+    # Homebrew zeigt bin/python ins Leere), wird die venv neu gebaut. --clear, weil venv
+    # sonst den alten Link bin/python stehen lässt.
+    if not (interpreter.exists() and run_command(usable)):
+        if not run_command([str(bootstrap), "-m", "venv", "--clear", str(venv)]):
             raise RuntimeError(
                 _("Could not create .venv. Check Python's venv support and directory permissions.")
             )
-    if not run_command(
-        [
-            str(interpreter),
-            "-c",
-            f"import pathlib,sys; assert sys.version_info >= {minimum_python()}; assert "
-            "sys.prefix != sys.base_prefix; assert "
-            "pathlib.Path(sys.prefix).resolve() == "
-            "pathlib.Path(sys.argv[1]).resolve()",
-            str(venv),
-        ]
-    ):
-        raise RuntimeError(
-            _(
-                "The tool .venv must be a working virtual environment with Python {version} "
-                "or newer."
-            ).format(version="{}.{}".format(*minimum_python()))
-        )
+        if not run_command(usable):
+            raise RuntimeError(
+                _(
+                    "The tool .venv must be a working virtual environment with Python {version} "
+                    "or newer."
+                ).format(version="{}.{}".format(*minimum_python()))
+            )
     stamp = runtime / "requirements.sha256"
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
     unchanged = stamp.is_file() and stamp.read_text() == digest

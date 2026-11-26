@@ -375,6 +375,20 @@ def test_commands_survive_dead_interpreter(
     assert version.stdout.strip() == VERSION, version.stderr
 
 
+@pytest.mark.parametrize("kind", ["installed", "installed_dead"])
+def test_package_in_working_directory_does_not_shadow_cli(
+    kind: str, request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    """Ein Ordner projecttools/ im Projekt ersetzt nicht das installierte Paket: Der
+    Starter lädt keinen Code aus dem aktuellen Verzeichnis, auch nicht mit python3 aus
+    dem PATH."""
+    (tmp_path / "projecttools").mkdir()
+    (tmp_path / "projecttools/__init__.py").write_text("", encoding="utf-8")
+    result = run(request.getfixturevalue(kind), "projecttools", "--version", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == VERSION
+
+
 def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "README.md").write_text("# Demo\n\nText.\n", encoding="utf-8")
