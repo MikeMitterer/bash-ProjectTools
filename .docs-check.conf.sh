@@ -187,7 +187,7 @@ DEPENDS_HINT=(
     "src/python/py-run.py,src/bash/py-run.sh|docs/tools/py-run.md|30|Werkzeug-Dokument"
     "src/python/projecttools/ui/colors.py,Makefile|docs/cli-themes.md|30|Theme-Beschreibung (Python-Hilfe und Make-Ausgabe)"
     "Makefile,requirements-dev.txt,pyproject.toml,scripts|docs/development.md|30|Befehle, Einrichten und Voraussetzungen"
-    "pyproject.toml,src/python/projecttools/cli.py|docs/python-package.md|30|Paket, Befehle und Abhängigkeiten"
+    "pyproject.toml,src/python/projecttools/cli.py,bin/projecttools|docs/python-package.md|30|Paket, Befehle und Abhängigkeiten"
     "docs/README.template.md|README.md|30|README folgt der Projektvorlage"
     "docs/README.template.md|README.de.md|30|README folgt der Projektvorlage"
 )
@@ -201,11 +201,11 @@ TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung des README"
 )
 
-# Beschreibung der Befehle für Agenten: die Ausgabe von --skill. PYTHONPATH
-# geht vor der editierbaren Installation in .venv: So kommen --skill, die
-# --help-Aufrufe (docs-check gibt die Zuweisung weiter) und die Bash-Skripte
-# dahinter (tool_root) aus dem geprüften Stand, im pre-commit-Hook also aus
-# dem vorgemerkten, nicht aus dem Arbeitsbaum.
+# Beschreibung der Befehle für Agenten: die Ausgabe von --skill. Der Starter
+# unter bin/ nimmt im Checkout alles aus dessen src/ (Python-Paket und
+# Bash-Skripte), BashLib und deno aus .venv: So kommen --skill und die
+# --help-Aufrufe der Befehle daneben aus dem geprüften Stand, im pre-commit-Hook
+# also aus dem vorgemerkten, nicht aus dem Arbeitsbaum.
 SKILLS=(
-    "PYTHONPATH=src/python .venv/bin/projecttools --skill|Beschreibung der Befehle für Agenten"
+    "bin/projecttools --skill|Beschreibung der Befehle für Agenten"
 )

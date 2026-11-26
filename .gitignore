@@ -16,3 +16,6 @@ node_modules/
 build/
 dist/
 *.egg-info/
+
+# Befehle des Pakets (script-files); ein globales bin/ in ~/.gitignore gilt hier nicht
+!/bin/

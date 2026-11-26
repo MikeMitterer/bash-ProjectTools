@@ -63,8 +63,11 @@ beliebig oft aufrufen. Die Pakete gleicht es nur neu ab, wenn
 der Abhängigkeiten `.venv/.dependencies` neuer ist als die Stempeldatei
 `.venv/.installed`. Den Stempel der Abhängigkeiten schreibt `devtools tstamp`
 beim Einlesen des Makefiles, und nur, wenn sich in `pyproject.toml` die
-Abhängigkeiten oder die Befehle (`[project.scripts]`) ändern; ein reiner
-Versionssprung nach `make tag-*` macht die Einrichtung nicht veraltet. Die
+Abhängigkeiten ändern; ein reiner Versionssprung nach `make tag-*` macht die
+Einrichtung nicht veraltet. Die Befehle sind Bash-Starter unter `bin/`
+(`script-files`), die `.venv/bin` als Kopie hält: Ein neuer Befehl in `bin/`
+oder ein geänderter Starter `bin/projecttools` macht die Einrichtung ebenfalls
+veraltet. Die
 Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,
 `make test-python`, `make lint`, `make docs-check`) und der pre-commit-Hook
 richten selbst ein: Fehlt die
@@ -88,7 +91,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
 | `make info` | Pfade, BashLib, Python-Umgebung, `DEVTOOLS_TAG` und die Version des Starters `devtools` („fehlt“ ohne Starter) |
 | `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps; `make install` mit dem Pfad des Hauptcheckouts, auch aus einem Worktree |
-| `make install` | ProjectTools für den User aus dieser Arbeitskopie installieren, editierbar über `devtools exec -- pipx install --force -e`: Die Befehle aus `[project.scripts]` zeigen auf `src/` und ersetzen eine Installation per Release-Tag, BashLib kommt mit rechnerlokaler Zuordnung aus dem lokalen Repo. Braucht weder `make setup` noch BashLib; fehlt der Starter, installiert es ihn zuerst. Nur im Hauptcheckout, in einem Worktree bricht es ab und nennt den Hauptcheckout. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
+| `make install` | ProjectTools für den User aus dieser Arbeitskopie installieren, editierbar über `devtools exec -- pipx install --force -e`: Die Befehle aus `bin/` (Bash-Starter) zeigen auf `src/` und ersetzen eine Installation per Release-Tag, BashLib kommt mit rechnerlokaler Zuordnung aus dem lokalen Repo. Braucht weder `make setup` noch BashLib; fehlt der Starter, installiert es ihn zuerst. Nur im Hauptcheckout, in einem Worktree bricht es ab und nennt den Hauptcheckout. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
 | `make uninstall` | ProjectTools mit `pipx uninstall` entfernen; ist es nicht installiert, sagt es das und endet ohne Fehler |
 | `make check` | Voller Prüflauf: Doku-Prüfung, alle Tests und Lint; so prüft auch agent-lessons (`integration_check`) |
 | `make test` | Doku-Prüfung, Bash-, Deno- und Python-Tests |
@@ -239,8 +242,9 @@ erneut bumpen.
 
 | Pfad | Inhalt |
 |---|---|
+| `bin/` | Bash-Starter der Befehle des Pakets: `projecttools`, die übrigen sind Links darauf; laufen ohne Python-Starter, auch wenn der Interpreter der venv fehlt |
 | `src/bash/` | Bash-Skripte; `changelog.sh` und `dockerhub-readme.sh` sind Links auf `py-run.py` |
-| `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` samt Befehlen (`projecttools/cli.py`) |
+| `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` mit dem Python-Teil der Befehle (`projecttools/cli.py`) |
 | `src/deno/` | Die Prüfung von `docs-check` |
 | `src/deno/clitheme/` | Deno-Package für die Ausgabe im Theme von clitheme (`clitheme export --json`), eigenständig und auslagerbar, mit eigenen Tests |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |

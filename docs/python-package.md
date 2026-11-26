@@ -26,3 +26,12 @@ Danach ist `from projecttools.ui.colors import HelpFormatter, Theme` ohne
 maschinenabhängigen Pfad oder `sys.path`-Änderung möglich. Die Installation
 gehört zur Umgebung des konsumierenden Projekts; der ProjectTools-Runner
 ändert diese Umgebung nicht.
+
+Die pipx-Befehle sind Bash-Starter (`bin/projecttools`, die übrigen
+sind Links darauf; im Paket `script-files`), keine Python-Starter. Fällt der
+Interpreter der pipx-venv weg, etwa weil Homebrew eine Python-Version
+entfernt, laufen die Befehle weiter: Die Bash-Werkzeuge brauchen kein Python,
+`projecttools`, `changelog`, `publish` und `dockerhub-readme` nehmen dann
+`python3` aus dem `PATH`. Neu installieren ist erst nötig, wenn auch das
+fehlt. Aus einem Checkout gestartet (`bin/<befehl>`), nimmt der Starter alles
+aus dessen `src/` und BashLib und Deno aus dessen `.venv`.

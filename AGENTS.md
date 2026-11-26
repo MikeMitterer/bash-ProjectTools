@@ -11,7 +11,8 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
 - **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
   `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
-  stehen nur in `pyproject.toml`, die Befehle in `src/python/projecttools/cli.py`.
+  stehen nur in `pyproject.toml`; die Befehle sind Bash-Starter unter `bin/` (`script-files`,
+  ohne Python-Starter), ihr Python-Teil in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
 - **Ohne Installation** — Konsum direkt via `PROJECT_TOOLS`-Env-Variable
   (`~/.ci.machine.bashrc` → `.../ProjectTools/src`)

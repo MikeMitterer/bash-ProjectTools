@@ -26,21 +26,8 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/MikeMitterer/bash-ProjectTools"
 
-[project.scripts]
-projecttools = "projecttools.cli:main"
-docs-check = "projecttools.cli:docs_check"
-repo-status = "projecttools.cli:repo_status"
-changelog = "projecttools.cli:changelog"
-dev-ports = "projecttools.cli:dev_ports"
-dockerhub-readme = "projecttools.cli:dockerhub_readme"
-npm-publish = "projecttools.cli:npm_publish"
-pkg-link = "projecttools.cli:pkg_link"
-publish = "projecttools.cli:publish"
-repo-info = "projecttools.cli:repo_info"
-tag-version = "projecttools.cli:tag_version"
-
 # Die Skripte aus src/ kommen im Paket unter projecttools/tools/; eine
-# editierbare Installation liest sie direkt aus src/ (projecttools.cli).
+# editierbare Installation liest sie direkt aus src/ (bin/projecttools).
 [tool.setuptools]
 packages = [
     "projecttools",
@@ -51,6 +38,22 @@ packages = [
     "projecttools.tools.python",
 ]
 include-package-data = false
+# Befehle des Pakets: Bash-Starter ohne Python-Starter (bin/projecttools, die übrigen
+# sind Links darauf). Sie laufen weiter, wenn der Interpreter der venv fehlt, etwa
+# nach einem Python-Wechsel von Homebrew; pipx verlinkt sie wie [project.scripts].
+script-files = [
+    "bin/projecttools",
+    "bin/docs-check",
+    "bin/repo-status",
+    "bin/changelog",
+    "bin/dev-ports",
+    "bin/dockerhub-readme",
+    "bin/npm-publish",
+    "bin/pkg-link",
+    "bin/publish",
+    "bin/repo-info",
+    "bin/tag-version",
+]
 
 [tool.setuptools.package-dir]
 "" = "src/python"
