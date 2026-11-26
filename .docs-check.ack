@@ -6,6 +6,7 @@ docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|bc4c428f0d17db4c5ba
 docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
-docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|c076d2eed8bb7ef2fe1814dd236786ab3b9fef4c|2026-11-24
-docs/development.md|Makefile,requirements-dev.txt,pyproject.toml,scripts|24bc30c6c69629773c6b1df1af409f576c17c57a|2026-11-24
 docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|24bc30c6c69629773c6b1df1af409f576c17c57a|2026-11-24
+docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
+README.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
+README.de.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
