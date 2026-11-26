@@ -218,6 +218,8 @@ def test_skill_describes_each_command_for_agents(installed: Path, tmp_path: Path
         assert rows[match[1]] <= SKILL_EFFECTS, line
     assert sorted(rows) == sorted(set(COMMANDS) - {"projecttools"})
     assert "beendet" in rows["dev-ports"]
+    docs_check = next(line for line in output.splitlines() if line.startswith("- `docs-check`"))
+    assert "`--run --as README.md <entwurf>`" in docs_check, docs_check
     assert {"schreibt", "git"} <= rows["tag-version"]
     assert {"schreibt", "git"} <= rows["changelog"]
     assert "veröffentlicht" in rows["npm-publish"]

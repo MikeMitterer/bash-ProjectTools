@@ -69,8 +69,14 @@ Im Projekt-Root:
 docs-check.sh --example > .docs-check.conf.sh   # README-Dateien, docs/ und Pflichtdateien vorschlagen
 docs-check.sh --run                              # alle Dokumente aus der Config
 docs-check.sh --run README.md                    # nur diese Datei
+docs-check.sh --run --as README.md /pfad/entwurf.md   # Entwurf, als läge er an README.md
 docs-check.sh --ack docs/images/dashboard.png    # angesehen, nichts zu tun
 ```
+
+`--as PFAD` prüft genau eine Datei, etwa einen Entwurf außerhalb des Repos,
+so, als läge sie schon an `PFAD` im Projekt: Relative Links gelten von dort
+aus. Es geht nur mit `--run` und genau einer Datei; sonst
+endet `docs-check` mit Exit-Code 1 und nennt einen gültigen Aufruf.
 
 [↑ Übersicht](#übersicht)
 
@@ -128,9 +134,9 @@ ohne Farben und ohne Umbruch, jede Meldung in einer Zeile; so finden Hooks und
 Die Prüfung macht `src/deno/docs-check.ts` (Deno 2), nur lesend, nur `git`,
 ohne Netz. Projektfakten liest sie nur aus versionierten Dateien und nie aus
 Dateien mit Zugangsdaten (`.env` außer Beispieldateien, Schlüssel, Secrets,
-Token u. a.), auch nicht über Makefile-Einbindungen. Agenten rufen sie auch
-direkt auf, etwa der Skill `docs-conventions` für einen Entwurf an anderer
-Stelle:
+Token u. a.), auch nicht über Makefile-Einbindungen. Für einen Entwurf an
+anderer Stelle genügt `docs-check --run --as` (siehe [Aufruf](#aufruf)); direkt
+aufgerufen sieht es so aus:
 
 ```bash
 deno run --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --as README.md /pfad/zum/entwurf.md
