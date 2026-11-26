@@ -97,6 +97,15 @@ def run_command(arguments: list[str]) -> bool:
     )
 
 
+def isolated(interpreter: Path | str, *arguments: str) -> list[str]:
+    """Hilfsaufruf eines Interpreters ohne das aktuelle Projekt im Importpfad (-I).
+
+    Prüfungen, venv und pip laufen im Ordner des Aufrufers; eine pathlib.py oder venv.py
+    dort darf sie weder verfälschen noch einen Neubau der Werkzeug-venv auslösen.
+    """
+    return [str(interpreter), "-I", *arguments]
+
+
 @functools.cache
 def minimum_python() -> tuple[int, int]:
     """Mindestversion aus requires-python, der einzigen Quelle.
@@ -171,9 +180,9 @@ def bootstrap_python() -> Path:
     ]
     for candidate in dict.fromkeys(candidates):
         interpreter = shutil.which(candidate)
-        if interpreter and run_command([
-            interpreter, "-c", f"import sys; sys.exit(sys.version_info < {minimum})"
-        ]):
+        if interpreter and run_command(
+            isolated(interpreter, "-c", f"import sys; sys.exit(sys.version_info < {minimum})")
+        ):
             return Path(interpreter)
     raise version_error(minimum)
 
@@ -219,20 +228,20 @@ def tool_python(engine: Path, arguments: list[str]) -> Path:
             _("The tool environment must not be a symlink. Check the ProjectTools cache directory.")
         )
     interpreter = venv / "bin/python"
-    usable = [
-        str(interpreter),
+    usable = isolated(
+        interpreter,
         "-c",
         f"import pathlib,sys; assert sys.version_info >= {minimum_python()}; assert "
         "sys.prefix != sys.base_prefix; assert "
         "pathlib.Path(sys.prefix).resolve() == "
         "pathlib.Path(sys.argv[1]).resolve()",
         str(venv),
-    ]
+    )
     # Fehlt der Interpreter oder taugt er nicht mehr (etwa nach einem Python-Wechsel von
     # Homebrew zeigt bin/python ins Leere), wird die venv neu gebaut. --clear, weil venv
     # sonst den alten Link bin/python stehen lässt.
     if not (interpreter.exists() and run_command(usable)):
-        if not run_command([str(bootstrap), "-m", "venv", "--clear", str(venv)]):
+        if not run_command(isolated(bootstrap, "-m", "venv", "--clear", str(venv))):
             raise RuntimeError(
                 _("Could not create .venv. Check Python's venv support and directory permissions.")
             )
@@ -247,8 +256,8 @@ def tool_python(engine: Path, arguments: list[str]) -> Path:
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
     unchanged = stamp.is_file() and stamp.read_text() == digest
     installed = run_command(
-        [
-            str(interpreter),
+        isolated(
+            interpreter,
             "-c",
             """
 import importlib.metadata, pathlib, re, sys
@@ -258,11 +267,15 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
         assert importlib.metadata.version(pin[1]) == pin[2]
 """,
             str(requirements),
-        ]
+        )
     )
-    if not unchanged or not installed or not run_command([str(interpreter), "-m", "pip", "check"]):
-        if not run_command([str(interpreter), "-m", "pip", "--version"]):
-            if not run_command([str(interpreter), "-m", "ensurepip", "--upgrade"]):
+    if (
+        not unchanged
+        or not installed
+        or not run_command(isolated(interpreter, "-m", "pip", "check"))
+    ):
+        if not run_command(isolated(interpreter, "-m", "pip", "--version")):
+            if not run_command(isolated(interpreter, "-m", "ensurepip", "--upgrade")):
                 raise RuntimeError(
                     _(
                         "Could not install dependencies in .venv. Check pip and "
@@ -270,8 +283,8 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
                     )
                 )
         if not run_command(
-            [
-                str(interpreter),
+            isolated(
+                interpreter,
                 "-m",
                 "pip",
                 "install",
@@ -279,7 +292,7 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
                 "--quiet",
                 "-r",
                 str(requirements),
-            ]
+            )
         ):
             raise RuntimeError(
                 _("Could not install dependencies in .venv. Check pip and package-index access.")

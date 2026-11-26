@@ -43,14 +43,16 @@ def test_python_hilfe_funktioniert_ohne_installierte_pakete() -> None:
     assert "--preview" in result.stdout and "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize("existing", ["none", "fresh", "dead"])
+@pytest.mark.parametrize("existing", ["none", "fresh", "dead", "shadow"])
 def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
     tmp_path: Path, existing: str
 ) -> None:
     """PIP_FIND_LINKS/PIP_NO_INDEX erlauben dieselbe Installation mit lokalen Wheels.
 
     dead: Die Werkzeug-venv stammt von einem Python, das Homebrew inzwischen entfernt
-    hat (bin/python* zeigen ins Leere); der Runner baut sie neu, statt zu scheitern."""
+    hat (bin/python* zeigen ins Leere); der Runner baut sie neu, statt zu scheitern.
+    shadow: Eine leere pathlib.py im aktuellen Verzeichnis stört weder Einrichtung noch
+    Prüfung; die fertige Werkzeug-venv bleibt erhalten und läuft offline weiter."""
     project = tmp_path / "consumer with spaces"
     project.mkdir()
     (project / "docker").mkdir(exist_ok=True)
@@ -70,6 +72,8 @@ def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
             subprocess.run([str(runtime), "-c", "import httpx"], capture_output=True).returncode
             != 0
         )
+    if existing == "shadow":
+        (tmp_path / "pathlib.py").write_text("", encoding="utf-8")
     if existing == "dead":
         for link in runtime.parent.glob("python*"):
             link.unlink()
@@ -99,7 +103,10 @@ def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
     subprocess.run(
         [str(runtime), "-c", "import httpx; assert httpx.__version__ == '0.28.1'"], check=True
     )
-    # Ohne verfügbare Paketquelle muss ein zweiter Aufruf offline funktionieren.
+    # Ohne verfügbare Paketquelle muss ein zweiter Aufruf offline funktionieren; die
+    # Werkzeug-venv wird dafür nicht neu angelegt (die Markierung bleibt).
+    marker = runtime.parent.parent / "kept"
+    marker.write_text("", encoding="utf-8")
     result = subprocess.run(
         command,
         cwd=tmp_path,
@@ -108,6 +115,7 @@ def test_bash_richtet_echte_venv_ein_und_verwendet_sie_erneut(
         text=True,
     )
     assert result.returncode == 0, result.stderr
+    assert marker.exists(), "Werkzeug-venv wurde neu angelegt"
     assert project_python.read_bytes() == original
     assert sorted(
         path.relative_to(project / ".venv").as_posix() for path in (project / ".venv").rglob("*")
