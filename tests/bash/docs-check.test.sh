@@ -705,6 +705,14 @@ testEntwurfMitAsAmSpaeterenOrt() {
     assertEquals "1" "${rc}" "--as ohne Ort: Exit-Code 1"
     assertOutputContains "--as braucht" "--as ohne Ort: Meldung"
 
+    runScript --run --as "" README.md
+    assertEquals "1" "${rc}" "--as mit leerem Ort: Exit-Code 1"
+    assertOutputContains "--as braucht" "--as mit leerem Ort: Meldung"
+
+    runScript --as README.md "${draft}"
+    assertEquals "1" "${rc}" "--as ohne --run: Exit-Code 1"
+    assertOutputContains "--as braucht genau eine Datei hinter --run" "--as ohne --run: Meldung"
+
     runScript --help
     assertOutputContains "--as" "--help: Option --as"
     assertOutputContains "--as README.md" "--help: Beispiel mit --as unter Hints"

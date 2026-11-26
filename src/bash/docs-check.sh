@@ -798,7 +798,7 @@ while [[ $# -gt 0 ]]; do
             done
             ;;
         --as)
-            if [[ $# -lt 2 || "$2" == -* ]]; then
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
                 printThemeStatus "✗" "--as braucht den Ort im Projekt, etwa --as README.md" ERR >&2
                 exit 1
             fi
@@ -830,8 +830,9 @@ while [[ $# -gt 0 ]]; do
             exit 1
             ;;
         *)
-            # Pfad hinter einer weiteren Option, etwa --run --as README.md entwurf.md
-            if [[ "${action}" != "run" && "${action}" != "ack" ]]; then
+            # Pfad hinter einer weiteren Option, etwa --run --as README.md entwurf.md;
+            # mit --as prueft erst die Bedingung nach der Schleife, ob --run fehlt.
+            if [[ "${action}" != "run" && "${action}" != "ack" && -z "${placement}" ]]; then
                 printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
                 usage
                 exit 1
@@ -842,17 +843,18 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-if [[ "${action}" != "run" && "${action}" != "ack" ]]; then
-    usage
-    exit 0
-fi
-
 # --as prueft genau eine Datei am spaeteren Ort; die Deno-Pruefung verlangt das ebenso,
 # hier mit einer Meldung ohne ihre interne Aufrufzeile.
 if [[ -n "${placement}" && ( "${action}" != "run" || ${#paths[@]} -ne 1 ) ]]; then
     printThemeStatus "✗" "--as braucht genau eine Datei hinter --run, etwa: ${APPNAME} --run --as README.md entwurf.md" ERR >&2
     exit 1
 fi
+
+if [[ "${action}" != "run" && "${action}" != "ack" ]]; then
+    usage
+    exit 0
+fi
+
 
 if ! command -v deno >/dev/null 2>&1; then
     {

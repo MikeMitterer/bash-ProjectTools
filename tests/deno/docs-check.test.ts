@@ -499,6 +499,28 @@ Deno.test("Entwurf mit --as wird am späteren Ort geprüft", () => {
   );
 });
 
+Deno.test("--as: fehlender Entwurf, Ordner und Datei mit Zugangsdaten sind Fehler", () => {
+  const outside = Deno.makeTempDirSync({ prefix: "docs-check-entwurf-" });
+  // Künstliche Datei, deren Name als Zugangsdaten gilt (isSensitive), mit verbotenem Begriff:
+  // Würde sie gelesen, erschiene „Verbotener Text“.
+  write(outside, "credentials.txt", "PUID=1000\n");
+  const cases: Array<[string, string]> = [
+    [`${outside}/fehlt.md`, "Entwurf fehlt"],
+    [outside, "Entwurf ist keine Datei"],
+    [`${outside}/credentials.txt`, "Datei mit Zugangsdaten"],
+  ];
+  for (const [draft, reason] of cases) {
+    const result = run("--root", root, "--forbid", "PUID|intern", "--as", "README.md", draft);
+    assert(result.code !== 0, `--as ${draft} muss scheitern:\n${result.output}`);
+    assert(
+      result.output.includes(reason),
+      `--as ${draft}: Grund „${reason}“ fehlt:\n${result.output}`,
+    );
+    assert(!result.output.includes("Verbotener Text"), `--as ${draft} darf nicht gelesen werden`);
+  }
+  Deno.removeSync(outside, { recursive: true });
+});
+
 Deno.test("Verbotene Muster als regulärer Ausdruck, mit Treffer und Grund", () => {
   const hit = lineFor(pattern.output, "Verbotener Text");
   assert(

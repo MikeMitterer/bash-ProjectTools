@@ -339,6 +339,27 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/**
+ * Warum ein Entwurf (--as) nicht geprüft wird, oder null: Er muss eine lesbare Datei sein,
+ * und eine Datei mit Zugangsdaten wird wie im normalen Weg (expandDocuments) nie gelesen.
+ */
+function draftProblem(path: string): string | null {
+  let info: Deno.FileInfo;
+  try {
+    info = Deno.statSync(path);
+  } catch {
+    return "Entwurf fehlt";
+  }
+  if (!info.isFile) return "Entwurf ist keine Datei";
+  if (isSensitive(path)) return "Datei mit Zugangsdaten, wird nicht gelesen";
+  try {
+    Deno.readTextFileSync(path);
+  } catch {
+    return "Entwurf nicht lesbar";
+  }
+  return null;
+}
+
 function readText(path: string): string {
   try {
     return Deno.readTextFileSync(path);
@@ -2822,7 +2843,9 @@ function main(args: string[]): number {
   const targets: Array<[string, string, boolean]> = [];
   let missing: Array<{ input: string; reason: string }> = [];
   if (options.placement) {
-    targets.push([options.inputs[0], options.placement, false]);
+    const problem = draftProblem(options.inputs[0]);
+    if (problem) missing.push({ input: options.inputs[0], reason: problem });
+    else targets.push([options.inputs[0], options.placement, false]);
   } else {
     const expand = (inputs: string[]) =>
       expandDocuments(

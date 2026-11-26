@@ -75,8 +75,11 @@ docs-check.sh --ack docs/images/dashboard.png    # angesehen, nichts zu tun
 
 `--as PFAD` prüft genau eine Datei, etwa einen Entwurf außerhalb des Repos,
 so, als läge sie schon an `PFAD` im Projekt: Relative Links gelten von dort
-aus. Es geht nur mit `--run` und genau einer Datei; sonst
-endet `docs-check` mit Exit-Code 1 und nennt einen gültigen Aufruf.
+aus. Es geht nur mit `--run`, einem Ort und genau einer Datei; sonst
+endet `docs-check` mit Exit-Code 1 und nennt einen gültigen Aufruf. Fehlt der
+Entwurf, ist er ein Ordner oder eine Datei mit Zugangsdaten, ist das ein
+Problem und kein grünes Ergebnis; eine Datei mit Zugangsdaten liest
+`docs-check` dabei nicht.
 
 [↑ Übersicht](#übersicht)
 
