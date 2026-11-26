@@ -22,19 +22,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 VERSION = PYPROJECT["project"]["version"]
-COMMANDS = [
-    "projecttools",
-    "docs-check",
-    "repo-status",
-    "changelog",
-    "dev-ports",
-    "dockerhub-readme",
-    "npm-publish",
-    "pkg-link",
-    "publish",
-    "repo-info",
-    "tag-version",
-]
+# Befehle des Pakets: Bash-Starter aus script-files (bin/projecttools und Links darauf)
+COMMANDS = [Path(path).name for path in PYPROJECT["tool"]["setuptools"]["script-files"]]
 BASH_LIBS = (
     os.environ.get("BASH_LIBS")
     or subprocess.check_output([str(ROOT / ".venv/bin/bashlib-path")], text=True).strip()
@@ -123,7 +112,10 @@ def test_dependencies_are_declared_in_pyproject() -> None:
     assert bashlib and re.fullmatch(
         r"mmit-bashlib @ git\+https://github\.com/\S+\.git@v\d\S*", bashlib[0]
     ), bashlib
-    assert sorted(PYPROJECT["project"]["scripts"]) == sorted(COMMANDS)
+    assert "scripts" not in PYPROJECT["project"], "Befehle nur als Bash-Starter (script-files)"
+    assert "projecttools" in COMMANDS
+    for command in COMMANDS:
+        assert (ROOT / "bin" / command).resolve() == ROOT / "bin/projecttools", command
 
 
 def test_pinned_bashlib_tags_only_locally(tmp_path: Path) -> None:
@@ -193,7 +185,7 @@ def test_overview_lists_each_command_on_one_line(
     result = run(installed, "projecttools", *arguments, cwd=tmp_path, NO_COLOR="1", COLUMNS="60")
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
-    for command in sorted(set(PYPROJECT["project"]["scripts"]) - {"projecttools"}):
+    for command in sorted(set(COMMANDS) - {"projecttools"}):
         rows = [line for line in lines if re.match(rf"\s+{re.escape(command)}\s{{2,}}\S", line)]
         assert len(rows) == 1, f"{command}:\n{result.stdout}"
     assert "Optionen" in result.stdout and "options:" not in result.stdout
@@ -224,7 +216,7 @@ def test_skill_describes_each_command_for_agents(installed: Path, tmp_path: Path
         assert match, line
         rows[match[1]] = set(match[2].split(", "))
         assert rows[match[1]] <= SKILL_EFFECTS, line
-    assert sorted(rows) == sorted(set(PYPROJECT["project"]["scripts"]) - {"projecttools"})
+    assert sorted(rows) == sorted(set(COMMANDS) - {"projecttools"})
     assert "beendet" in rows["dev-ports"]
     assert {"schreibt", "git"} <= rows["tag-version"]
     assert {"schreibt", "git"} <= rows["changelog"]
@@ -341,6 +333,85 @@ def test_commands_show_help_without_libs(installed: Path, command: str, tmp_path
     result = run(installed, command, "--help", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip()
+
+
+def kill_interpreter(venv: Path) -> Path:
+    """Wie nach einem Python-Wechsel von Homebrew: bin/python* der venv zeigen ins Leere."""
+    for link in venv.glob("bin/python*"):
+        link.unlink()
+        link.symlink_to("/nonexistent/python3.99")
+    assert not os.access(venv / "bin/python", os.X_OK)
+    return venv
+
+
+@pytest.fixture(scope="module")
+def installed_dead(wheel: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    venv = make_venv(tmp_path_factory.mktemp("installed-dead") / "venv")
+    pip(venv, str(wheel))
+    return kill_interpreter(venv)
+
+
+@pytest.fixture(scope="module")
+def editable_dead(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    venv = make_venv(tmp_path_factory.mktemp("editable-dead") / "venv")
+    pip(venv, "-e", str(ROOT))
+    return kill_interpreter(venv)
+
+
+@pytest.mark.parametrize("kind", ["installed_dead", "editable_dead"])
+def test_commands_survive_dead_interpreter(
+    kind: str, request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    """Jeder Befehl ist ein Bash-Starter und läuft weiter, wenn der Interpreter der venv
+    fehlt; die Python-Werkzeuge nehmen dann python3 aus dem PATH. Editierbar kommen die
+    Skripte aus src/: Die venv enthält keine Kopie davon."""
+    venv = request.getfixturevalue(kind)
+    for command in COMMANDS:
+        assert (venv / "bin" / command).read_text().startswith("#!/usr/bin/env bash\n"), command
+        result = run(venv, command, "--help", cwd=tmp_path, BASH_LIBS=BASH_LIBS)
+        assert result.returncode == 0, f"{command}: {result.stdout}{result.stderr}"
+        assert result.stdout.strip(), command
+    version = run(venv, "projecttools", "--version", cwd=tmp_path)
+    assert version.stdout.strip() == VERSION, version.stderr
+
+
+def test_old_python_starters_keep_working(installed: Path, tmp_path: Path) -> None:
+    """Übergang: Eine editierbare Installation von vor T-101 hat in bin/ noch die alten
+    Python-Starter aus [project.scripts] (projecttools.cli:<befehl>); bis `make install`
+    sie ersetzt, laufen sie weiter."""
+    for command in COMMANDS:
+        function = "main" if command == "projecttools" else command.replace("-", "_")
+        starter = tmp_path / command
+        starter.write_text(
+            f"#!{installed / 'bin/python'}\n"
+            "import sys\n"
+            f"from projecttools.cli import {function}\n"
+            f"sys.exit({function}())\n",
+            encoding="utf-8",
+        )
+        starter.chmod(0o755)
+        result = subprocess.run(
+            [str(starter), "--help"],
+            cwd=tmp_path,
+            env={**os.environ, "BASH_LIBS": BASH_LIBS},
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"{command}: {result.stderr}"
+
+
+@pytest.mark.parametrize("kind", ["installed", "installed_dead"])
+def test_package_in_working_directory_does_not_shadow_cli(
+    kind: str, request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    """Ein Ordner projecttools/ im Projekt ersetzt nicht das installierte Paket: Der
+    Starter lädt keinen Code aus dem aktuellen Verzeichnis, auch nicht mit python3 aus
+    dem PATH."""
+    (tmp_path / "projecttools").mkdir()
+    (tmp_path / "projecttools/__init__.py").write_text("", encoding="utf-8")
+    result = run(request.getfixturevalue(kind), "projecttools", "--version", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == VERSION
 
 
 def test_docs_check_runs_from_package(installed: Path, tmp_path: Path) -> None:

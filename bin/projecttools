@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+#------------------------------------------------------------------------------
+# projecttools — Starter aller Befehle des pip-Pakets (script-files in pyproject.toml)
+#
+# Jeder Befehl unter bin/ ist ein Link auf diese Datei; im Paket wird daraus je
+# Befehl eine Kopie in bin/ der venv, die pipx nach ~/.local/bin verlinkt. Der
+# Befehlsname ($0) wählt das Werkzeug:
+#     tools/bash/<name>.sh vorhanden (kein Link) → das Bash-Skript
+#     sonst                                      → projecttools.cli.<name> in Python
+#
+# Reines Bash ohne Python-Starter: Die Bash-Werkzeuge laufen weiter, wenn der
+# Interpreter der venv fehlt, etwa nach einem Python-Wechsel von Homebrew. Die
+# Python-Werkzeuge nehmen dann python3 aus dem PATH und lesen das Paket aus der
+# venv. Gesucht wird vom Ort dieses Skripts aus (Links aufgelöst):
+#     ../src/bash                                       Checkout (bin/ neben src/), venv ../.venv
+#     ../lib/python*/site-packages/projecttools/tools   Installation (Wheel, Git-Tag)
+#     ../lib/python*/site-packages/mmit_projecttools-*.dist-info/direct_url.json
+#                                                       editierbar (pip/pipx -e): src/ des Klons
+# Im Checkout kommt alles aus dessen src/, auch das Python-Paket; so zeigt
+# bin/projecttools --skill den Stand, den docs-check prüft (SKILLS).
+# BashLib (BASH_LIBS, falls nicht gesetzt) und deno kommen aus der venv.
+#
+# Exit: der des Werkzeugs; 1, wenn Paket oder Python fehlen
+#------------------------------------------------------------------------------
+set -u
+
+_NAME="$(basename "$0")"
+
+# Pfad dieses Skripts ohne Links (readlink ohne -f, wie unter macOS vor 12.3)
+_self="${BASH_SOURCE[0]}"
+while [[ -L ${_self} ]]; do
+    _link="$(readlink "${_self}")"
+    case ${_link} in
+        /*) _self="${_link}" ;;
+        *) _self="$(dirname "${_self}")/${_link}" ;;
+    esac
+done
+_ROOT="$(cd "$(dirname "${_self}")/.." && pwd -P)"
+
+_fail() {
+    echo "${_NAME}: $1" >&2
+    exit 1
+}
+
+# site-packages der venv $1; leer, wenn keine da ist
+_sitePackages() {
+    local _dir
+    for _dir in "$1"/lib/python*/site-packages; do
+        if [[ -d ${_dir} ]]; then
+            printf '%s\n' "${_dir}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Wurzel mit bash/, deno/ und python/ der Installation: im Paket tools/, editierbar src/ des Klons
+_installedTools() {
+    local _info _url _dir
+    if [[ -d ${_SITE}/projecttools/tools/bash ]]; then
+        printf '%s\n' "${_SITE}/projecttools/tools"
+        return 0
+    fi
+    # PEP 610: pip schreibt Ort und Art der Quelle; bei -e ist url der Klon als file://-URL
+    for _info in "${_SITE}"/mmit_projecttools-*.dist-info/direct_url.json; do
+        if [[ ! -f ${_info} ]] || ! grep -q '"editable": *true' "${_info}"; then
+            continue
+        fi
+        _url="$(sed -n 's/.*"url": *"file:\/\/\([^"]*\)".*/\1/p' "${_info}")"
+        _url="${_url#localhost}"
+        # Prozent-Kodierung der URL (%20 für Leerzeichen …) auflösen
+        _dir="$(printf '%b' "${_url//%/\\x}")/src"
+        if [[ -d ${_dir}/bash ]]; then
+            printf '%s\n' "${_dir}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Interpreter für die Python-Werkzeuge: der der venv, ohne ihn python3 aus dem PATH
+_python() {
+    if [[ -x ${_VENV}/bin/python ]]; then
+        printf '%s\n' "${_VENV}/bin/python"
+    else
+        command -v python3
+    fi
+}
+
+_SOURCE=""   # Python-Paket aus einem Checkout, vor der venv
+if [[ -d ${_ROOT}/src/bash && -d ${_ROOT}/src/python/projecttools ]]; then
+    _VENV="${_ROOT}/.venv"
+    _TOOLS="${_ROOT}/src"
+    _SOURCE="${_ROOT}/src/python"
+    _SITE="$(_sitePackages "${_VENV}")" || _SITE=""
+else
+    _VENV="${_ROOT}"
+    _SITE="$(_sitePackages "${_VENV}")" || _fail "keine venv unter ${_VENV}; ProjectTools neu installieren"
+    _TOOLS="$(_installedTools)" || _fail "keine Werkzeuge unter ${_SITE}; ProjectTools neu installieren"
+fi
+
+# BashLib aus der venv, außer BASH_LIBS ist von außen gesetzt; deno aus der venv
+if [[ -z ${BASH_LIBS:-} && -f ${_SITE}/bashlib/lib/tools.lib.sh ]]; then
+    export BASH_LIBS="${_SITE}/bashlib/lib"
+fi
+if [[ -x ${_VENV}/bin/deno ]]; then
+    export PATH="${_VENV}/bin:${PATH}"
+fi
+# Hilfe und Tipps nennen den Befehl, nicht das Skript im Paket.
+export PROJECTTOOLS_APPNAME="${_NAME}"
+
+_script="${_TOOLS}/bash/${_NAME}.sh"
+if [[ -f ${_script} && ! -L ${_script} ]]; then
+    exec "${_script}" "$@"
+fi
+
+# Python-Werkzeug: projecttools.cli.<name> (Bindestrich → Unterstrich), projecttools → main.
+# addsitedir liest auch die .pth der editierbaren Installation. -I (isoliert, schließt -E und
+# -s ein): kein Code aus dem aktuellen Verzeichnis, ein Ordner projecttools/ im Projekt
+# ersetzt nicht das installierte Paket.
+_function="${_NAME//-/_}"
+[[ ${_NAME} == projecttools ]] && _function="main"
+_interpreter="$(_python)" || _fail "kein Python gefunden (python3 im PATH); ${_NAME} braucht Python"
+exec "${_interpreter}" -I -c '
+import site, sys
+_, origin, source, packages, function, *arguments = sys.argv
+if source:
+    sys.path.insert(0, source)
+if packages:
+    site.addsitedir(packages)
+sys.argv = [origin, *arguments]
+from projecttools import cli
+sys.exit(getattr(cli, function)())
+' "$0" "${_SOURCE}" "${_SITE}" "${_function}" "$@"

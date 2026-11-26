@@ -75,6 +75,9 @@ verwaltet dafür ausschließlich
 - **Weitere Aufrufe:** die fertige Umgebung wiederverwenden.
 - **Geänderte Requirements, fehlende gepinnte Pakete oder defekte
   Abhängigkeiten:** erneut installieren.
+- **Unbrauchbarer Interpreter der venv** (etwa nach einem Python-Wechsel von
+  Homebrew, wenn ihr Python-Link ins Leere zeigt): venv leeren, mit dem gewählten
+  Interpreter neu anlegen und die Pakete neu installieren.
 
 Symlinks am Werkzeugverzeichnis oder an dessen `.venv` sind gesperrt.
 

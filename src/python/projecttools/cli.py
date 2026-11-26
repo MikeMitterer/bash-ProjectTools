@@ -1,9 +1,11 @@
-"""Befehle des pip-Pakets: projecttools, docs-check, repo-status, changelog,
-dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info und tag-version.
+"""Python-Teil der Befehle des pip-Pakets: projecttools, changelog, publish und
+dockerhub-readme; dazu Übersicht und --skill aller Befehle.
 
-Die Befehle starten die Skripte aus src/ unverändert. Im installierten Paket
-liegen sie unter projecttools/tools/, bei ``pipx install -e`` kommen sie direkt
-aus der Arbeitskopie. Welche Bibliotheken mitkommen, steht in pyproject.toml.
+Gestartet werden alle Befehle über den Bash-Starter bin/projecttools: Die
+Bash-Werkzeuge ruft er direkt auf, für die übrigen die gleichnamige Funktion
+hier. Im installierten Paket liegen die Skripte unter projecttools/tools/, bei
+``pipx install -e`` kommen sie direkt aus der Arbeitskopie. Welche Bibliotheken
+mitkommen, steht in pyproject.toml.
 """
 
 from __future__ import annotations
@@ -173,26 +175,15 @@ def python_environment() -> dict[str, str]:
     return environment
 
 
-def _run_bash(name: str, environment: dict[str, str] | None = None) -> int:
+# Übergang für alte Python-Starter: Eine editierbare Installation von vor T-101 hat in
+# bin/ noch Starter aus [project.scripts], die diese Funktionen aufrufen. Sie laufen
+# weiter, bis `make install` sie durch die Bash-Starter (bin/projecttools) ersetzt;
+# neue Installationen rufen die Bash-Skripte direkt.
+def _run_bash(name: str) -> int:
     script = tool_root() / "bash" / f"{name}.sh"
-    environment = environment or tool_environment()
-    # Hilfe und Tipps nennen den Befehl, nicht das Skript im Paket.
+    environment = tool_environment()
     environment["PROJECTTOOLS_APPNAME"] = name
     os.execve(script, [str(script), *sys.argv[1:]], environment)
-    return 1  # pragma: no cover - execve kehrt nicht zurück
-
-
-def _run_python(name: str) -> int:
-    """Python-Werkzeug über py-run.py, mit eigener venv aus <name>.requirements.txt.
-
-    Nicht über bash/<name>.sh: Der Link auf py-run.py kommt nicht ins Wheel.
-    Die Werkzeug-venv findet projecttools über PYTHONPATH.
-    """
-    runner = tool_root() / "python" / "py-run.py"
-    environment = python_environment()
-    environment["PROJECTTOOLS_APPNAME"] = name
-    arguments = [sys.executable, str(runner), "--run", name, *sys.argv[1:]]
-    os.execve(sys.executable, arguments, environment)
     return 1  # pragma: no cover - execve kehrt nicht zurück
 
 
@@ -216,18 +207,32 @@ def pkg_link() -> int:
     return _run_bash("pkg-link")
 
 
-def publish() -> int:
-    from projecttools.publish import main as publish_main
-
-    return publish_main()
-
-
 def repo_info() -> int:
     return _run_bash("repo-info")
 
 
 def tag_version() -> int:
     return _run_bash("tag-version")
+
+
+def _run_python(name: str) -> int:
+    """Python-Werkzeug über py-run.py, mit eigener venv aus <name>.requirements.txt.
+
+    Nicht über bash/<name>.sh: Der Link auf py-run.py kommt nicht ins Wheel.
+    Die Werkzeug-venv findet projecttools über PYTHONPATH.
+    """
+    runner = tool_root() / "python" / "py-run.py"
+    environment = python_environment()
+    environment["PROJECTTOOLS_APPNAME"] = name
+    arguments = [sys.executable, str(runner), "--run", name, *sys.argv[1:]]
+    os.execve(sys.executable, arguments, environment)
+    return 1  # pragma: no cover - execve kehrt nicht zurück
+
+
+def publish() -> int:
+    from projecttools.publish import main as publish_main
+
+    return publish_main()
 
 
 def dockerhub_readme() -> int:

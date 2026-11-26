@@ -95,8 +95,12 @@ DEPENDENCIES := $(VENV)/.dependencies
 $(shell $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
 # Abhängigkeiten der Entwicklungs-venv; requirements-dev.txt bindet die des
 # Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
-# Einrichtung als veraltet.
-VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt $(DEPENDENCIES)
+# Einrichtung als veraltet. Dazu die Befehle (script-files): Die venv hat je
+# Befehl eine Kopie des Starters; ein neuer Befehl in bin/ (Zeit des Ordners)
+# oder ein geänderter Starter braucht make setup. devtools tstamp zählt nur
+# [project.scripts].
+VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt $(DEPENDENCIES) \
+	bin bin/projecttools
 # deno aus der venv (Abhängigkeit in pyproject.toml) vorn im PATH. Ein eigener
 # Ordner mit nur dem deno-Link, damit Python und pytest der venv nichts verdecken.
 VENV_TOOLS := $(VENV)/tools

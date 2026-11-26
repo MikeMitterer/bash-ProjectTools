@@ -83,7 +83,7 @@ Inhaltsverzeichnis der folgenden Abschnitte.
 Ein Satz: Projekte komponieren ihre Make-Targets aus diesen Skripten.
 
 Tabelle mit den Spalten Skript, Befehl, Zweck, Config. Das Skript verlinkt
-sein Werkzeug-Dokument; Befehl ist der pipx-Befehl aus `[project.scripts]` in
+sein Werkzeug-Dokument; Befehl ist der pipx-Befehl aus `script-files` in
 `pyproject.toml`, „— (nur über `PROJECT_TOOLS`)“ ohne eigenen Befehl; Config
 ist der Dateiname, „Optionen“ oder „—“. Die Tabelle ist das **Inventar**, auf
 das `makefile-conventions` verweist, und die einzige Liste der Befehle im
@@ -104,7 +104,7 @@ Statt eines Screenshots das kleinste Beispiel:
 - Installation mit `pipx install` und Release-Tag; zu den installierten
   Befehlen nur der Verweis auf die Werkzeugtabelle und `projecttools`, das
   alle auflistet. Dazu Aktualisieren und `make install` (`pipx install -e`)
-  für die Arbeitskopie. Quelle: `[project.scripts]` und `version` in
+  für die Arbeitskopie. Quelle: `script-files` und `version` in
   `pyproject.toml`.
 - Wie ein Projekt ohne Installation ProjectTools findet: `PROJECT_TOOLS` aus
   der Umgebung, als Codeblock.

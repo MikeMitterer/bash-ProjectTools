@@ -229,8 +229,8 @@ testRequireSetup() {
 
 # Der Stempel der .venv folgt den Abhaengigkeiten aus pyproject.toml (devtools
 # tstamp, T-98): Ein Versionssprung wie bei make tag-* macht die Einrichtung
-# nicht veraltet; eine geaenderte Abhaengigkeit oder ein neuer Befehl in
-# [project.scripts] (sein Einstieg in .venv/bin) startet genau ein make setup.
+# nicht veraltet; eine geaenderte Abhaengigkeit oder ein neuer Befehl in bin/
+# (script-files, seine Kopie in .venv/bin) startet genau ein make setup.
 # requirements-dev.txt installiert das Projekt selbst (-e .), so kommen BashLib
 # und deno aus dessen dependencies.
 testEinrichtungFolgtDenAbhaengigkeiten() {
@@ -247,7 +247,8 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     assertEquals "yes" "$([[ -s "${project}/.venv/.dependencies" ]] && echo yes || echo no)" \
         "Einlesen: Stempel .venv/.dependencies angelegt"
     touch -t 202001010000 "${project}/.venv/.dependencies" "${project}/requirements-dev.txt" \
-        "${project}/src/python/dockerhub-readme.requirements.txt"
+        "${project}/src/python/dockerhub-readme.requirements.txt" "${project}/bin/projecttools"
+    touch -h -t 202001010000 "${project}/bin"
     touch -t 202101010000 "${project}/.venv/.installed"
 
     sed -E 's/^version = ".*"/version = "99.0.0"/' "${pyproject}.orig" > "${pyproject}"
@@ -265,12 +266,12 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     command cp -- "${pyproject}.orig" "${pyproject}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
     touch -t 202001010000 "${project}/.venv/.dependencies"
-    awk '{ print } /^\[project.scripts\]$/ { print "neu-befehl = \"projecttools.cli:main\"" }' \
-        "${pyproject}.orig" > "${pyproject}"
+    ln -s projecttools "${project}/bin/neu-befehl"
     : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
     MAKE_ENV=()
     assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "neuer Befehl: genau ein make setup"
+    command rm -f -- "${project}/bin/neu-befehl"
     command mv -- "${pyproject}.orig" "${pyproject}"
     command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
