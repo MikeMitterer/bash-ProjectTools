@@ -10,3 +10,4 @@ docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|557de516f1feee4
 README.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
 README.de.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
 docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|47c2f8ec4847fb448f94d6ba53758e0b3c54ab04|2026-11-26
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py,bin/projecttools|64b029821950a40390c0fab1aa2be3ff5ae3151e|2026-11-26
