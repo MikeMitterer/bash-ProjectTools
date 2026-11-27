@@ -41,7 +41,8 @@ COMMANDS = {
         "Nutzerdokumente gegen das Projekt prüfen",
         "liest, schreibt",
         "README oder Doku auf veraltete Befehle, Links, Targets und Variablen prüfen; "
-        "`--ack` quittiert Rückstände in `.docs-check.ack`",
+        "`--run --as README.md <entwurf>` prüft einen Entwurf außerhalb des Repos am "
+        "späteren Ort; `--ack` quittiert Rückstände in `.docs-check.ack`",
     ),
     "repo-status": Command(
         "Git-Status aller Workspace-Repos",

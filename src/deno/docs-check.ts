@@ -339,6 +339,30 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/**
+ * Der Entwurf (--as) als aufgelöster Pfad, der gelesen wird, oder warum er nicht geprüft
+ * wird: Er muss eine lesbare Datei sein, und eine Datei mit Zugangsdaten wird wie im
+ * normalen Weg (expandDocuments) nie gelesen, auch nicht über einen Link mit anderem Namen.
+ */
+function checkedDraft(path: string): { path: string } | { problem: string } {
+  let real: string;
+  try {
+    real = Deno.realPathSync(path);
+  } catch {
+    return { problem: "Entwurf fehlt" };
+  }
+  if (!Deno.statSync(real).isFile) return { problem: "Entwurf ist keine Datei" };
+  if (isSensitive(path) || isSensitive(real)) {
+    return { problem: "Datei mit Zugangsdaten, wird nicht gelesen" };
+  }
+  try {
+    Deno.readTextFileSync(real);
+  } catch {
+    return { problem: "Entwurf nicht lesbar" };
+  }
+  return { path: real };
+}
+
 function readText(path: string): string {
   try {
     return Deno.readTextFileSync(path);
@@ -2817,12 +2841,14 @@ function main(args: string[]): number {
     ];
     return acknowledge(project.root, results, options.ack, acks, theme);
   }
-  // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem Pfad gelesen.
-  // Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
+  // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem aufgelösten Pfad
+  // gelesen. Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
   const targets: Array<[string, string, boolean]> = [];
   let missing: Array<{ input: string; reason: string }> = [];
   if (options.placement) {
-    targets.push([options.inputs[0], options.placement, false]);
+    const draft = checkedDraft(options.inputs[0]);
+    if ("problem" in draft) missing.push({ input: options.inputs[0], reason: draft.problem });
+    else targets.push([draft.path, options.placement, false]);
   } else {
     const expand = (inputs: string[]) =>
       expandDocuments(

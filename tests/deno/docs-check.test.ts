@@ -499,6 +499,47 @@ Deno.test("Entwurf mit --as wird am späteren Ort geprüft", () => {
   );
 });
 
+Deno.test("--as: fehlender Entwurf, Ordner und Datei mit Zugangsdaten sind Fehler", () => {
+  const outside = Deno.makeTempDirSync({ prefix: "docs-check-entwurf-" });
+  // Künstliche Datei, deren Name als Zugangsdaten gilt (isSensitive), mit verbotenem Begriff:
+  // Würde sie gelesen, erschiene „Verbotener Text“.
+  write(outside, "credentials.txt", "PUID=1000\n");
+  // Ein Link mit harmlosem Namen auf die Datei mit Zugangsdaten zählt wie sein Ziel (R2-F1).
+  Deno.symlinkSync(`${outside}/credentials.txt`, `${outside}/entwurf.md`);
+  const cases: Array<[string, string]> = [
+    [`${outside}/fehlt.md`, "Entwurf fehlt"],
+    [outside, "Entwurf ist keine Datei"],
+    [`${outside}/credentials.txt`, "Datei mit Zugangsdaten"],
+    [`${outside}/entwurf.md`, "Datei mit Zugangsdaten"],
+  ];
+  for (const [draft, reason] of cases) {
+    const result = run("--root", root, "--forbid", "PUID|intern", "--as", "README.md", draft);
+    assert(result.code !== 0, `--as ${draft} muss scheitern:\n${result.output}`);
+    assert(
+      result.output.includes(reason),
+      `--as ${draft}: Grund „${reason}“ fehlt:\n${result.output}`,
+    );
+    assert(!result.output.includes("Verbotener Text"), `--as ${draft} darf nicht gelesen werden`);
+  }
+  // Ein harmloser Link wird weiter geprüft, über sein Ziel.
+  write(outside, "ziel.md", "# Entwurf\n\nPUID im Text.\n");
+  Deno.symlinkSync(`${outside}/ziel.md`, `${outside}/harmlos.md`);
+  const harmless = run(
+    "--root",
+    root,
+    "--forbid",
+    "PUID|intern",
+    "--as",
+    "README.md",
+    `${outside}/harmlos.md`,
+  );
+  assert(
+    harmless.output.includes("Verbotener Text"),
+    `--as über harmlosen Link prüft das Ziel:\n${harmless.output}`,
+  );
+  Deno.removeSync(outside, { recursive: true });
+});
+
 Deno.test("Verbotene Muster als regulärer Ausdruck, mit Treffer und Grund", () => {
   const hit = lineFor(pattern.output, "Verbotener Text");
   assert(

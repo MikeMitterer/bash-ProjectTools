@@ -22,12 +22,15 @@
 #
 # Verwendung:
 #   docs-check.sh [--run [DATEI|ORDNER ...]] [--verbose] [--config <datei>]
+#   docs-check.sh --run --as README.md <entwurf>   # Entwurf am spaeteren Ort pruefen
 #   docs-check.sh --ack [DATEI|ORDNER ...]          # Rueckstaende quittieren
 #   docs-check.sh --example > .docs-check.conf.sh   # Starter-Config anlegen
 #   make docs-check
 #
 # Optionen:
 #   -r | --run       Dokumente aus der Config pruefen; mit Pfaden nur diese
+#        --as PFAD   Genau eine Datei (etwa einen Entwurf ausserhalb des Repos)
+#                    pruefen, als laege sie an PFAD im Projekt; nur mit --run
 #   -v | --verbose   Auch fehlerfreie Dokumente, Zahlenangaben und URLs zeigen
 #   -c | --config    Alternative Config-Datei (Default: ./.docs-check.conf.sh)
 #   -a | --ack       Rueckstaende aus SCREENSHOTS, DEPENDS und DEPENDS_HINT
@@ -126,6 +129,7 @@ usage() {
     echo
     usageLine "-r | --run [PFAD ...]" "Dokumente aus der Config pruefen; mit $(themeAccent PFAD) nur diese"
     usageLine "-a | --ack [PFAD ...]" "Rueckstaende quittieren (angesehen, nichts zu tun); ohne $(themeAccent PFAD) alle"
+    usageLine "     --as PFAD       " "Einen Entwurf pruefen, als laege er schon an $(themeAccent PFAD) im Projekt (mit --run, genau eine Datei)"
     usageLine "-v | --verbose       " "Auch fehlerfreie Dokumente, Zahlenangaben und URLs zeigen"
     usageLine "-c | --config DATEI  " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
     usageLine "-e | --example       " "Gueltige Beispiel-Config auf stdout ausgeben (umleitbar)"
@@ -133,6 +137,7 @@ usage() {
     printThemeHeading "Hints"
     printThemeValue "Alles pruefen" "${APPNAME} --run"
     printThemeValue "Eine Datei pruefen" "${APPNAME} --run README.md"
+    printThemeValue "Entwurf pruefen" "${APPNAME} --run --as README.md /pfad/zum/entwurf.md"
     printThemeValue "Screenshot quittieren" "${APPNAME} --ack docs/images/dashboard.png"
     printThemeValue "Config anlegen" "${APPNAME} --example > ${CONFIG_DISPLAY}"
     printThemeValue "Target aus Bibliothek" "KNOWN_MAKE_TARGETS=(\"dev-up|aus MakeLib\") in ${CONFIG_DISPLAY}"
@@ -705,12 +710,14 @@ runAck() {
 #   $2    - Name der geladenen Config fuer die Kopfzeile, leer ohne Config
 #   $3    - "true", um REQUIRED, LINKS_ONLY, SCREENSHOTS, DEPENDS, TRANSLATIONS und
 #           CODE_VARIABLES zu pruefen
-#   $4... - zu pruefende Dateien oder Ordner
+#   $4    - spaeterer Ort im Projekt fuer genau eine Datei (--as), sonst leer
+#   $5... - zu pruefende Dateien oder Ordner
 runCheck() {
     local verbose="$1"
     local config_name="$2"
     local with_required="$3"
-    shift 3
+    local placement="$4"
+    shift 4
 
     local args=(--root .) entry
     [[ -n "${config_name}" ]] && args+=(--config-name "${config_name}")
@@ -752,6 +759,7 @@ runCheck() {
         args+=("${SKILL_ARGS[@]+"${SKILL_ARGS[@]}"}")
     fi
     [[ "${verbose}" == "true" ]] && args+=(--verbose)
+    [[ -n "${placement}" ]] && args+=(--as "${placement}")
 
     deno run --quiet --allow-read --allow-run=git,clitheme --allow-env=TERM "${DOCS_CHECK_TS}" "${args[@]}" "$@"
 }
@@ -769,6 +777,7 @@ fi
 config_file="${CONFIG_NAME}"
 action=""
 verbose="false"
+placement=""
 paths=()
 
 while [[ $# -gt 0 ]]; do
@@ -787,6 +796,14 @@ while [[ $# -gt 0 ]]; do
                 paths+=("$2")
                 shift
             done
+            ;;
+        --as)
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                printThemeStatus "✗" "--as braucht den Ort im Projekt, etwa --as README.md" ERR >&2
+                exit 1
+            fi
+            placement="$2"
+            shift
             ;;
         -v|--verbose)
             verbose="true"
@@ -807,19 +824,37 @@ while [[ $# -gt 0 ]]; do
             usage
             exit 0
             ;;
-        *)
+        -*|"")
             printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
             usage
             exit 1
+            ;;
+        *)
+            # Pfad hinter einer weiteren Option, etwa --run --as README.md entwurf.md;
+            # mit --as prueft erst die Bedingung nach der Schleife, ob --run fehlt.
+            if [[ "${action}" != "run" && "${action}" != "ack" && -z "${placement}" ]]; then
+                printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+                usage
+                exit 1
+            fi
+            paths+=("$1")
             ;;
     esac
     shift
 done
 
+# --as prueft genau eine Datei am spaeteren Ort; die Deno-Pruefung verlangt das ebenso,
+# hier mit einer Meldung ohne ihre interne Aufrufzeile.
+if [[ -n "${placement}" && ( "${action}" != "run" || ${#paths[@]} -ne 1 ) ]]; then
+    printThemeStatus "✗" "--as braucht genau eine Datei hinter --run, etwa: ${APPNAME} --run --as README.md entwurf.md" ERR >&2
+    exit 1
+fi
+
 if [[ "${action}" != "run" && "${action}" != "ack" ]]; then
     usage
     exit 0
 fi
+
 
 if ! command -v deno >/dev/null 2>&1; then
     {
@@ -875,4 +910,4 @@ fi
 loaded_config=""
 [[ ${_RC} -ne 1 ]] && loaded_config="${config_file#./}"
 
-runCheck "${verbose}" "${loaded_config}" "${with_required}" "${paths[@]+"${paths[@]}"}"
+runCheck "${verbose}" "${loaded_config}" "${with_required}" "${placement}" "${paths[@]+"${paths[@]}"}"

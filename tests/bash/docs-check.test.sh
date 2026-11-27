@@ -684,6 +684,41 @@ EOF
     command rm -rf -- "${fixture:?}/bin" "${fixture:?}/pylib" "${fixture:?}/skill.conf.sh"
 }
 
+# Entwurf ausserhalb des Repos am spaeteren Ort pruefen (--as): Der Link stimmt nur
+# von README.md aus, nicht vom Ort des Entwurfs. Ohne genau eine Datei bricht --as ab.
+testEntwurfMitAsAmSpaeterenOrt() {
+    writeConfig
+    local draft
+    draft="$(mktemp "${TMPDIR:-/tmp}/docs-check-entwurf.XXXXXX")"
+    printf '# Demo neu\n\nSee [the guide](docs/guide.md).\n' > "${draft}"
+    runScript --run --as README.md "${draft}"
+    assertEquals "0" "${rc}" "--as: Entwurf am spaeteren Ort ohne Probleme"
+    assertOutputContains "README.md (Entwurf" "--as: Ausgabe nennt Ort und Entwurf"
+    assertOutputLacks "Unbekannte Option" "--as: Option bekannt"
+
+    runScript --run --as README.md "${draft}" README.md
+    assertEquals "1" "${rc}" "--as mit zwei Dateien: Exit-Code 1"
+    assertOutputContains "--as braucht genau eine Datei" "--as mit zwei Dateien: Meldung"
+    assertOutputLacks "docs-check.ts" "--as mit zwei Dateien: keine interne Aufrufzeile"
+
+    runScript --run --as
+    assertEquals "1" "${rc}" "--as ohne Ort: Exit-Code 1"
+    assertOutputContains "--as braucht" "--as ohne Ort: Meldung"
+
+    runScript --run --as "" README.md
+    assertEquals "1" "${rc}" "--as mit leerem Ort: Exit-Code 1"
+    assertOutputContains "--as braucht" "--as mit leerem Ort: Meldung"
+
+    runScript --as README.md "${draft}"
+    assertEquals "1" "${rc}" "--as ohne --run: Exit-Code 1"
+    assertOutputContains "--as braucht genau eine Datei hinter --run" "--as ohne --run: Meldung"
+
+    runScript --help
+    assertOutputContains "--as" "--help: Option --as"
+    assertOutputContains "--as README.md" "--help: Beispiel mit --as unter Hints"
+    command rm -f -- "${draft}"
+}
+
 testUngueltigerAusdruckBrichtAb() {
     printf '# shellcheck disable=SC2034\nDOCS=("README.md")\nFORBIDDEN=("/[/")\n' > "${fixture}/broken.conf.sh"
     runScript --config broken.conf.sh --run
@@ -711,6 +746,7 @@ runAll() {
     testConfigOptionGewinnt
     testRunMitRegulaeremAusdruck
     testUngueltigerAusdruckBrichtAb
+    testEntwurfMitAsAmSpaeterenOrt
     testMaxAlertsAusConfig
     testRequiredAusConfig
     testMusterInDocsUndExclude
