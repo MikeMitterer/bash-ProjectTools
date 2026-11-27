@@ -69,8 +69,8 @@ Abhängigkeiten ändern; ein reiner Versionssprung nach `make tag-*` macht die
 Einrichtung nicht veraltet. Die Befehle sind Bash-Starter unter `bin/`
 (`script-files`), die `.venv/bin` als Kopie hält: Ein neuer Befehl in
 `script-files` oder ein geänderter Starter `bin/projecttools` macht die
-Einrichtung ebenfalls veraltet, auch das zählt `devtools tstamp`. Zeigt
-`.venv/bin/python` ins Leere, etwa nachdem Homebrew die Python-Version der venv
+Einrichtung ebenfalls veraltet, auch das zählt `devtools tstamp`. Startet
+`.venv/bin/python` nicht, etwa weil Homebrew die Python-Version der venv
 entfernt hat, ist die Einrichtung veraltet, und `make setup` baut die venv neu.
 Die
 Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,

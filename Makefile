@@ -232,12 +232,14 @@ setup: $(SETUP_STAMPS) ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Gi
 		$(BASHLIB_MISSING); \
 	fi
 
-# Stempeldatei: nur setup legt sie an. Hängt auch an .venv/bin/python: Fehlt der
-# Link oder zeigt er ins Leere, etwa nachdem Homebrew die Python-Version gewechselt
-# hat, hält make ihn für fehlend, und die Einrichtung ist veraltet. Sein Zeitstempel
-# ist der des Pythons dahinter; nach einem Update installiert setup die Pakete
-# einmal neu.
-$(VENV)/.installed: $(VENV_REQUIREMENTS) $(VENV)/bin/python
+# Startet das Python der venv nicht (fehlt, Link ins Leere, etwa nachdem Homebrew
+# die Python-Version gewechselt hat, oder nicht ausführbar), hängt die Einrichtung
+# an $(VENV)/.broken. Die Datei gibt es nie; die leere Regel dazu macht die
+# Einrichtung damit veraltet, auch für make --question (require-setup).
+VENV_BROKEN := $(shell $(VENV)/bin/python -c '' >/dev/null 2>&1 || echo $(VENV)/.broken)
+
+# Stempeldatei: nur setup legt sie an.
+$(VENV)/.installed: $(VENV_REQUIREMENTS) $(VENV_BROKEN)
 	@$(REQUIRE_STARTER)
 	@# Läuft das Python der venv nicht, neu anlegen. --clear räumt dabei auch den
 	@# Stempel der Abhängigkeiten; tstamp legt ihn gleich wieder an, sonst liefe
@@ -252,9 +254,9 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS) $(VENV)/bin/python
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
 
-# Leere Regel: Fehlt .venv/bin/python, ist die Einrichtung veraltet, statt dass
-# make mit „keine Regel“ abbricht. Angelegt wird die venv im Rezept darüber.
-$(VENV)/bin/python: ;
+# Leere Regel ohne Datei (VENV_BROKEN): Die Einrichtung ist veraltet, statt dass
+# make mit „keine Regel“ abbricht. Neu angelegt wird die venv im Rezept darüber.
+$(VENV)/.broken: ;
 
 # Fehlt der Stempel der Abhängigkeiten (etwa ohne Starter beim Einlesen), legt
 # diese Regel ihn an; ohne Starter bricht sie mit dessen Installationsbefehl ab.

@@ -305,9 +305,9 @@ markSetupCurrent() {
     touch "$1/.venv/.installed"
 }
 
-# Legt in $1 ein .venv/bin/python an, das make als vorhanden und alt sieht: Die
-# Einrichtung haengt auch an ihm (fehlt es, baut make die venv neu). Ein schon
-# vorhandenes (Stub eines Tests) bleibt, nur seine Zeit wird alt.
+# Legt in $1 ein startbares .venv/bin/python an: Startet es nicht, ist die
+# Einrichtung veraltet, und make baut die venv neu. Ein schon vorhandenes (Stub
+# eines Tests) bleibt.
 fakeVenvPython() {
     mkdir -p "$1/.venv/bin"
     [[ -e "$1/.venv/bin/python" ]] || printf '#!/bin/sh\nexit 0\n' > "$1/.venv/bin/python"
@@ -392,9 +392,10 @@ testPythonAusDemPath() {
     fi
 }
 
-# Zeigt .venv/bin/python ins Leere, etwa nachdem Homebrew die Python-Version
-# gewechselt hat, baut require-setup die venv neu, auch bei aktuellem Stempel.
-# Danach ist die Einrichtung aktuell: Der naechste Aufruf richtet nichts mehr ein.
+# Startet .venv/bin/python nicht, weil der Link ins Leere zeigt (Homebrew hat die
+# Python-Version gewechselt) oder die Datei nicht ausfuehrbar ist, baut
+# require-setup die venv neu, auch bei aktuellem Stempel. Danach ist die
+# Einrichtung aktuell: Der naechste Aufruf richtet nichts mehr ein.
 testToteVenvWirdNeuGebaut() {
     local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
     makeToolStubs "${bin}" "${log}"
@@ -412,8 +413,18 @@ testToteVenvWirdNeuGebaut() {
         "tote venv: .venv/bin/python laeuft wieder"
     : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
-    MAKE_ENV=()
     assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "nach dem Neubau: kein weiteres make setup"
+
+    command rm -f -- "${project}/.venv/bin/python"
+    printf '#!/bin/sh\nexit 0\n' > "${project}/.venv/bin/python"
+    chmod -x "${project}/.venv/bin/python"
+    touch "${project}/.venv/.installed"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    MAKE_ENV=()
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "nicht ausfuehrbar: genau ein make setup"
+    assertEquals "yes" "$("${project}/.venv/bin/python" -c 'print("yes")' 2>/dev/null)" \
+        "nicht ausfuehrbar: .venv/bin/python laeuft wieder"
     command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
 }
 
