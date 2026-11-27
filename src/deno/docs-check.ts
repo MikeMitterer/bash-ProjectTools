@@ -340,24 +340,27 @@ function baseName(path: string): string {
 }
 
 /**
- * Warum ein Entwurf (--as) nicht geprüft wird, oder null: Er muss eine lesbare Datei sein,
- * und eine Datei mit Zugangsdaten wird wie im normalen Weg (expandDocuments) nie gelesen.
+ * Der Entwurf (--as) als aufgelöster Pfad, der gelesen wird, oder warum er nicht geprüft
+ * wird: Er muss eine lesbare Datei sein, und eine Datei mit Zugangsdaten wird wie im
+ * normalen Weg (expandDocuments) nie gelesen, auch nicht über einen Link mit anderem Namen.
  */
-function draftProblem(path: string): string | null {
-  let info: Deno.FileInfo;
+function checkedDraft(path: string): { path: string } | { problem: string } {
+  let real: string;
   try {
-    info = Deno.statSync(path);
+    real = Deno.realPathSync(path);
   } catch {
-    return "Entwurf fehlt";
+    return { problem: "Entwurf fehlt" };
   }
-  if (!info.isFile) return "Entwurf ist keine Datei";
-  if (isSensitive(path)) return "Datei mit Zugangsdaten, wird nicht gelesen";
+  if (!Deno.statSync(real).isFile) return { problem: "Entwurf ist keine Datei" };
+  if (isSensitive(path) || isSensitive(real)) {
+    return { problem: "Datei mit Zugangsdaten, wird nicht gelesen" };
+  }
   try {
-    Deno.readTextFileSync(path);
+    Deno.readTextFileSync(real);
   } catch {
-    return "Entwurf nicht lesbar";
+    return { problem: "Entwurf nicht lesbar" };
   }
-  return null;
+  return { path: real };
 }
 
 function readText(path: string): string {
@@ -2838,14 +2841,14 @@ function main(args: string[]): number {
     ];
     return acknowledge(project.root, results, options.ack, acks, theme);
   }
-  // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem Pfad gelesen.
-  // Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
+  // Ein Entwurf (--as) liegt außerhalb des Repos und wird unter seinem aufgelösten Pfad
+  // gelesen. Je Ziel: gelesener Pfad, Ort im Repo und ob nur Links geprüft werden.
   const targets: Array<[string, string, boolean]> = [];
   let missing: Array<{ input: string; reason: string }> = [];
   if (options.placement) {
-    const problem = draftProblem(options.inputs[0]);
-    if (problem) missing.push({ input: options.inputs[0], reason: problem });
-    else targets.push([options.inputs[0], options.placement, false]);
+    const draft = checkedDraft(options.inputs[0]);
+    if ("problem" in draft) missing.push({ input: options.inputs[0], reason: draft.problem });
+    else targets.push([draft.path, options.placement, false]);
   } else {
     const expand = (inputs: string[]) =>
       expandDocuments(
