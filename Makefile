@@ -78,12 +78,20 @@ MAIN_CHECKOUT_SQ = mainCheckoutSq() { local common; \
 	common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1; \
 	printf "'%s'" "$$(dirname "$$common" | sed "s/'/'\"'\"'/g")"; }
 
-# Interpreter für die Entwicklungs-venv: python<Mindestversion>, die Version nur
-# aus requires-python in pyproject.toml (nur Ziffern übernommen). Kommt auch von
-# außen, darum nur über die Umgebung in Rezepten (siehe Kopf).
-PYTHON_MINIMUM   := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+)".*/\1/p' pyproject.toml 2>/dev/null)
-PYTHON_BOOTSTRAP ?= python$(PYTHON_MINIMUM)
-export PYTHON_BOOTSTRAP
+# Interpreter für die Entwicklungs-venv: python3 aus dem PATH, ein gesetztes
+# PYTHON_BOOTSTRAP geht vor. Es kommt nur von außen und nur über die Umgebung in
+# Rezepte (siehe Kopf); ohne Standardwert in make, damit py-run.py ohne
+# PYTHON_BOOTSTRAP seine eigene Wahl trifft. Die Mindestversion nur aus
+# requires-python in pyproject.toml (nur Ziffern übernommen).
+PYTHON_MINIMUM := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+)".*/\1/p' pyproject.toml 2>/dev/null)
+export PYTHON_MINIMUM
+# Setzt $$py auf den Interpreter, in derselben Rezeptzeile zu nutzen. Fehlt er oder
+# ist er älter als requires-python, bricht es ab und sagt, dass ein neueres Python
+# nötig ist. Im Rezept: @$(STATUS); $(REQUIRE_PYTHON); "$$py" …
+REQUIRE_PYTHON = py="$${PYTHON_BOOTSTRAP:-python3}"; \
+	found=$$("$$py" -c 'import sys; v = sys.version_info[:2]; print("%d.%d" % v); \
+	sys.exit(v < tuple(map(int, sys.argv[1].split("."))))' "$${PYTHON_MINIMUM}" 2>/dev/null) || { \
+	status ✗ "Python $${PYTHON_MINIMUM} oder neuer nötig, $$py ist $${found:-nicht installiert}$${found:+ ($$(command -v "$$py"))}: neueres Python installieren oder seinen Ordner im PATH vor /usr/bin stellen" ERR >&2; exit 1; }
 VENV := .venv
 # Was setup herstellt und require-setup prüft; build hängt daran (Konzept DevTools T-43).
 SETUP_STAMPS := $(VENV)/.installed
@@ -95,12 +103,9 @@ DEPENDENCIES := $(VENV)/.dependencies
 $(shell $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
 # Abhängigkeiten der Entwicklungs-venv; requirements-dev.txt bindet die des
 # Docker-Hub-Werkzeugs ein. Ist eine neuer als die Stempeldatei, gilt die
-# Einrichtung als veraltet. Dazu die Befehle (script-files): Die venv hat je
-# Befehl eine Kopie des Starters; ein neuer Befehl in bin/ (Zeit des Ordners)
-# oder ein geänderter Starter braucht make setup. devtools tstamp zählt nur
-# [project.scripts].
-VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt $(DEPENDENCIES) \
-	bin bin/projecttools
+# Einrichtung als veraltet. Die Befehle (script-files samt Inhalt der Starter)
+# zählt devtools tstamp mit: Die venv hat je Befehl eine Kopie des Starters.
+VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requirements.txt $(DEPENDENCIES)
 # deno aus der venv (Abhängigkeit in pyproject.toml) vorn im PATH. Ein eigener
 # Ordner mit nur dem deno-Link, damit Python und pytest der venv nichts verdecken.
 VENV_TOOLS := $(VENV)/tools
@@ -135,7 +140,7 @@ info: require-bash-libs ## Pfade, BashLib, Python und DevTools dieser Arbeitskop
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
 	@printMakeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
 	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
-	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP}"
+	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP:-python3}"
 	@printMakeValue DEVTOOLS_TAG     '$(DEVTOOLS_TAG)'
 	@printMakeValue devtools         "$$(devtools --version 2>/dev/null || echo 'fehlt (make install installiert es)')"
 	@echo
@@ -227,12 +232,18 @@ setup: $(SETUP_STAMPS) ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Gi
 		$(BASHLIB_MISSING); \
 	fi
 
-# Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen;
-# es ist ein Link aufs System-Python und hätte dessen Zeitstempel.
-$(VENV)/.installed: $(VENV_REQUIREMENTS)
+# Stempeldatei: nur setup legt sie an. Hängt auch an .venv/bin/python: Fehlt der
+# Link oder zeigt er ins Leere, etwa nachdem Homebrew die Python-Version gewechselt
+# hat, hält make ihn für fehlend, und die Einrichtung ist veraltet. Sein Zeitstempel
+# ist der des Pythons dahinter; nach einem Update installiert setup die Pakete
+# einmal neu.
+$(VENV)/.installed: $(VENV_REQUIREMENTS) $(VENV)/bin/python
 	@$(REQUIRE_STARTER)
-	@$(STATUS); command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { status ✗ "$${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
-	@test -x $(VENV)/bin/python || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
+	@# Läuft das Python der venv nicht, neu anlegen. --clear räumt dabei auch den
+	@# Stempel der Abhängigkeiten; tstamp legt ihn gleich wieder an, sonst liefe
+	@# make setup beim nächsten Aufruf noch einmal.
+	@$(STATUS); $(VENV)/bin/python -c '' 2>/dev/null || { $(REQUIRE_PYTHON); \
+		"$$py" -m venv --clear $(VENV) && $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml; }
 	@# Über devtools exec: Mit rechnerlokaler Zuordnung kommt BashLib mit dem Tag aus
 	@# pyproject.toml aus dem lokalen Repo, auch ungepusht; sonst von GitHub.
 	@$(STATUS); $(DEV_TOOLS) exec -- $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
@@ -240,6 +251,10 @@ $(VENV)/.installed: $(VENV_REQUIREMENTS)
 		exit 1; }
 	@mkdir -p $(VENV_TOOLS) && if [[ -x $(VENV)/bin/deno ]]; then ln -sfn ../bin/deno $(VENV_TOOLS)/deno; fi
 	@touch "$@"
+
+# Leere Regel: Fehlt .venv/bin/python, ist die Einrichtung veraltet, statt dass
+# make mit „keine Regel“ abbricht. Angelegt wird die venv im Rezept darüber.
+$(VENV)/bin/python: ;
 
 # Fehlt der Stempel der Abhängigkeiten (etwa ohne Starter beim Einlesen), legt
 # diese Regel ihn an; ohne Starter bricht sie mit dessen Installationsbefehl ab.
@@ -338,7 +353,7 @@ build: $(SETUP_STAMPS) ## Paket für externe User unter dist/ bauen und prüfen
 # rechnerlokale Zuordnung (DevTools T-50); die Ergebniszeile nennt die Version.
 .PHONY: build-check
 build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale Repos
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) build-check --python "$${PYTHON_BOOTSTRAP}" -- projecttools --version
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) build-check --python "$${PYTHON_BOOTSTRAP:-python3}" -- projecttools --version
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
