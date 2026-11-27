@@ -9,8 +9,9 @@
 # make setup braucht devtools exec (ab v0.4.0) und eine Config ohne Werkzeug als „nichts zu
 # tun“ (ab v0.6.0, DevTools T-47), make build-check braucht devtools build-check (ab v0.8.0,
 # DevTools T-50), der Stempel der Abhängigkeiten devtools tstamp samt [project.scripts]
-# (ab v0.10.0, DevTools T-60 und T-61).
-DEVTOOLS_TAG=v0.10.0+261125.1148.45c77
+# (ab v0.10.0, DevTools T-60 und T-61) und samt script-files mit dem Inhalt der Starter
+# (ab v0.13.0, DevTools T-67).
+DEVTOOLS_TAG=v0.13.0+261126.2007.62d3a
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
 # Weitere Werkzeuge gibt es hier nicht: ProjectTools ist dieses Repo selbst, und BashLib kommt

@@ -34,6 +34,10 @@ readonly APPNAME
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 readonly PROJECT_ROOT
+# Ein Python, das requires-python erfuellt, fuer Faelle mit echter venv: das hinter
+# der .venv dieses Checkouts, egal welches python3 vorn im PATH steht.
+PYTHON_OK="$("${PROJECT_ROOT}/.venv/bin/python" -c 'import sys; print(sys._base_executable)' 2>/dev/null || true)"
+readonly PYTHON_OK
 
 
 tests_run=0
@@ -165,12 +169,13 @@ teardownFixture() {
 testRequireSetup() {
     local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project" target
     makeToolStubs "${bin}" "${log}"
-    MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${PYTHON_OK}")
     for target in require-setup check test-python test-bash test-deno docs-check; do
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         assertOutputContains "Pakete nicht installiert" "${target}: ohne Einrichtung laeuft make setup"
     done
 
+    fakeVenvPython "${project}"
     touch "${project}/.venv/.installed"
     : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
@@ -190,7 +195,7 @@ testRequireSetup() {
     # mit dessen Meldung ab, ohne rohe Fehler. Mit BashLib laeuft keins.
     for target in help info hints version tags; do
         : > "${log}"
-        MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+        MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${PYTHON_OK}")
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         MAKE_ENV=()
         assertFailed "${target}: ohne BashLib und mit scheiterndem setup Abbruch"
@@ -209,7 +214,7 @@ testRequireSetup() {
     for target in help version; do
         command rm -rf -- "${project}/.venv"
         : > "${log}"
-        MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+        MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=${PYTHON_OK}")
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         MAKE_ENV=()
         assertEquals "0" "${rc}" "${target}: nach make setup im selben Lauf Exit 0"
@@ -229,8 +234,9 @@ testRequireSetup() {
 
 # Der Stempel der .venv folgt den Abhaengigkeiten aus pyproject.toml (devtools
 # tstamp, T-98): Ein Versionssprung wie bei make tag-* macht die Einrichtung
-# nicht veraltet; eine geaenderte Abhaengigkeit oder ein neuer Befehl in bin/
-# (script-files, seine Kopie in .venv/bin) startet genau ein make setup.
+# nicht veraltet; eine geaenderte Abhaengigkeit, ein neuer Befehl in script-files
+# oder ein geaenderter Starter (je eine Kopie in .venv/bin) startet genau ein
+# make setup.
 # requirements-dev.txt installiert das Projekt selbst (-e .), so kommen BashLib
 # und deno aus dessen dependencies.
 testEinrichtungFolgtDenAbhaengigkeiten() {
@@ -240,15 +246,15 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     local pyproject="${fixture}/project/pyproject.toml"
     makeToolStubs "${bin}" "${log}"
     command cp -- "${pyproject}" "${pyproject}.orig"
-    mkdir -p "${project}/.venv"
-    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=$(command -v python3.14)")
+    command cp -- "${project}/bin/projecttools" "${fixture}/projecttools.orig"
+    fakeVenvPython "${project}"
+    MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${PYTHON_OK}")
     # Beim Einlesen schreibt devtools tstamp den Stempel der Abhaengigkeiten.
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
     assertEquals "yes" "$([[ -s "${project}/.venv/.dependencies" ]] && echo yes || echo no)" \
         "Einlesen: Stempel .venv/.dependencies angelegt"
     touch -t 202001010000 "${project}/.venv/.dependencies" "${project}/requirements-dev.txt" \
-        "${project}/src/python/dockerhub-readme.requirements.txt" "${project}/bin/projecttools"
-    touch -h -t 202001010000 "${project}/bin"
+        "${project}/src/python/dockerhub-readme.requirements.txt"
     touch -t 202101010000 "${project}/.venv/.installed"
 
     sed -E 's/^version = ".*"/version = "99.0.0"/' "${pyproject}.orig" > "${pyproject}"
@@ -267,11 +273,21 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
     touch -t 202001010000 "${project}/.venv/.dependencies"
     ln -s projecttools "${project}/bin/neu-befehl"
+    sed 's|^    "bin/projecttools",$|    "bin/projecttools",\n    "bin/neu-befehl",|' "${pyproject}.orig" > "${pyproject}"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "neuer Befehl: genau ein make setup"
+    command rm -f -- "${project}/bin/neu-befehl"
+
+    command cp -- "${pyproject}.orig" "${pyproject}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
+    touch -t 202001010000 "${project}/.venv/.dependencies"
+    printf '# geaendert\n' >> "${project}/bin/projecttools"
     : > "${log}"
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
     MAKE_ENV=()
-    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "neuer Befehl: genau ein make setup"
-    command rm -f -- "${project}/bin/neu-befehl"
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "geaenderter Starter: genau ein make setup"
+    command mv -- "${fixture}/projecttools.orig" "${project}/bin/projecttools"
     command mv -- "${pyproject}.orig" "${pyproject}"
     command rm -rf -- "${bin}" "${log}" "${project}/.venv"
 }
@@ -284,9 +300,19 @@ testEinrichtungFolgtDenAbhaengigkeiten() {
 #   $1 - Arbeitskopie
 #   $2 - PATH fuer make, mit devtools
 markSetupCurrent() {
-    mkdir -p "$1/.venv"
+    fakeVenvPython "$1"
     MAKE_PATH="$2" runMakeIn "$1" -n status
     touch "$1/.venv/.installed"
+}
+
+# Legt in $1 ein startbares .venv/bin/python an: Startet es nicht, ist die
+# Einrichtung veraltet, und make baut die venv neu. Ein schon vorhandenes (Stub
+# eines Tests) bleibt.
+fakeVenvPython() {
+    mkdir -p "$1/.venv/bin"
+    [[ -e "$1/.venv/bin/python" ]] || printf '#!/bin/sh\nexit 0\n' > "$1/.venv/bin/python"
+    chmod +x "$1/.venv/bin/python"
+    touch -t 202001010000 "$1/.venv/bin/python"
 }
 
 # Legt in $1 ein bashlib-path an, das $2 ausgibt.
@@ -335,27 +361,71 @@ testBashLibReihenfolge() {
         "${venv_lib}" "${pipx_lib}" "${pipx_bin}"
 }
 
-# PYTHON_BOOTSTRAP kommt von aussen und landet nur ueber die Umgebung im
-# Rezept. Ohne PYTHON_BOOTSTRAP nimmt das Makefile python<Mindestversion> aus
-# requires-python in pyproject.toml; ein gesetzter Wert geht vor. Belegt ueber
-# die Meldung von setup, wenn der Interpreter fehlt.
-testPythonBootstrapAusRequiresPython() {
-    local pyproject="${fixture}/project/pyproject.toml"
+# Ohne PYTHON_BOOTSTRAP nimmt das Makefile python3 aus dem PATH; ein gesetzter
+# Wert geht vor und landet nur ueber die Umgebung im Rezept. Ist das Python
+# aelter als requires-python oder fehlt es, bricht setup ab, sagt, dass ein
+# neueres Python noetig ist, und legt keine .venv an.
+testPythonAusDemPath() {
+    local pyproject="${fixture}/project/pyproject.toml" pybin="${fixture}/pybin" version
+    version="$("${PYTHON_OK}" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+    mkdir -p "${pybin}"
+    ln -s "${PYTHON_OK}" "${pybin}/python3"
     command cp -- "${pyproject}" "${pyproject}.orig"
     sed 's/^requires-python = ".*"/requires-python = ">=3.99"/' "${pyproject}.orig" > "${pyproject}"
-    runMake setup
-    assertOutputContains "python3.99 fehlt" "setup: PYTHON_BOOTSTRAP aus requires-python"
+    MAKE_PATH="${pybin}:${PATH}" runMake setup
+    assertFailed "setup: zu altes Python bricht ab"
+    assertOutputContains "Python 3.99 oder neuer nötig, python3 ist ${version} (${pybin}/python3): neueres Python installieren" \
+        "setup: python3 aus dem PATH, Version und Pfad in der Meldung"
+    assertEquals "no" "$([[ -e "${fixture}/project/.venv/bin/python" ]] && echo yes || echo no)" \
+        "setup: zu altes Python legt keine venv an"
     MAKE_ENV=(PYTHON_BOOTSTRAP=python-aus-der-umgebung)
     runMake setup
     MAKE_ENV=()
-    assertOutputContains "python-aus-der-umgebung fehlt" "setup: gesetztes PYTHON_BOOTSTRAP geht vor"
+    assertOutputContains "Python 3.99 oder neuer nötig, python-aus-der-umgebung ist nicht installiert" \
+        "setup: gesetztes PYTHON_BOOTSTRAP geht vor"
     command mv -- "${pyproject}.orig" "${pyproject}"
-    command rm -rf -- "${fixture}/project/.venv"
+    command rm -rf -- "${fixture}/project/.venv" "${pybin}"
     if grep -qE 'python3\.[0-9]+' "${fixture}/project/Makefile"; then
         report 1 "Makefile: keine feste Python-Version"
     else
         report 0 "Makefile: keine feste Python-Version"
     fi
+}
+
+# Startet .venv/bin/python nicht, weil der Link ins Leere zeigt (Homebrew hat die
+# Python-Version gewechselt) oder die Datei nicht ausfuehrbar ist, baut
+# require-setup die venv neu, auch bei aktuellem Stempel. Danach ist die
+# Einrichtung aktuell: Der naechste Aufruf richtet nichts mehr ein.
+testToteVenvWirdNeuGebaut() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    makeToolStubs "${bin}" "${log}"
+    git -C "${project}" init -q
+    MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=${PYTHON_OK}")
+    mkdir -p "${project}/.venv/bin"
+    ln -s /nicht/mehr/da/python3.14 "${project}/.venv/bin/python"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake -n status
+    touch "${project}/.venv/.installed"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    assertEquals "0" "${rc}" "tote venv: require-setup Exit 0"
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "tote venv: genau ein make setup"
+    assertEquals "yes" "$("${project}/.venv/bin/python" -c 'print("yes")' 2>/dev/null)" \
+        "tote venv: .venv/bin/python laeuft wieder"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "nach dem Neubau: kein weiteres make setup"
+
+    command rm -f -- "${project}/.venv/bin/python"
+    printf '#!/bin/sh\nexit 0\n' > "${project}/.venv/bin/python"
+    chmod -x "${project}/.venv/bin/python"
+    touch "${project}/.venv/.installed"
+    : > "${log}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+    MAKE_ENV=()
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "nicht ausfuehrbar: genau ein make setup"
+    assertEquals "yes" "$("${project}/.venv/bin/python" -c 'print("yes")' 2>/dev/null)" \
+        "nicht ausfuehrbar: .venv/bin/python laeuft wieder"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
 }
 
 testPythonBootstrapNurAusUmgebung() {
@@ -364,7 +434,7 @@ testPythonBootstrapNurAusUmgebung() {
     runMake setup
     MAKE_ENV=()
     assertFailed "setup: unbekannter Interpreter bricht ab"
-    assertOutputContains "${value} fehlt" "setup: nennt den Interpreter unveraendert"
+    assertOutputContains "${value} ist nicht installiert" "setup: nennt den Interpreter unveraendert"
     assertEquals "no" "$([[ -e "${fixture}/project/PWNED2" ]] && echo yes || echo no)" \
         "PYTHON_BOOTSTRAP: touch PWNED2 nicht ausgefuehrt"
     command rm -rf -- "${fixture}/project/PWNED2" "${fixture}/project/.venv"
@@ -375,7 +445,7 @@ testArgsNurAusUmgebung() {
     local venv="${fixture}/project/.venv"
     mkdir -p "${venv}/bin"
     printf '#!/bin/sh\necho "PYTEST-ARGS $*"\n' > "${venv}/bin/python"
-    chmod +x "${venv}/bin/python"
+    fakeVenvPython "${fixture}/project"
     touch "${venv}/.installed"
     runMake test-python "ARGS=-k x; touch PWNED3"
     assertEquals "no" "$([[ -e "${fixture}/project/PWNED3" ]] && echo yes || echo no)" \
@@ -430,6 +500,7 @@ testDenoAusVenv() {
     chmod +x "${fixture}/project/.venv/tools/deno"
     # Eingerichtet: Stempel der Abhaengigkeiten aelter als der der Einrichtung.
     touch -t 202001010000 "${fixture}/project/.venv/.dependencies"
+    fakeVenvPython "${fixture}/project"
     touch "${fixture}/project/.venv/.installed"
     MAKE_PATH="${bash_dir}:/usr/bin:/bin" runMake test-deno
     assertOutputContains "VENV-DENO test" "test-deno: nimmt deno aus .venv/tools"
@@ -438,7 +509,7 @@ testDenoAusVenv() {
 
 # Ohne Paketindex bricht setup klar ab und legt keinen Stempel an.
 testSetupOhneIndexKlar() {
-    MAKE_ENV=(PIP_NO_INDEX=1 PIP_FIND_LINKS=)
+    MAKE_ENV=(PIP_NO_INDEX=1 PIP_FIND_LINKS= "PYTHON_BOOTSTRAP=${PYTHON_OK}")
     runMake setup
     MAKE_ENV=()
     assertFailed "setup: ohne Paketindex Abbruch"
@@ -553,7 +624,7 @@ testSetupBringtWerkzeuge() {
     local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
     makeToolStubs "${bin}" "${log}"
     git -C "${project}" init -q
-    mkdir -p "${project}/.venv" && touch "${project}/.venv/.installed"
+    fakeVenvPython "${project}" && touch "${project}/.venv/.installed"
     MAKE_ENV=(BASH_LIBS=)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake setup
     MAKE_ENV=()
@@ -567,7 +638,7 @@ testSetupBringtWerkzeuge() {
 # Ohne .venv laeuft die Einrichtung an (hier scheitert sie am devtools-Stub).
 testBuildOhneSetup() {
     local bin="${fixture}/stubbin" log="${fixture}/tools.log" python
-    python="$(command -v python3.14)"
+    python="${PYTHON_OK}"
     makeToolStubs "${bin}" "${log}"
     MAKE_ENV=(DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${python}")
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake build
@@ -712,7 +783,8 @@ runAll() {
     testRequireSetup
     testEinrichtungFolgtDenAbhaengigkeiten
     testBashLibReihenfolge
-    testPythonBootstrapAusRequiresPython
+    testPythonAusDemPath
+    testToteVenvWirdNeuGebaut
     testPythonBootstrapNurAusUmgebung
     testArgsNurAusUmgebung
     testPfadMitSonderzeichen

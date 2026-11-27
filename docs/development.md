@@ -21,18 +21,20 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 |---|---|
 | Bash 5 (Homebrew), Git, `jq`, `lsof`, Node.js | Skripte und Bash-Tests (`npm-publish` braucht `node`) |
 | Deno 2 | `docs-check` und dessen Tests; `make setup` bringt es in die `.venv` mit, ein systemweites Deno ist nicht nötig |
-| Python 3.14 oder neuer | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter) |
+| Python 3.14 oder neuer als `python3` im PATH | Entwicklungs-venv für die Python-Tests und Ruff (`PYTHON_BOOTSTRAP` wählt einen anderen Interpreter). Unter macOS steht `/usr/bin/python3` (3.9) sonst vor dem von Homebrew: `/opt/homebrew/bin` gehört im PATH davor, wie es `eval "$(brew shellenv)"` einrichtet |
 | Pandoc | `dockerhub-readme` |
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
-| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit Befehlen ab v0.10.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
+| DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit `script-files` samt Inhalt der Starter ab v0.13.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
 | clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
 ([Python-Version](tools/py-run.md#python-version-und-werkzeug-venv)), und
-`make setup` legt die venv ohne `PYTHON_BOOTSTRAP` mit `python<Mindestversion>`
-an, derzeit `python3.14`.
+`make setup` prüft sie, bevor es die venv mit `python3` aus dem PATH anlegt
+(oder mit `PYTHON_BOOTSTRAP`). Ist dieses Python älter, bricht `make setup` ab
+und nennt Version und Pfad; nach der Installation eines neueren Pythons läuft
+es wieder.
 
 [↑ Übersicht](#übersicht)
 
@@ -65,9 +67,12 @@ der Abhängigkeiten `.venv/.dependencies` neuer ist als die Stempeldatei
 beim Einlesen des Makefiles, und nur, wenn sich in `pyproject.toml` die
 Abhängigkeiten ändern; ein reiner Versionssprung nach `make tag-*` macht die
 Einrichtung nicht veraltet. Die Befehle sind Bash-Starter unter `bin/`
-(`script-files`), die `.venv/bin` als Kopie hält: Ein neuer Befehl in `bin/`
-oder ein geänderter Starter `bin/projecttools` macht die Einrichtung ebenfalls
-veraltet. Die
+(`script-files`), die `.venv/bin` als Kopie hält: Ein neuer Befehl in
+`script-files` oder ein geänderter Starter `bin/projecttools` macht die
+Einrichtung ebenfalls veraltet, auch das zählt `devtools tstamp`. Startet
+`.venv/bin/python` nicht, etwa weil Homebrew die Python-Version der venv
+entfernt hat, ist die Einrichtung veraltet, und `make setup` baut die venv neu.
+Die
 Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,
 `make test-python`, `make lint`, `make docs-check`) und der pre-commit-Hook
 richten selbst ein: Fehlt die
