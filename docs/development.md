@@ -71,7 +71,11 @@ Einrichtung nicht veraltet. Die Befehle sind Bash-Starter unter `bin/`
 `script-files` oder ein geänderter Starter `bin/projecttools` macht die
 Einrichtung ebenfalls veraltet, auch das zählt `devtools tstamp`. Startet
 `.venv/bin/python` nicht, etwa weil Homebrew die Python-Version der venv
-entfernt hat, ist die Einrichtung veraltet, und `make setup` baut die venv neu.
+entfernt hat, oder ist `.venv` ein Link, ist die Einrichtung veraltet, und
+`make setup` baut die venv neu: `rm -rf .venv`, dann `python3 -m venv .venv`.
+Bei einem Link entfernt `rm -rf` nur den Link, das Ziel bleibt bis auf den
+Stempel `.dependencies` unberührt; lässt sich der Link nicht entfernen, bricht
+`make setup` ab, bevor `venv` läuft.
 Die
 Prüf-Targets (`make check`, `make test`, `make test-bash`, `make test-deno`,
 `make test-python`, `make lint`, `make docs-check`) und der pre-commit-Hook
@@ -161,7 +165,8 @@ Was die Suiten besonders prüfen:
   Befehl mit `make setup`), `setup` mit BashLib aus der `.venv`, die Reihenfolge
   der Schritte von `tag-patch` mit Bare-Remote, dass ein Pfad mit
   `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
-  werden, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
+  werden, dass eine tote oder verlinkte `.venv` neu entsteht, ohne das Ziel
+  eines Links zu leeren, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
   und `CHANGELOG.md` ankommt, `install` und `clean`. `help`, `info` und `hints` rufen nur
   `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
   `changelog` und `repo-info` tun, prüfen deren Suiten.

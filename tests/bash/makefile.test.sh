@@ -428,6 +428,64 @@ testToteVenvWirdNeuGebaut() {
     command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git"
 }
 
+# Ist .venv ein Link auf eine venv ausserhalb des Checkouts, ersetzt require-setup den
+# Link durch eine eigene venv, ob deren Python laeuft oder nicht; das Ziel bleibt bis
+# auf den Stempel .dependencies, wie es war (T-107). venv --clear folgte dem Link und
+# leerte das Ziel. Laesst sich der Link nicht entfernen, scheitert setup vor venv.
+testVerlinkteVenvWirdErsetzt() {
+    local bin="${fixture}/stubbin" log="${fixture}/tools.log" project="${fixture}/project"
+    local target="${fixture}/fremde venv" python before
+    makeToolStubs "${bin}" "${log}"
+    git -C "${project}" init -q
+    # Inhalt des Ziels ohne den Stempel, den das Einlesen hineinschreiben darf.
+    snapshotTarget() {
+        (cd "${target}" && find . ! -name .dependencies | sort && cat keep.txt && readlink bin/python)
+    }
+    makeTarget() {
+        mkdir -p "${target}/bin"
+        printf 'fremd\n' > "${target}/keep.txt"
+        touch "${target}/.installed"
+        ln -sfn "$1" "${target}/bin/python"
+        ln -sfn "${target}" "${project}/.venv"
+    }
+    MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=${PYTHON_OK}")
+    for python in /nicht/mehr/da/python3.14 "${PYTHON_OK}"; do
+        makeTarget "${python}"
+        before="$(snapshotTarget)"
+        : > "${log}"
+        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup
+        assertEquals "0" "${rc}" "verlinkte venv (${python##*/}): require-setup Exit 0"
+        assertEquals "1" "$(grep -c -- '--project exec' "${log}")" \
+            "verlinkte venv (${python##*/}): genau ein make setup"
+        assertEquals "no" "$([[ -L "${project}/.venv" ]] && echo yes || echo no)" \
+            "verlinkte venv (${python##*/}): Link durch eigene venv ersetzt"
+        assertEquals "yes" "$("${project}/.venv/bin/python" -c 'print("yes")' 2>/dev/null)" \
+            "verlinkte venv (${python##*/}): eigenes Python laeuft"
+        assertEquals "${before}" "$(snapshotTarget)" "verlinkte venv (${python##*/}): Ziel unveraendert"
+        command rm -rf -- "${project}/.venv" "${target}"
+    done
+    # VENV von der Kommandozeile lenkt den Neubau nicht auf einen anderen Ordner.
+    makeTarget /nicht/mehr/da/python3.14
+    mkdir -p "${fixture}/anderswo" && printf 'bleibt\n' > "${fixture}/anderswo/keep.txt"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake require-setup "VENV=${fixture}/anderswo"
+    assertEquals "bleibt" "$(cat "${fixture}/anderswo/keep.txt" 2>/dev/null)" \
+        "make VENV=…: anderer Ordner unberuehrt"
+    command rm -rf -- "${project}/.venv" "${target}" "${fixture}/anderswo"
+    # Schreibgeschuetzter Checkout: rm -rf scheitert am Link, venv laeuft nicht.
+    makeTarget /nicht/mehr/da/python3.14
+    before="$(snapshotTarget)"
+    chmod 555 "${project}"
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake setup
+    chmod 755 "${project}"
+    MAKE_ENV=()
+    assertFailed "Link nicht entfernbar: setup scheitert"
+    assertEquals "yes" "$([[ -L "${project}/.venv" ]] && echo yes || echo no)" \
+        "Link nicht entfernbar: Link bleibt"
+    assertEquals "${before}" "$(snapshotTarget)" "Link nicht entfernbar: Ziel unveraendert"
+    command rm -rf -- "${bin}" "${log}" "${project}/.venv" "${project}/.git" "${target}"
+    unset -f snapshotTarget makeTarget
+}
+
 testPythonBootstrapNurAusUmgebung() {
     local value="x'; touch PWNED2; echo '"
     MAKE_ENV=(PYTHON_BOOTSTRAP="${value}")
@@ -785,6 +843,7 @@ runAll() {
     testBashLibReihenfolge
     testPythonAusDemPath
     testToteVenvWirdNeuGebaut
+    testVerlinkteVenvWirdErsetzt
     testPythonBootstrapNurAusUmgebung
     testArgsNurAusUmgebung
     testPfadMitSonderzeichen

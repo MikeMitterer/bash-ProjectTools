@@ -92,7 +92,8 @@ REQUIRE_PYTHON = py="$${PYTHON_BOOTSTRAP:-python3}"; \
 	found=$$("$$py" -c 'import sys; v = sys.version_info[:2]; print("%d.%d" % v); \
 	sys.exit(v < tuple(map(int, sys.argv[1].split("."))))' "$${PYTHON_MINIMUM}" 2>/dev/null) || { \
 	status ✗ "Python $${PYTHON_MINIMUM} oder neuer nötig, $$py ist $${found:-nicht installiert}$${found:+ ($$(command -v "$$py"))}: neueres Python installieren oder seinen Ordner im PATH vor /usr/bin stellen" ERR >&2; exit 1; }
-VENV := .venv
+# override: Ein make VENV=… lenkte das rm -rf beim Neubau sonst auf einen anderen Ordner.
+override VENV := .venv
 # Was setup herstellt und require-setup prüft; build hängt daran (Konzept DevTools T-43).
 SETUP_STAMPS := $(VENV)/.installed
 # Abhängigkeiten aus pyproject.toml ohne Version als eigener Stempel: devtools
@@ -232,20 +233,22 @@ setup: $(SETUP_STAMPS) ## Zum Entwickeln einrichten: Prüfwerkzeuge, BashLib, Gi
 		$(BASHLIB_MISSING); \
 	fi
 
-# Startet das Python der venv nicht (fehlt, Link ins Leere, etwa nachdem Homebrew
-# die Python-Version gewechselt hat, oder nicht ausführbar), hängt die Einrichtung
-# an $(VENV)/.broken. Die Datei gibt es nie; die leere Regel dazu macht die
-# Einrichtung damit veraltet, auch für make --question (require-setup).
-VENV_BROKEN := $(shell $(VENV)/bin/python -c '' >/dev/null 2>&1 || echo $(VENV)/.broken)
+# Ist die venv ein Link oder startet ihr Python nicht (fehlt, Link ins Leere, etwa
+# nachdem Homebrew die Python-Version gewechselt hat, oder nicht ausführbar), hängt
+# die Einrichtung an $(VENV)/.broken. Die Datei gibt es nie; die leere Regel dazu
+# macht die Einrichtung damit veraltet, auch für make --question (require-setup).
+VENV_BROKEN := $(shell test ! -L $(VENV) && $(VENV)/bin/python -c '' >/dev/null 2>&1 || echo $(VENV)/.broken)
 
 # Stempeldatei: nur setup legt sie an.
 $(VENV)/.installed: $(VENV_REQUIREMENTS) $(VENV_BROKEN)
 	@$(REQUIRE_STARTER)
-	@# Läuft das Python der venv nicht, neu anlegen. --clear räumt dabei auch den
-	@# Stempel der Abhängigkeiten; tstamp legt ihn gleich wieder an, sonst liefe
-	@# make setup beim nächsten Aufruf noch einmal.
-	@$(STATUS); $(VENV)/bin/python -c '' 2>/dev/null || { $(REQUIRE_PYTHON); \
-		"$$py" -m venv --clear $(VENV) && $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml; }
+	@# Ist die venv ein Link oder läuft ihr Python nicht, neu anlegen: pip schriebe sonst
+	@# ins Ziel des Links. rm -rf entfernt bei einem Link nur den Link, nie sein Ziel;
+	@# venv --clear folgte ihm und leerte das Ziel (T-107, DevTools T-72). Mit der venv
+	@# geht auch der Stempel der Abhängigkeiten; tstamp legt ihn gleich wieder an, sonst
+	@# liefe make setup beim nächsten Aufruf noch einmal. Scheitert rm -rf, kein venv.
+	@$(STATUS); [[ ! -L $(VENV) ]] && $(VENV)/bin/python -c '' 2>/dev/null || { $(REQUIRE_PYTHON); \
+		rm -rf $(VENV) && "$$py" -m venv $(VENV) && $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml; }
 	@# Über devtools exec: Mit rechnerlokaler Zuordnung kommt BashLib mit dem Tag aus
 	@# pyproject.toml aus dem lokalen Repo, auch ungepusht; sonst von GitHub.
 	@$(STATUS); $(DEV_TOOLS) exec -- $(VENV)/bin/python -m pip install -q --disable-pip-version-check -r requirements-dev.txt || { \
