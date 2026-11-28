@@ -6,8 +6,7 @@ docs/tools/repo-status.md|src/bash/repo-status.sh|bdae63abd77eefd18a8759f722d551
 docs/tools/npm-publish.md|src/bash/npm-publish.sh|bdae63abd77eefd18a8759f722d5514f0b54cb77|2026-11-07
 docs/tools/pkg-link.md|src/bash/pkg-link.sh|ff0dee7fad8a57964c0d1e5bafee490a54b89252|2026-11-07
 docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py|24bc30c6c69629773c6b1df1af409f576c17c57a|2026-11-24
-docs/cli-themes.md|src/python/projecttools/ui/colors.py,Makefile|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
 README.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
 README.de.md|docs/README.template.md|557de516f1feee47216e9f667ece6da2f116ed9d|2026-11-26
 docs/tools/py-run.md|src/python/py-run.py,src/bash/py-run.sh|47c2f8ec4847fb448f94d6ba53758e0b3c54ab04|2026-11-26
-docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py,bin/projecttools|64b029821950a40390c0fab1aa2be3ff5ae3151e|2026-11-26
+docs/python-package.md|pyproject.toml,src/python/projecttools/cli.py,bin/projecttools|b8458752485595e34814e224fedfbc355af670c7|2026-11-28
