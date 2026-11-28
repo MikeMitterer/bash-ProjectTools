@@ -71,7 +71,7 @@ script-files = [
     "repo-info.sh",
     "tag-version.sh",
 ]
-"projecttools.tools.deno" = ["docs-check.ts", "clitheme/mod.ts", "clitheme/deno.json"]
+"projecttools.tools.deno" = ["docs-check.ts", "clitheme-map.ts"]
 "projecttools.tools.python" = [
     "py-run.py",
     "dockerhub-readme.py",

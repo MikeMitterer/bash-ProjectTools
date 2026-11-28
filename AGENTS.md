@@ -50,7 +50,8 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - `src/bash/docs-check.sh` — Nutzerdokumente gegen das Projekt prüfen (Config:
   `.docs-check.conf.sh`, alle Schlüssel in [docs/tools/docs-check.md](docs/tools/docs-check.md#format-docs-checkconfsh)). Die Prüfung liegt in
   `src/deno/docs-check.ts` und liest nie Dateien mit Zugangsdaten; die Ausgabe läuft über das
-  auslagerbare Package `src/deno/clitheme/` (Theme von clitheme). Tests:
+  Deno-Paket `@mmit/clitheme` der installierten clitheme-Version (Import-Map aus
+  `src/deno/clitheme-map.ts`). Tests:
   `deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts`
   und `tests/bash/docs-check.test.sh --run`
 - `src/python/projecttools/publish.py` — Paket nach PyPI, TestPyPI oder npm hochladen; vor
