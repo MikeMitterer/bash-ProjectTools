@@ -726,6 +726,26 @@ testUngueltigerAusdruckBrichtAb() {
     assertOutputContains "ungültiger regulärer Ausdruck" "ungueltiges Muster: Meldung"
 }
 
+testClithemeOhneExportDenoNenntInstallation() {
+    writeConfig
+    # clitheme vor 0.14.0 kennt export --deno nicht und endet wie argparse mit Exit 2;
+    # alle anderen Aufrufe gehen an das echte clitheme.
+    local real
+    real="$(command -v clitheme)"
+    mkdir -p "${fixture}/oldtheme"
+    # shellcheck disable=SC2016  # $2 und $@ gehoeren in den Stub, nicht in diesen Test
+    printf '#!/usr/bin/env bash\nif [[ "${2:-}" == --deno ]]; then echo "invalid choice" >&2; exit 2; fi\nexec %q "$@"\n' \
+        "${real}" > "${fixture}/oldtheme/clitheme"
+    chmod +x "${fixture}/oldtheme/clitheme"
+    PATH="${fixture}/oldtheme:${PATH}" runScript --run
+    assertEquals "1" "${rc}" "clitheme ohne export --deno: Exit-Code 1"
+    assertOutputContains "clitheme ab 0.14.0 fehlt" "clitheme ohne export --deno: Befund"
+    assertOutputContains "pipx install git+https://github.com/MikeMitterer/python-clitheme.git" \
+        "clitheme ohne export --deno: Installationsbefehl"
+    assertOutputContains "pipx upgrade mmit-clitheme" "clitheme ohne export --deno: Aktualisieren"
+    command rm -rf -- "${fixture}/oldtheme"
+}
+
 runAll() {
     if ! command -v deno >/dev/null 2>&1; then
         echo -e "${RED}Fehler:${NC} Deno nicht gefunden, Tests uebersprungen." >&2
@@ -759,6 +779,7 @@ runAll() {
     testSkillAusgabeGegenPaket
     testSkillUnterbefehlGegenEigeneHilfe
     testSkillEnglischeAusgabe
+    testClithemeOhneExportDenoNenntInstallation
 
     echo
     if [[ ${tests_failed} -eq 0 ]]; then

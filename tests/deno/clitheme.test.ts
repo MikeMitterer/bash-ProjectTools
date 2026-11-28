@@ -1,12 +1,15 @@
 /**
- * Das Deno-Package src/deno/clitheme gibt dieselben Zeilen aus wie BashLib
- * cli.lib.sh im selben Theme, und es läuft für sich allein (auslagerbar).
+ * docs-check gibt über das Deno-Paket @mmit/clitheme der installierten clitheme-Version
+ * dieselben Zeilen aus wie BashLib cli.lib.sh im selben Theme, so wie die Bash-Werkzeuge
+ * daneben; Einrückung und Abstände nimmt es aus dem Theme.
  *
- * Braucht clitheme und BashLib (BASH_LIBS); beides ist Voraussetzung.
+ * Braucht clitheme (ab 0.14.0) und BashLib (BASH_LIBS); beides ist Voraussetzung.
  */
-import { Theme } from "../../src/deno/clitheme/mod.ts";
+import { clithemeModule, importMap } from "../../src/deno/clitheme-map.ts";
 
-const PACKAGE = new URL("../../src/deno/clitheme/", import.meta.url).pathname;
+// Dasselbe Paket, das docs-check über die Import-Map bekommt.
+const { Theme } = await import(clithemeModule());
+const IMPORT_MAP = importMap();
 
 function assertEquals(actual: unknown, expected: unknown, message = ""): void {
   if (actual !== expected) {
@@ -76,7 +79,11 @@ Deno.test("docs-check.ts hat keine festen ANSI-Codes mehr, nur Rollen des Themes
   assertEquals(found.map(String).join(" "), "", "feste Escape-Folgen in docs-check.ts");
 });
 
-/** Startet docs-check mit einem clitheme-Stub, der eine Einrückung von „>>  “ meldet. */
+// Einrückungen des Stubs: nur Leerzeichen, wie clitheme sie annimmt, aber breiter als classic.
+const GROUP = " ".repeat(5);
+const HINT = " ".repeat(11);
+
+/** Startet docs-check mit einem clitheme-Stub, der GROUP und HINT als Einrückung meldet. */
 function docsCheckWithStub(...args: string[]): string {
   const stubs = Deno.makeTempDirSync({ prefix: "clitheme-stub-" });
   try {
@@ -86,9 +93,9 @@ function docsCheckWithStub(...args: string[]): string {
         JSON.stringify({
           THEME_NAME: "stub",
           THEME_NOTICE: "",
-          THEME_INDENT_GROUP: ">>  ",
+          THEME_INDENT_GROUP: GROUP,
           THEME_INDENT_TARGET: "    ",
-          THEME_INDENT_HINT: "~~~~   ",
+          THEME_INDENT_HINT: HINT,
           THEME_WIDTH_TARGET: 21,
           THEME_COLUMN_GAP: 2,
           THEME_GROUP_SPACING: 0,
@@ -99,6 +106,7 @@ function docsCheckWithStub(...args: string[]): string {
     const output = new Deno.Command("deno", {
       args: [
         "run",
+        `--import-map=${IMPORT_MAP}`,
         "--allow-read",
         "--allow-run=git,clitheme",
         "--allow-env=TERM",
@@ -117,41 +125,53 @@ function docsCheckWithStub(...args: string[]): string {
 
 Deno.test("docs-check nimmt Einrückung und Abstand aus clitheme (Stub statt Theme-Datei)", () => {
   const text = docsCheckWithStub("--require", "./fehlt-hier.md", "README.md");
-  assertEquals(text.startsWith(">>  Dokumentprüfung: 1 Dokument"), true, text);
-  assertEquals(text.includes("\n>>  ✓ README.md"), true, text);
+  assertEquals(text.startsWith(`${GROUP}Dokumentprüfung: 1 Dokument`), true, text);
+  assertEquals(text.includes(`\n${GROUP}✓ README.md`), true, text);
   // Der Rat steht unter seiner Zeile, eingerückt mit THEME_INDENT_HINT des Themes (T-70).
   const lines = text.split("\n");
-  const row = lines.find((line) => line.startsWith(">>  ✗ ./fehlt-hier.md")) ?? "";
+  const row = lines.find((line) => line.startsWith(`${GROUP}✗ ./fehlt-hier.md`)) ?? "";
   const advice = lines[lines.indexOf(row) + 1] ?? "";
-  assertEquals(advice.startsWith("~~~~   → Datei anlegen"), true, text);
+  assertEquals(advice.startsWith(`${HINT}→ Datei anlegen`), true, text);
 });
 
 Deno.test("Ratschläge zu Befunden im Dokument rücken mit THEME_INDENT_HINT ein", () => {
   const text = docsCheckWithStub("--forbid", "ProjectTools", "README.md");
   const lines = text.split("\n");
-  const finding = lines.findIndex((line) => /^>> {2}Problem\s/.test(line));
+  const finding = lines.findIndex((line) => line.startsWith(`${GROUP}Problem `));
   assertEquals(finding >= 0, true, text);
-  assertEquals(lines[finding + 1].startsWith("~~~~   → "), true, text);
+  assertEquals(lines[finding + 1].startsWith(`${HINT}→ `), true, text);
 });
 
 Deno.test("docs-check --ack rückt wie die übrigen Statuszeilen aus dem Theme ein", () => {
   const text = docsCheckWithStub("--depends-hint", "README.md|README.de.md|30", "--ack", "nix.md");
-  assertEquals(text.includes(">>  ? nix.md   nichts zu quittieren"), true, text);
+  assertEquals(text.includes(`${GROUP}? nix.md   nichts zu quittieren`), true, text);
 });
 
-Deno.test("das Package läuft für sich allein, an einen anderen Ort kopiert", () => {
-  const copy = Deno.makeTempDirSync({ prefix: "clitheme-package-" });
+Deno.test("Import-Map findet das Paket auch in einem Ordner mit #, % und Leerzeichen", () => {
+  const root = Deno.makeTempDirSync({ prefix: "clitheme-map-" });
   try {
-    for (const entry of Deno.readDirSync(PACKAGE)) {
-      Deno.copyFileSync(`${PACKAGE}${entry.name}`, `${copy}/${entry.name}`);
+    // Kopie des installierten Pakets an einem Ort, wie ihn pipx unter einem solchen Home anlegt.
+    const source = new URL(".", clithemeModule()).pathname;
+    const target = `${root}/install #1 %20 "q"`;
+    Deno.mkdirSync(target);
+    for (const entry of Deno.readDirSync(source)) {
+      if (entry.isFile) Deno.copyFileSync(`${source}${entry.name}`, `${target}/${entry.name}`);
     }
+    const app = `${root}/app.ts`;
+    Deno.writeTextFileSync(
+      app,
+      'import { plain } from "@mmit/clitheme";\nconsole.log(plain("ok"));\n',
+    );
+    // Dasselbe wie `clitheme export --deno`, nur mit dem Pfad der Kopie.
+    const map = importMap(
+      clithemeModule(["bash", "-c", 'printf "%s\\n" "$0"', `${target}/mod.ts`]),
+    );
     const output = new Deno.Command("deno", {
-      args: ["test", "--allow-run=deno,clitheme", "--allow-env=TERM"],
-      cwd: copy,
+      args: ["run", "--no-remote", `--import-map=${map}`, app],
     }).outputSync();
     const log = new TextDecoder().decode(output.stdout) + new TextDecoder().decode(output.stderr);
-    assertEquals(output.success, true, log);
+    assertEquals(log, "ok\n", log);
   } finally {
-    Deno.removeSync(copy, { recursive: true });
+    Deno.removeSync(root, { recursive: true });
   }
 });

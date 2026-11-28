@@ -12,8 +12,11 @@ Voraussetzung: Deno 2 und BashLib; als pipx-Paket installiert (Befehl
 `docs-check`, siehe [README](../../README.de.md#schnellstart)) bringt
 ProjectTools beide mit. Fehlt
 Deno, bricht das Skript mit Exit-Code 1 ab und nennt beide Wege. Farben und
-Abstände kommen von clitheme (`clitheme export --json`), das Voraussetzung ist;
-die Zeilen sehen aus wie die der Bash-Werkzeuge im selben Theme. Über den
+Abstände kommen von clitheme ab 0.14.0, das Voraussetzung ist: docs-check
+importiert dessen Deno-Paket `@mmit/clitheme` (`clitheme export --deno`); fehlt
+es oder ist clitheme älter, bricht das Skript mit Exit-Code 1 ab und nennt die
+Befehle zum Installieren und Aktualisieren. Die Zeilen sehen aus wie die der Bash-Werkzeuge im selben
+Theme. Über den
 pipx-Befehl nennen Hilfe und Tipps `docs-check` statt `docs-check.sh`.
 
 ## Übersicht
@@ -142,8 +145,12 @@ anderer Stelle genügt `docs-check --run --as` (siehe [Aufruf](#aufruf)); direkt
 aufgerufen sieht es so aus:
 
 ```bash
-deno run --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --as README.md /pfad/zum/entwurf.md
+map="$(deno run --quiet --allow-run=clitheme src/deno/clitheme-map.ts)"
+deno run --import-map="$map" --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --as README.md /pfad/zum/entwurf.md
 ```
+
+`clitheme-map.ts` gibt die Import-Map für `@mmit/clitheme` aus, wie
+`docs-check` sie selbst baut.
 
 [↑ Übersicht](#übersicht)
 
@@ -518,7 +525,8 @@ nennen. Gelesen wird nur aus git, nicht aus dem Arbeitsbaum; so lässt sich
 jeder frühere Merge genauso auswerten wie ein laufender Branch.
 
 ```bash
-deno run --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --root . \
+map="$(deno run --quiet --allow-run=clitheme src/deno/clitheme-map.ts)"
+deno run --import-map="$map" --allow-read --allow-run=git,clitheme --allow-env=TERM src/deno/docs-check.ts --root . \
     --changes master..HEAD --ui-catalog 'frontend/src/i18n/*.ts' \
     --exclude docs/superpowers README.md docker/README.md docs
 ```

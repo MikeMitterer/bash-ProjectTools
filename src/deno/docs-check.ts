@@ -84,12 +84,13 @@
  * „Problem“ (Exit-Code 1), „Hinweis“ (ein Mensch entscheidet, kein Fehler), „Ungeprüft“
  * (Befehle eines Ökosystems, das das Skript nicht kennt), „Info“ (nur mit
  * --verbose). --config-name nennt die Config in der Kopfzeile. Farben und
- * Abstände kommen von clitheme (Package ./clitheme, wie BashLib cli.lib.sh).
+ * Abstände kommen vom Deno-Paket @mmit/clitheme der installierten clitheme-Version; die
+ * Import-Map dafür baut clitheme-map.ts (docs-check.sh gibt sie mit --import-map mit).
  *
  * Tests: deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts
  */
 
-import { plain, type Role, Theme } from "./clitheme/mod.ts";
+import { plain, type Role, Theme } from "@mmit/clitheme";
 
 const SKIP_DIRS = new Set([
   "node_modules",

@@ -10,7 +10,11 @@
  * Ausgabe auftauchen, auch nicht, wenn die Datei versioniert ist.
  */
 
-import { loadValues } from "../../src/deno/clitheme/mod.ts";
+import { clithemeModule, importMap } from "../../src/deno/clitheme-map.ts";
+
+// Das Paket von clitheme, wie docs-check es über die Import-Map bekommt.
+const { loadValues } = await import(clithemeModule());
+const IMPORT_MAP = importMap();
 
 const SCRIPT = new URL("../../src/deno/docs-check.ts", import.meta.url).pathname;
 
@@ -26,7 +30,15 @@ function write(root: string, path: string, content: string): void {
 
 function run(...args: string[]): { output: string; code: number } {
   const result = new Deno.Command("deno", {
-    args: ["run", "--allow-read", "--allow-run=git,clitheme", "--allow-env=TERM", SCRIPT, ...args],
+    args: [
+      "run",
+      `--import-map=${IMPORT_MAP}`,
+      "--allow-read",
+      "--allow-run=git,clitheme",
+      "--allow-env=TERM",
+      SCRIPT,
+      ...args,
+    ],
     stdout: "piped",
     stderr: "piped",
   }).outputSync();
@@ -902,6 +914,7 @@ function runWithAck(repo: string, ...args: string[]): { output: string; code: nu
   const result = new Deno.Command("deno", {
     args: [
       "run",
+      `--import-map=${IMPORT_MAP}`,
       "--allow-read",
       "--allow-run=git,clitheme",
       "--allow-env=TERM",
