@@ -26,7 +26,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
 | DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit `script-files` samt Inhalt der Starter ab v0.13.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
-| clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme |
+| clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme. `docs-check` und die Deno-Tests brauchen clitheme ab 0.14.0: Sie importieren dessen Deno-Paket `@mmit/clitheme` (`clitheme export --deno`) |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
@@ -166,8 +166,9 @@ Was die Suiten besonders prüfen:
   `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
   `changelog` und `repo-info` tun, prüfen deren Suiten.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
-  sensiblen Dateien; **`tests/bash/docs-check.test.sh`** Config, Optionen und
-  Exit-Codes.
+  sensiblen Dateien; **`tests/deno/clitheme.test.ts`** die Ausgabe über
+  `@mmit/clitheme` gegen BashLib `cli.lib.sh` und die Import-Map;
+  **`tests/bash/docs-check.test.sh`** Config, Optionen und Exit-Codes.
 - **`tests/python/`** testet Changelog, Runner, `dockerhub-readme` und
   `publish` mit temporären Git-Repositories und echten temporären venvs;
   **`test_publish.py`** ersetzt twine durch ein Skript, das seine Argumente
@@ -250,8 +251,7 @@ erneut bumpen.
 | `bin/` | Bash-Starter der Befehle des Pakets: `projecttools`, die übrigen sind Links darauf; laufen ohne Python-Starter, auch wenn der Interpreter der venv fehlt |
 | `src/bash/` | Bash-Skripte; `changelog.sh` und `dockerhub-readme.sh` sind Links auf `py-run.py` |
 | `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` mit dem Python-Teil der Befehle (`projecttools/cli.py`) |
-| `src/deno/` | Die Prüfung von `docs-check` |
-| `src/deno/clitheme/` | Deno-Package für die Ausgabe im Theme von clitheme (`clitheme export --json`), eigenständig und auslagerbar, mit eigenen Tests |
+| `src/deno/` | Die Prüfung von `docs-check` und `clitheme-map.ts`, die Import-Map für das Deno-Paket `@mmit/clitheme` der installierten clitheme-Version |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |
 | `scripts/` | `test-bash.sh` für das Makefile |
 | `docs/` | Diese Seite, die Werkzeug-Dokumente unter `docs/tools/` und weitere Anleitungen |

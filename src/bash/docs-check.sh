@@ -77,9 +77,11 @@ APPNAME_WITHOUT_EXTENSION="$(basename "$0")"
 APPNAME_WITHOUT_EXTENSION="${APPNAME_WITHOUT_EXTENSION%%.*}"
 readonly APPNAME_WITHOUT_EXTENSION
 
-# Die Deno-Pruefung liegt neben src/bash in src/deno.
+# Die Deno-Pruefung liegt neben src/bash in src/deno, ebenso clitheme-map.ts: Es baut die
+# Import-Map, die @mmit/clitheme auf das Deno-Paket der installierten clitheme-Version lenkt.
 DOCS_CHECK_TS="$(cd "$(dirname "$0")/../deno" && pwd)/docs-check.ts"
-readonly DOCS_CHECK_TS
+CLITHEME_MAP_TS="$(dirname "${DOCS_CHECK_TS}")/clitheme-map.ts"
+readonly DOCS_CHECK_TS CLITHEME_MAP_TS
 
 # Config-Name aus Script-Namen ableiten (BashTools-Konvention). Beide Endungen
 # werden unterstuetzt; Default ist .conf.sh (IDE-Highlighting), ein vorhandenes
@@ -696,8 +698,8 @@ runAck() {
         args+=(--ack "${path}")
     done
     # Aufgeloester Pfad: Die Pruefung arbeitet mit dem echten Projekt-Root.
-    deno run --quiet --allow-read --allow-run=git,clitheme --allow-env=TERM --allow-write="$(pwd -P)/.docs-check.ack" \
-        "${DOCS_CHECK_TS}" "${args[@]}"
+    deno run --quiet --import-map="${CLITHEME_MAP}" --allow-read --allow-run=git,clitheme --allow-env=TERM \
+        --allow-write="$(pwd -P)/.docs-check.ack" "${DOCS_CHECK_TS}" "${args[@]}"
 }
 
 # Startet die Deno-Pruefung mit EXCLUDE, FORBIDDEN, KNOWN_VARIABLES,
@@ -761,7 +763,8 @@ runCheck() {
     [[ "${verbose}" == "true" ]] && args+=(--verbose)
     [[ -n "${placement}" ]] && args+=(--as "${placement}")
 
-    deno run --quiet --allow-read --allow-run=git,clitheme --allow-env=TERM "${DOCS_CHECK_TS}" "${args[@]}" "$@"
+    deno run --quiet --import-map="${CLITHEME_MAP}" --allow-read --allow-run=git,clitheme --allow-env=TERM \
+        "${DOCS_CHECK_TS}" "${args[@]}" "$@"
 }
 
 # ─── Entry Point ──────────────────────────────────────────────────────────────
@@ -864,6 +867,18 @@ if ! command -v deno >/dev/null 2>&1; then
     } >&2
     exit 1
 fi
+
+# Ausgabe ueber das Deno-Paket von clitheme; export --deno gibt es ab clitheme 0.14.0.
+# Den Installationsbefehl nennt cli.lib.sh (THEME_CLITHEME_INSTALL).
+if ! CLITHEME_MAP="$(deno run --quiet --allow-run=clitheme "${CLITHEME_MAP_TS}")"; then
+    {
+        printThemeStatus "✗" "clitheme ab 0.14.0 fehlt (clitheme export --deno); installieren oder aktualisieren:" ERR
+        printThemeHint "${THEME_CLITHEME_INSTALL}"
+        printThemeHint "pipx upgrade mmit-clitheme"
+    } >&2
+    exit 1
+fi
+readonly CLITHEME_MAP
 
 _RC=0
 loadConfig "${config_file}" || _RC=$?
