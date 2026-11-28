@@ -828,7 +828,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         -*|"")
-            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+            printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
             usage
             exit 1
             ;;
@@ -836,7 +836,7 @@ while [[ $# -gt 0 ]]; do
             # Pfad hinter einer weiteren Option, etwa --run --as README.md entwurf.md;
             # mit --as prueft erst die Bedingung nach der Schleife, ob --run fehlt.
             if [[ "${action}" != "run" && "${action}" != "ack" && -z "${placement}" ]]; then
-                printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+                printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
                 usage
                 exit 1
             fi
@@ -894,7 +894,7 @@ fi
 
 if [[ "${action}" == "ack" ]]; then
     if [[ ${_RC} -eq 1 ]]; then
-        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden." ERR >&2
+        printThemeStatus "✗" "Config '${config_file}' nicht gefunden." ERR >&2
         exit 1
     fi
     runAck "${paths[@]+"${paths[@]}"}"
@@ -909,9 +909,9 @@ if [[ ${#paths[@]} -eq 0 ]]; then
     if [[ ${_RC} -ne 0 ]]; then
         {
             if [[ ${_RC} -eq 1 ]]; then
-                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden; Vorlage anlegen:" ERR
+                printThemeStatus "✗" "Config '${config_file}' nicht gefunden; Vorlage anlegen:" ERR
             else
-                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege; Vorlage anlegen:" ERR
+                printThemeStatus "✗" "Config '${config_file}' ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege; Vorlage anlegen:" ERR
             fi
             printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
         } >&2

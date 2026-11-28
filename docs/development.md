@@ -26,7 +26,7 @@ Checkout, Befehle, Tests und Aufbau. Die Projektregeln stehen in
 | `shellcheck` | `make lint` |
 | BashLib | Voraussetzung. Makefile und pre-commit-Hook nehmen ein gesetztes `BASH_LIBS`, sonst `bashlib-path` aus `.tools/` dieses Checkouts, sonst aus der `.venv` (Entscheidung q-12, Konzept DevTools T-20); ein global per pipx installiertes zählt nicht, so gilt in jedem Worktree der Tag des Projekts. In die `.venv` installiert `make setup` BashLib mit dem Tag aus `pyproject.toml` über `devtools exec`: Mit der rechnerlokalen Zuordnung von DevTools kommt der Tag aus dem lokalen BashLib-Repo, auch ungepusht, sonst von GitHub |
 | DevTools (`devtools`) | Einmal je Rechner installiert (Starter); `make setup`, `make install`, `make build`, `make build-check` und das Einlesen des Makefiles (`devtools tstamp`) rufen es mit `--project` auf. Den Tag nennt `.dev-tools.conf.sh` (`tstamp` mit `script-files` samt Inhalt der Starter ab v0.13.0); fehlt `devtools`, bricht `make setup` mit dem Installationsbefehl ab, `make install` installiert es selbst |
-| clitheme | Voraussetzung. `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib (`make.lib.sh`, `cli.lib.sh`) aus; BashLib holt Farben und Abstände von clitheme. `docs-check` und die Deno-Tests brauchen clitheme ab 0.14.0: Sie importieren dessen Deno-Paket `@mmit/clitheme` (`clitheme export --deno`) |
+| clitheme | Voraussetzung ab 0.14.0; `make setup` bringt es nach `.tools/` (Tag in `.dev-tools.conf.sh`). `make help`, `make info`, `make hints` und die Statuszeilen geben über dessen `make.lib.sh` und `cli.lib.sh` aus (`CLI_LIBS`, sonst `clilib-path` aus `.tools/`); die Bash-Skripte über BashLib, das dieselbe `cli.lib.sh` über `clilib-path` einbindet. `docs-check` und die Deno-Tests brauchen clitheme ab 0.14.0: Sie importieren dessen Deno-Paket `@mmit/clitheme` (`clitheme export --deno`) |
 
 Dieselbe Mindestversion gilt für die Werkzeuge. Sie steht nur in
 `requires-python` in `pyproject.toml`; `py-run.py` liest sie von dort
@@ -80,9 +80,9 @@ Einrichtung oder ist sie veraltet, etwa nach einem neuen Befehl in
 `pyproject.toml`, führen sie zuerst `make setup` aus und prüfen danach; ist sie
 aktuell, läuft kein `make setup`. Der Hook tut das im Checkout, nicht in seiner
 Kopie des vorgemerkten Stands. Fehlt BashLib, etwa im frischen Klon, rufen
-`make help`, `make info`, `make hints`, `make version` und `make tags` zuerst
-`make setup` auf (Entscheidung q-49); mit BashLib richten sie nichts ein, auch
-bei veralteter Einrichtung.
+`make help`, `make info` und `make hints` zuerst `make setup` auf (Entscheidung
+q-49), ebenso, wenn CLITheme in `.tools/` fehlt; mit beiden richten sie nichts
+ein, auch bei veralteter Einrichtung.
 
 Die Make-Targets verwenden immer die Skripte aus diesem Checkout, nicht die
 aus `PROJECT_TOOLS` der Umgebung.
@@ -93,7 +93,7 @@ aus `PROJECT_TOOLS` der Umgebung.
 
 | Befehl | Zweck |
 |---|---|
-| `make help` | Alle Targets mit ihrer Wirkung; `tag-*` nennen die Version vorher und nachher (`showMakeTargets` aus BashLib) |
+| `make help` | Alle Targets mit ihrer Wirkung, im Kopf Projekt und Version aus `pyproject.toml` (`showMakeTargets` aus CLITheme, `readProjectVersion` aus BashLib); den letzten Release-Tag nennt `make hints` |
 | `make info` | Pfade, BashLib, Python-Umgebung, `DEVTOOLS_TAG` und die Version des Starters `devtools` („fehlt“ ohne Starter) |
 | `make hints` | Repo-Link, Installationsbefehle für ProjectTools und Tipps; `make install` mit dem Pfad des Hauptcheckouts, auch aus einem Worktree |
 | `make install` | ProjectTools für den User aus dieser Arbeitskopie installieren, editierbar über `devtools exec -- pipx install --force -e`: Die Befehle aus `bin/` (Bash-Starter) zeigen auf `src/` und ersetzen eine Installation per Release-Tag, BashLib kommt mit rechnerlokaler Zuordnung aus dem lokalen Repo. Braucht weder `make setup` noch BashLib; fehlt der Starter, installiert es ihn zuerst. Nur im Hauptcheckout, in einem Worktree bricht es ab und nennt den Hauptcheckout. Neue Befehle legt pipx nur beim Installieren an, danach erneut aufrufen |
@@ -106,8 +106,6 @@ aus `PROJECT_TOOLS` der Umgebung.
 | `make clean` | Checkout zurücksetzen: `.venv`, `.tools`, `dist`, `build`, Test- und Lint-Caches; das nächste Target, das die Einrichtung braucht, ruft `make setup` selbst auf |
 | `make build` | Wheel und sdist für externe User unter `dist/` bauen; fehlt die Einrichtung, holt es sie nach, statt mit „make setup“ abzubrechen. `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und weist auf Tags hin, die noch nicht auf GitHub liegen |
 | `make build-check` | Das Wheel aus `dist/` wie ein externer User installieren, über `devtools build-check`: frische venv, ohne rechnerlokale Zuordnung, danach `projecttools --version`; die Ergebniszeile nennt die Version. Scheitert es, zeigt es die letzten Zeilen von pip und für jeden Tag, der noch nicht auf dem Remote liegt, den Push-Befehl |
-| `make version` | Version aus `pyproject.toml` und letzten Release-Tag zeigen, über `showProjectVersion` aus `make.lib.sh` |
-| `make tags` | Die letzten zehn Release-Tags (`v[0-9]*`) mit Nachricht, über `showReleaseTags` aus `make.lib.sh`; andere Tags nicht |
 | `make changelog` | `CHANGELOG.md` aus Tags und Commits neu schreiben, ohne Commit |
 | `make tag-patch MSG="…"` | Release nur auf master, ohne Push: [`tag-version`](tools/tag-version.md) erhöht die Version und taggt, `changelog --commit` committet `CHANGELOG.md`, `tag-version --fast-forward` spult develop vor; ebenso `tag-minor`, `tag-major` (braucht BashLib ab v0.3.0, mit älterer bricht es ab). `CHANGELOG_LANGUAGE` (Standard `en`) wählt die Sprache |
 
@@ -126,7 +124,7 @@ make test-python ARGS="-k changelog"
 
 **Vorausgesetzt ist Bash 5 aus Homebrew,** wie für BashLib; Skripte und Tests
 nehmen die Bash aus dem PATH, die mitgelieferte `/bin/bash` von macOS zählt
-nicht. Unter einer älteren Bash bricht BashLib (`cli.lib.sh`) mit
+nicht. Unter einer älteren Bash bricht `cli.lib.sh` von CLITheme mit
 „✗ Bash 5 nötig“ und dem Hinweis `brew install bash` ab.
 
 Was die Suiten besonders prüfen:
@@ -163,11 +161,11 @@ Was die Suiten besonders prüfen:
   `it's $(touch PWNED)` und ein `PYTHON_BOOTSTRAP` mit Quote nie ausgeführt
   werden, dass ein `MSG` mit Quotes, `&`, `$` und `$(shell …)` unverändert in Tag
   und `CHANGELOG.md` ankommt, `install` und `clean`. `help`, `info` und `hints` rufen nur
-  `make.lib.sh` auf; deren Ausgabe prüft BashLib. Was `tag-version`,
+  `make.lib.sh` und `cli.lib.sh` von CLITheme auf; deren Ausgabe prüft CLITheme. Was `tag-version`,
   `changelog` und `repo-info` tun, prüfen deren Suiten.
 - **`tests/deno/docs-check.test.ts`** prüft die Regeln, mit Kanarienwerten in
   sensiblen Dateien; **`tests/deno/clitheme.test.ts`** die Ausgabe über
-  `@mmit/clitheme` gegen BashLib `cli.lib.sh` und die Import-Map;
+  `@mmit/clitheme` gegen `cli.lib.sh` von CLITheme und die Import-Map;
   **`tests/bash/docs-check.test.sh`** Config, Optionen und Exit-Codes.
 - **`tests/python/`** testet Changelog, Runner, `dockerhub-readme` und
   `publish` mit temporären Git-Repositories und echten temporären venvs;
@@ -181,8 +179,8 @@ Für Python-Tests ohne Netz vorher Wheels herunterladen und
 `PIP_NO_INDEX=1 PIP_FIND_LINKS=<wheel-ordner>` setzen.
 
 `tests/python/test_cli_themes.py` vergleicht die Python-Ausgabe Byte für Byte
-mit BashLib `cli.lib.sh` im selben Theme; es braucht clitheme und BashLib
-(`BASH_LIBS` oder `bashlib-path` der `.venv`).
+mit `cli.lib.sh` von CLITheme im selben Theme; es braucht clitheme samt Bash-Libs
+(`CLI_LIBS` oder `clilib-path` aus `.tools/`).
 
 Die deutschen gettext-Kataloge liegen unter `src/python/locales/de/`. Nach
 Textänderungen die `.mo`-Datei neu übersetzen:

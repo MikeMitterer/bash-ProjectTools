@@ -1,0 +1,121 @@
+    31.4ms (log_warnings:177): Both a specific pipx home folder (/Volumes/DevLocal/DevBash/Production/Project
+    Tools/.worktrees/implementer-2/.tools/pipx) and the fallback pipx home
+    folder (/Users/macminipro/.local/pipx) exist. If you are done migrating
+    from the fallback to the new location, it is safe to delete the fallback
+    location.
+    31.4ms (_setup:1959): 2026-11-28 16:43:54
+    31.6ms (_setup:1960): /opt/homebrew/bin/pipx install --force git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+    31.7ms (_setup:1961): pipx version is 1.19.1
+    31.7ms (_setup:1962): Default python interpreter is '/opt/homebrew/opt/python@3.15/bin/python3.15'
+    31.7ms (mkdir:56): creating directory /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/venvs
+    31.8ms (mkdir:56): creating directory /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/bin
+    31.9ms (mkdir:56): creating directory /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/.cache
+    31.9ms (mkdir:56): creating directory /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/py
+    32.0ms (_setup:1988): Adding CACHEDIR.TAG to cache directory
+    32.1ms (_setup:1988): Adding CACHEDIR.TAG to cache directory
+    45.9ms (_parsed_package_to_package_or_url:351): cleaned package spec: git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+    51.7ms (create_venv:326): Creating virtual environment
+    52.6ms (run_subprocess:198): running /opt/homebrew/opt/python@3.15/bin/python3.15 -m venv --without-pip /var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/tmpxz1fsag6
+   118.5ms (run_subprocess:239): stdout:
+   118.7ms (run_subprocess:241): stderr:
+   118.7ms (run_subprocess:242): returncode: 0
+   136.8ms (run_subprocess:198): running /opt/homebrew/opt/python@3.15/bin/python3.15 -c import sys; print('.'.join(str(part) for part in sys.version_info[:3]))
+   171.2ms (run_subprocess:242): returncode: 0
+   173.1ms (run_subprocess:198): running /opt/homebrew/opt/python@3.15/bin/python3.15 -c import sys, sysconfig, venv; from pathlib import Path; venv.main(sys.argv[1:]); wheel_dirs = [sysconfig.get_config_var('WHEEL_PKG_DIR'), Path(sysconfig.get_path('stdlib'), 'ensurepip', '_bundled')]; wheels = (str(wheel) for folder in wheel_dirs if folder for wheel in sorted(Path(folder).glob('pip-*.whl'), reverse=True)); print(next(wheels, '')) --without-pip --clear /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/shared
+   228.8ms (run_subprocess:239): stdout: /opt/homebrew/opt/python@3.15/Frameworks/Python.framework/Versions/3.15/lib/python3.15/ensurepip/_bundled/pip-26.2.2-py3-none-any.whl
+   229.0ms (run_subprocess:241): stderr:
+   229.0ms (run_subprocess:242): returncode: 0
+   229.1ms (_run_pip_install:274): Upgrading shared libraries in /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/shared
+   229.4ms (run_subprocess:198): running /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/shared/bin/python -m pip --no-input --disable-pip-version-check install --upgrade --force-reinstall -q pip >= 26.2.2
+  2004.9ms (run_subprocess:239): stdout:
+  2005.1ms (run_subprocess:241): stderr:
+  2005.2ms (run_subprocess:242): returncode: 0
+  2008.3ms (run_subprocess:198): running /var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/tmpxz1fsag6/bin/python -m pip list --format=json
+  2147.6ms (run_subprocess:239): stdout: [{"name": "pip", "version": "26.3"}]
+  2147.7ms (run_subprocess:241): stderr:
+  2147.7ms (run_subprocess:242): returncode: 0
+  2148.4ms (run_subprocess:198): running /var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/tmpxz1fsag6/bin/python -m pip --no-input install --no-dependencies git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+  7182.7ms (run_subprocess:239): stdout: Collecting git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+  Cloning https://github.com/MikeMitterer/python-clitheme.git (to revision v0.14.0+261127.2030.9d8f4) to /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-req-build-8mw53vd0
+  Resolved https://github.com/MikeMitterer/python-clitheme.git to commit 85ebce5d5b73cd56ce2c69361661420e7dccbb37
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: mmit-clitheme
+  Building wheel for mmit-clitheme (pyproject.toml): started
+  Building wheel for mmit-clitheme (pyproject.toml): finished with status 'done'
+  Created wheel for mmit-clitheme: filename=mmit_clitheme-0.14.0-py3-none-any.whl size=87316 sha256=a8962d3e4994f3bab0c1c5caff834e6f3a5153f6ae38e3b53e0cc98c390fb1f8
+  Stored in directory: /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-ephem-wheel-cache-tskurpep/wheels/57/54/a0/0ccd915e2feb4918a0f9cd0ca6d7930c1e112ba2de10e71c84
+Successfully built mmit-clitheme
+Installing collected packages: mmit-clitheme
+Successfully installed mmit-clitheme-0.14.0
+  7182.8ms (run_subprocess:241): stderr:   Running command git clone --filter=blob:none --quiet https://github.com/MikeMitterer/python-clitheme.git /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-req-build-8mw53vd0
+  Warnung: filtering not recognized by server, ignoring
+  Running command git checkout -q 85ebce5d5b73cd56ce2c69361661420e7dccbb37
+  7182.8ms (run_subprocess:242): returncode: 0
+  7183.3ms (run_subprocess:198): running /var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/tmpxz1fsag6/bin/python -m pip list --format=json
+  7358.6ms (run_subprocess:239): stdout: [{"name": "mmit-clitheme", "version": "0.14.0"}, {"name": "pip", "version": "26.3"}]
+  7358.7ms (run_subprocess:241): stderr:
+  7358.7ms (run_subprocess:242): returncode: 0
+  7358.8ms (install_package_no_deps:791): Determined package name: mmit-clitheme
+  7366.5ms (package_name_from_spec:331): Package name determined in 7.3s
+  7367.7ms (create_venv:326): Creating virtual environment
+  7367.9ms (run_subprocess:198): running /opt/homebrew/opt/python@3.15/bin/python3.15 -m venv --without-pip /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/venvs/mmit-clitheme
+  7419.7ms (run_subprocess:239): stdout:
+  7419.8ms (run_subprocess:241): stderr:
+  7419.8ms (run_subprocess:242): returncode: 0
+  7421.9ms (_parsed_package_to_package_or_url:351): cleaned package spec: git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+  7422.1ms (install_package:479): Installing mmit-clitheme from spec 'git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4'
+  7422.9ms (run_subprocess:198): running /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/venvs/mmit-clitheme/bin/python -m pip --no-input install git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+ 12405.5ms (run_subprocess:239): stdout: Collecting git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+  Cloning https://github.com/MikeMitterer/python-clitheme.git (to revision v0.14.0+261127.2030.9d8f4) to /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-req-build-6bmn7m1n
+  Resolved https://github.com/MikeMitterer/python-clitheme.git to commit 85ebce5d5b73cd56ce2c69361661420e7dccbb37
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting rich>=15 (from mmit-clitheme==0.14.0)
+  Using cached rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=15->mmit-clitheme==0.14.0)
+  Using cached markdown_it_py-4.3.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting pygments<3.0.0,>=2.13.0 (from rich>=15->mmit-clitheme==0.14.0)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=15->mmit-clitheme==0.14.0)
+  Using cached mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Using cached rich-15.0.0-py3-none-any.whl (310 kB)
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Using cached markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+Using cached mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Building wheels for collected packages: mmit-clitheme
+  Building wheel for mmit-clitheme (pyproject.toml): started
+  Building wheel for mmit-clitheme (pyproject.toml): finished with status 'done'
+  Created wheel for mmit-clitheme: filename=mmit_clitheme-0.14.0-py3-none-any.whl size=87316 sha256=c30565a10762309260c7089631cd484877699c2a96e526f6f0284cdd84957ac3
+  Stored in directory: /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-ephem-wheel-cache-d13r5fc_/wheels/57/54/a0/0ccd915e2feb4918a0f9cd0ca6d7930c1e112ba2de10e71c84
+Successfully built mmit-clitheme
+Installing collected packages: pygments, mdurl, markdown-it-py, rich, mmit-clitheme
+
+Successfully installed markdown-it-py-4.3.0 mdurl-0.1.2 mmit-clitheme-0.14.0 pygments-2.21.0 rich-15.0.0
+ 12405.6ms (run_subprocess:241): stderr:   Running command git clone --filter=blob:none --quiet https://github.com/MikeMitterer/python-clitheme.git /private/var/folders/1g/t8rp3mj157z2kfc6ch_t3nw40000gn/T/pip-req-build-6bmn7m1n
+  Warnung: filtering not recognized by server, ignoring
+  Running command git checkout -q 85ebce5d5b73cd56ce2c69361661420e7dccbb37
+ 12405.7ms (run_subprocess:242): returncode: 0
+ 12409.8ms (run_subprocess:198): running <fetch_info_in_venv commands>
+ 12453.7ms (run_subprocess:239): stdout: {"sys_path": ["/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python315.zip", "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15", "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/lib-dynload", "/Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/venvs/mmit-clitheme/lib/python3.15/site-packages", "/Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/pipx/shared/lib/python3.15/site-packages"], "python_version": "3.15.2", "environment": {"implementation_name": "cpython", "implementation_version": "3.15.2", "os_name": "posix", "platform_machine": "arm64", "platform_release": "27.2.0", "platform_system": "Darwin", "platform_version": "Darwin Kernel Version 27.2.0: Wed Oct 14 23:44:56 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6041", "python_full_version": "3.15.2", "platform_python_implementation": "CPython", "python_version": "3.15", "sys_platform": "darwin"}}
+ 12453.9ms (run_subprocess:242): returncode: 0
+ 12501.9ms (get_venv_metadata_for_package:713): get_venv_metadata_for_package: 92ms
+ 12502.0ms (_parsed_package_to_package_or_url:351): cleaned package spec: git+https://github.com/MikeMitterer/python-clitheme.git@v0.14.0+261127.2030.9d8f4
+ 12503.2ms (_symlink_package_resource:572): Force is true. Removing /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/bin/cli-theme.
+ 12503.4ms (_symlink_package_resource:603): ⚠️  Note: cli-theme was already on your PATH at
+    /Users/macminipro/.local/bin/cli-theme
+ 12503.6ms (_symlink_package_resource:572): Force is true. Removing /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/bin/clilib-path.
+ 12503.7ms (_symlink_package_resource:603): ⚠️  Note: clilib-path was already on your PATH at
+    /Users/macminipro/.local/bin/clilib-path
+ 12504.1ms (_symlink_package_resource:572): Force is true. Removing /Volumes/DevLocal/DevBash/Production/ProjectTools/.worktrees/implementer-2/.tools/bin/clitheme.
+ 12504.2ms (_symlink_package_resource:603): ⚠️  Note: clitheme was already on your PATH at
+    /Users/macminipro/.local/bin/clitheme
+ 12506.3ms (cli:190): pipx finished.

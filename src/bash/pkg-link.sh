@@ -323,12 +323,12 @@ linkPackage() {
     state="$(packageState "${name}")"
 
     if [[ ! -d "${repo_dir}" ]]; then
-        printThemeStatus "✗" "$(themeEscape "${name}"): lokales Repo fehlt — $(themeEscape "${repo_dir}")" ERR >&2
+        printThemeStatus "✗" "${name}: lokales Repo fehlt — ${repo_dir}" ERR >&2
         return 1
     fi
 
     if [[ "${state}" == "link" ]]; then
-        printThemeStatus "ℹ" "$(themeEscape "${name}"): bereits lokal verlinkt" HINT
+        printThemeStatus "ℹ" "${name}: bereits lokal verlinkt" HINT
         return 0
     fi
 
@@ -340,13 +340,13 @@ linkPackage() {
         movePathSafely "${path}" "${backup}" || rc=$?
         case ${rc} in
             0) ;;
-            3) printThemeStatus "✗" "$(themeEscape "${name}"): altes Backup im Weg — $(themeEscape "${backup}")" ERR >&2; return 1 ;;
-            *) printThemeStatus "✗" "$(themeEscape "${name}"): Sicherung fehlgeschlagen (rc=${rc})" ERR >&2; return 1 ;;
+            3) printThemeStatus "✗" "${name}: altes Backup im Weg — ${backup}" ERR >&2; return 1 ;;
+            *) printThemeStatus "✗" "${name}: Sicherung fehlgeschlagen (rc=${rc})" ERR >&2; return 1 ;;
         esac
     fi
 
     command ln -s "${repo_dir}" "${path}"
-    printThemeStatus "✓" "$(themeEscape "${name}") → $(themeEscape "${repo_dir}")" OK
+    printThemeStatus "✓" "${name} → ${repo_dir}" OK
 }
 
 # Stellt ein Paket zurueck auf die Registry-Fassung.
@@ -363,7 +363,7 @@ unlinkPackage() {
     backup="${path}${BACKUP_SUFFIX}"
 
     if [[ ! -L "${path}" ]]; then
-        printThemeStatus "ℹ" "$(themeEscape "${name}"): nicht verlinkt, nichts zu tun" HINT
+        printThemeStatus "ℹ" "${name}: nicht verlinkt, nichts zu tun" HINT
         return 0
     fi
 
@@ -373,7 +373,7 @@ unlinkPackage() {
     local rc=0
     removeSymlink "${path}" || rc=$?
     if [[ ${rc} -ne 0 ]]; then
-        printThemeStatus "✗" "$(themeEscape "${name}"): Symlink liess sich nicht entfernen (rc=${rc})" ERR >&2
+        printThemeStatus "✗" "${name}: Symlink liess sich nicht entfernen (rc=${rc})" ERR >&2
         return 1
     fi
 
@@ -381,25 +381,25 @@ unlinkPackage() {
         rc=0
         movePathSafely "${backup}" "${path}" || rc=$?
         if [[ ${rc} -ne 0 ]]; then
-            printThemeStatus "✗" "$(themeEscape "${name}"): Sicherung liess sich nicht zurueckholen (rc=${rc})" ERR >&2
+            printThemeStatus "✗" "${name}: Sicherung liess sich nicht zurueckholen (rc=${rc})" ERR >&2
             return 1
         fi
-        printThemeStatus "✓" "$(themeEscape "${name}") → Registry $(themeEscape "$(packageVersion "${name}")") (aus Sicherung)" OK
+        printThemeStatus "✓" "${name} → Registry $(packageVersion "${name}") (aus Sicherung)" OK
         return 0
     fi
 
-    printThemeStatus "⚠" "$(themeEscape "${name}"): keine Sicherung — hole es ueber npm" WARN
+    printThemeStatus "⚠" "${name}: keine Sicherung — hole es ueber npm" WARN
     ( cd "${PACKAGE_ROOT}" && npm install --silent "${name}" >/dev/null 2>&1 ) || {
-        printThemeStatus "✗" "$(themeEscape "${name}"): npm install fehlgeschlagen — bitte von Hand nachziehen" ERR >&2
+        printThemeStatus "✗" "${name}: npm install fehlgeschlagen — bitte von Hand nachziehen" ERR >&2
         return 1
     }
-    printThemeStatus "✓" "$(themeEscape "${name}") → Registry $(themeEscape "$(packageVersion "${name}")")" OK
+    printThemeStatus "✓" "${name} → Registry $(packageVersion "${name}")" OK
 }
 
 # Eine Zeile der Statusliste: Paketname in fester Spalte, Quelle, Detail.
 #
 # Die Spalte bleibt COL_WIDTH_NAME breit — printThemeRow bricht Paketnamen ueber
-# der Theme-Breite um. Name und Detail sind Werte von aussen, daher themeEscape.
+# der Theme-Breite um. Name und Detail erscheinen woertlich (cli.lib.sh von CLITheme).
 #
 # Params:
 #   $1 - Farbe des Paketnamens (THEME_COLOR_...)
@@ -412,15 +412,15 @@ printStatusRow() {
     name_col="$(printf "%-${COL_WIDTH_NAME}s" "$2")"
 
     printf '%s' "${THEME_INDENT_GROUP}"
-    themeStyle "$(themeEscape "${name_col}")" "$1"
+    themeStyle "${name_col}" "$1"
     printf ' %s ' "$3"
-    themeStyle "$(themeEscape "$5")" "$4"
+    themeStyle "$5" "$4"
     printf '\n'
 }
 
 # Zeigt zu jedem konfigurierten Paket die aktuelle Quelle.
 printStatus() {
-    printThemeHeading "Pakete in $(themeAccent "$(themeEscape "${PACKAGE_ROOT}")" "${THEME_COLOR_GROUP}")"
+    printThemeHeading "Pakete in $(themeAccent "${PACKAGE_ROOT}" "${THEME_COLOR_GROUP}")"
     echo
 
     local entry name repo_dir state target
@@ -475,7 +475,7 @@ applyAction() {
     done
 
     if [[ ${handled} -eq 0 ]]; then
-        printThemeStatus "✗" "'$(themeEscape "${wanted}")' steht nicht in ${CONFIG_DISPLAY}" ERR >&2
+        printThemeStatus "✗" "'${wanted}' steht nicht in ${CONFIG_DISPLAY}" ERR >&2
         echo
         return 1
     fi
@@ -529,7 +529,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+            printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
             usage
             exit 1
             ;;
@@ -544,7 +544,7 @@ fi
 
 if ! loadConfig "${config_file}"; then
     {
-        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden oder ohne PACKAGES-Eintraege; Vorlage anlegen:" ERR
+        printThemeStatus "✗" "Config '${config_file}' nicht gefunden oder ohne PACKAGES-Eintraege; Vorlage anlegen:" ERR
         printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
     } >&2
     exit 1
@@ -552,7 +552,7 @@ fi
 
 if [[ ! -d "${PACKAGE_ROOT}/node_modules" ]]; then
     {
-        printThemeStatus "✗" "'$(themeEscape "${PACKAGE_ROOT}")/node_modules' fehlt (PACKAGE_ROOT steht in ${CONFIG_DISPLAY}); erst:" ERR
+        printThemeStatus "✗" "'${PACKAGE_ROOT}/node_modules' fehlt (PACKAGE_ROOT steht in ${CONFIG_DISPLAY}); erst:" ERR
         printThemeHint "npm install"
     } >&2
     exit 1

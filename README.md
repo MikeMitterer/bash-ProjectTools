@@ -59,8 +59,10 @@ The Bash scripts need BashLib; only `py-run.sh`, which starts Python, runs witho
 
 ## Quick start
 
-Requirements: Bash 5 (on macOS from Homebrew), Git, Python 3.14 or later and
-[pipx](https://pipx.pypa.io/); plus whatever each tool's document lists.
+Requirements: Bash 5 (on macOS from Homebrew), Git, Python 3.14 or later,
+[pipx](https://pipx.pypa.io/) and clitheme 0.14.0 or later on the `PATH` (themed
+output, `pipx install git+https://github.com/MikeMitterer/python-clitheme.git`);
+plus whatever each tool's document lists.
 
 **Install** with a fixed release tag. Tags follow the scheme
 `vX.Y.Z+YYMMDD.HHMM.hash` (build date and time), and pipx needs the full tag.

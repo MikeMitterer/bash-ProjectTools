@@ -1,9 +1,9 @@
 /**
  * docs-check gibt über das Deno-Paket @mmit/clitheme der installierten clitheme-Version
- * dieselben Zeilen aus wie BashLib cli.lib.sh im selben Theme, so wie die Bash-Werkzeuge
+ * dieselben Zeilen aus wie cli.lib.sh von CLITheme im selben Theme, so wie die Bash-Werkzeuge
  * daneben; Einrückung und Abstände nimmt es aus dem Theme.
  *
- * Braucht clitheme (ab 0.14.0) und BashLib (BASH_LIBS); beides ist Voraussetzung.
+ * Braucht clitheme ab 0.14.0 samt Bash-Libs (CLI_LIBS, im Makefile aus .tools/); Voraussetzung.
  */
 import { clithemeModule, importMap } from "../../src/deno/clitheme-map.ts";
 
@@ -19,10 +19,10 @@ function assertEquals(actual: unknown, expected: unknown, message = ""): void {
   }
 }
 
-/** Dieselben Zeilen über BashLib; `pty` führt sie in einem Terminal aus (Farben an). */
-function viaBashLib(pty: boolean): string {
+/** Dieselben Zeilen über cli.lib.sh; `pty` führt sie in einem Terminal aus (Farben an). */
+function viaCliLib(pty: boolean): string {
   const script = [
-    '. "${BASH_LIBS}/cli.lib.sh"',
+    '. "${CLI_LIBS}/cli.lib.sh"',
     'printThemeHeading "Links"',
     'printThemeValue "Repository" "https://example.org/repo"',
     'printThemeValue "Prüfen" "make check"',
@@ -60,12 +60,12 @@ function viaPackage(color: boolean): string {
   ].join("\n") + "\n";
 }
 
-Deno.test("ohne Farben: byte-gleich mit BashLib cli.lib.sh", () => {
-  assertEquals(viaPackage(false), viaBashLib(false));
+Deno.test("ohne Farben: byte-gleich mit cli.lib.sh von CLITheme", () => {
+  assertEquals(viaPackage(false), viaCliLib(false));
 });
 
-Deno.test("mit Farben (Terminal): byte-gleich mit BashLib cli.lib.sh", () => {
-  assertEquals(viaPackage(true), viaBashLib(true));
+Deno.test("mit Farben (Terminal): byte-gleich mit cli.lib.sh von CLITheme", () => {
+  assertEquals(viaPackage(true), viaCliLib(true));
 });
 
 const DOCS_CHECK = new URL("../../src/deno/docs-check.ts", import.meta.url).pathname;

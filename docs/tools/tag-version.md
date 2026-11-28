@@ -9,8 +9,8 @@ vor. `CHANGELOG.md` schreibt es nicht; das erledigt `make tag-patch` (ebenso
 beiden Aufrufen mit [`changelog --commit`](changelog.md). Alles bleibt lokal;
 veröffentlicht wird danach von Hand.
 
-Voraussetzungen: BashLib ab v0.3.0 (deren `semVerBump` taggt nur lokal) und
-Git. Als pipx-Paket installiert heißt der Befehl `tag-version` (siehe
+Voraussetzungen: BashLib ab v0.3.0 (deren `semVerBump` taggt nur lokal),
+clitheme ab 0.14.0 im `PATH` (Ausgabe im Theme) und Git. Als pipx-Paket installiert heißt der Befehl `tag-version` (siehe
 [README](../../README.de.md#schnellstart)); Hilfe und Tipps nennen dann
 diesen Namen.
 

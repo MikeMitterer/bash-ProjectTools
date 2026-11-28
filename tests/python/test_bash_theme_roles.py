@@ -1,4 +1,4 @@
-"""Bash-Werkzeuge geben nur über Theme-Rollen aus BashLib cli.lib.sh aus.
+"""Bash-Werkzeuge geben nur über Theme-Rollen aus cli.lib.sh von CLITheme aus.
 
 Grundfarben der festen Palette (colors.lib.sh) wirken unabhängig von CLI_THEME,
 NO_COLOR und Pipes; die Theme-Helfer (printThemeStatus, printThemeValue,

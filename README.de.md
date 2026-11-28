@@ -60,8 +60,10 @@ und läuft ohne sie.
 
 ## Schnellstart
 
-Voraussetzungen: Bash 5 (unter macOS aus Homebrew), Git, Python 3.14 oder neuer und
-[pipx](https://pipx.pypa.io/); dazu je Werkzeug, was sein Dokument nennt.
+Voraussetzungen: Bash 5 (unter macOS aus Homebrew), Git, Python 3.14 oder neuer,
+[pipx](https://pipx.pypa.io/) und clitheme ab 0.14.0 im `PATH` (die Ausgabe im
+Theme, `pipx install git+https://github.com/MikeMitterer/python-clitheme.git`);
+dazu je Werkzeug, was sein Dokument nennt.
 
 **Installieren** mit festem Release-Tag. Tags folgen dem Schema
 `vX.Y.Z+YYMMDD.HHMM.hash` (Datum als JJMMTT, dann Uhrzeit), und pipx braucht

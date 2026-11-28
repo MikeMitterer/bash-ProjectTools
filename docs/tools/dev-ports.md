@@ -13,8 +13,8 @@ damit kein Projekt diese Dateien selbst lesen muss. Mit `--all` zeigt es alle
 offenen Ports der Maschine samt Anwendung, und einen davon gibt es gezielt
 frei.
 
-Voraussetzung: `lsof` und BashLib; Farben und Abstände kommen über BashLib
-aus dem Theme von clitheme. Als pipx-Paket installiert heißt der Befehl
+Voraussetzung: `lsof`, BashLib und clitheme ab 0.14.0 im `PATH`; Farben und Abstände kommen
+über dessen `cli.lib.sh`, die BashLib einbindet. Als pipx-Paket installiert heißt der Befehl
 `dev-ports` (siehe [README](../../README.de.md#schnellstart)); Hilfe und Tipps
 nennen dann diesen Namen.
 

@@ -310,8 +310,8 @@ rejectUnsupportedArgs() {
             # Upload, und die Positivliste haette ihn durchgewinkt.
             if [[ "${arg}" == -* ]]; then
                 {
-                    printThemeStatus "✗" "$(themeEscape "${pending}") braucht einen Wert, bekam aber die Option $(themeEscape "${arg}")." ERR
-                    printThemeHint "npm wuerde $(themeEscape "${arg}") als Wert von $(themeEscape "${pending}") lesen — die Option waere"
+                    printThemeStatus "✗" "${pending} braucht einen Wert, bekam aber die Option ${arg}." ERR
+                    printThemeHint "npm wuerde ${arg} als Wert von ${pending} lesen — die Option waere"
                     printThemeHint "wirkungslos. Bei --dry-run hiesse das: ein echter Upload statt eines Trockenlaufs."
                 } >&2
                 return 1
@@ -324,7 +324,7 @@ rejectUnsupportedArgs() {
             && containsWord "${arg%%=*}" "${PASSTHROUGH_VALUE_OPTIONS[@]}"; then
 
             if [[ -z "${arg#*=}" ]]; then
-                printThemeStatus "✗" "$(themeEscape "${arg}") hat einen leeren Wert." ERR >&2
+                printThemeStatus "✗" "${arg} hat einen leeren Wert." ERR >&2
                 return 1
             fi
 
@@ -340,7 +340,7 @@ rejectUnsupportedArgs() {
         containsWord "${arg}" "${PASSTHROUGH_FLAGS[@]}" && continue
 
         {
-            printThemeStatus "✗" "$(themeEscape "${arg}") wird nicht durchgereicht." ERR
+            printThemeStatus "✗" "${arg} wird nicht durchgereicht." ERR
             printThemeHint "Dieses Script laesst nur durch, was Ziel und Ergebnis unveraendert laesst:"
             printThemeHint "${PASSTHROUGH_VALUE_OPTIONS[*]} ${PASSTHROUGH_FLAGS[*]}"
         } >&2
@@ -377,7 +377,7 @@ rejectUnsupportedArgs() {
     done
 
     if [[ "${expect_value}" == "yes" ]]; then
-        printThemeStatus "✗" "$(themeEscape "${pending}") steht am Ende ohne Wert." ERR >&2
+        printThemeStatus "✗" "${pending} steht am Ende ohne Wert." ERR >&2
         return 1
     fi
 
@@ -472,7 +472,7 @@ runLogin() {
     echo
 
     if user="$(currentUser "${registry}")"; then
-        printThemeStatus "✓" "angemeldet als $(themeEscape "${user}")" OK
+        printThemeStatus "✓" "angemeldet als ${user}" OK
         return 0
     fi
 
@@ -492,7 +492,7 @@ checkLogin() {
     local mode="$1" registry="$2" user
 
     if user="$(currentUser "${registry}")"; then
-        printThemeStatus "✓" "angemeldet als $(themeEscape "${user}")" OK
+        printThemeStatus "✓" "angemeldet als ${user}" OK
         return 0
     fi
 
@@ -549,22 +549,22 @@ publishWithRetries() {
         fi
 
         if (( rc == 0 )); then
-            printThemeStatus "✓" "$(themeEscape "${name}@${version}") veroeffentlicht" OK
+            printThemeStatus "✓" "${name}@${version} veroeffentlicht" OK
             return 0
         fi
 
         state="$(versionState "${name}" "${version}" "${registry}")"
 
         if [[ "${state}" == "published" ]]; then
-            printThemeStatus "✓" "$(themeEscape "${name}@${version}") liegt oben — der Fehlschlag betraf nur die Antwort, nicht den Upload" OK
+            printThemeStatus "✓" "${name}@${version} liegt oben — der Fehlschlag betraf nur die Antwort, nicht den Upload" OK
             return 0
         fi
 
         if [[ "${state%% *}" == "unknown" ]]; then
             {
                 printThemeStatus "✗" "Upload gescheitert **und** der Registry-Zustand ist nicht feststellbar (${state#* })." ERR
-                printThemeHint "Ob $(themeEscape "${version}") oben liegt, muss von Hand geklaert werden:"
-                printThemeHint "npm view $(themeEscape "${name}") versions --prefer-online --registry $(themeEscape "${registry}")"
+                printThemeHint "Ob ${version} oben liegt, muss von Hand geklaert werden:"
+                printThemeHint "npm view ${name} versions --prefer-online --registry ${registry}"
             } >&2
             return 1
         fi
@@ -580,7 +580,7 @@ publishWithRetries() {
 
         if [[ -n "${hooks}" ]]; then
             {
-                printThemeStatus "✗" "keine Wiederholung: Die package.json erklaert $(themeEscape "${hooks}")." ERR
+                printThemeStatus "✗" "keine Wiederholung: Die package.json erklaert ${hooks}." ERR
                 printThemeHint "Ein zweiter Lauf fuehrt diese Scripte erneut aus; ob das gefahrlos ist,"
                 printThemeHint "weiss nur das Paket selbst. Erneut starten bitte von Hand."
             } >&2
@@ -594,7 +594,7 @@ publishWithRetries() {
         fi
     done
 
-    printThemeStatus "✗" "nach ${MAX_ATTEMPTS} Versuchen aufgegeben — $(themeEscape "${version}") liegt nicht oben" ERR >&2
+    printThemeStatus "✗" "nach ${MAX_ATTEMPTS} Versuchen aufgegeben — ${version} liegt nicht oben" ERR >&2
     return 1
 }
 
@@ -630,7 +630,7 @@ run() {
 
     printThemeHeading "▶ npm-Veroeffentlichung"
     echo
-    printThemeStatus "ℹ" "Registry: $(themeEscape "${registry}")" ACCENT
+    printThemeStatus "ℹ" "Registry: ${registry}" ACCENT
 
     if ! checkLogin "${mode}" "${registry}"; then
         echo
@@ -648,12 +648,12 @@ run() {
         return 1
     fi
 
-    printThemeStatus "ℹ" "Paket:    $(themeEscape "${name}@${version}")" ACCENT
+    printThemeStatus "ℹ" "Paket:    ${name}@${version}" ACCENT
 
     state="$(versionState "${name}" "${version}" "${registry}")"
 
     if [[ "${state}" == "published" ]]; then
-        printThemeStatus "⚠" "$(themeEscape "${version}") liegt bereits oben — eine Version wird nie ueberschrieben" WARN
+        printThemeStatus "⚠" "${version} liegt bereits oben — eine Version wird nie ueberschrieben" WARN
         printThemeHint "Version anheben mit: npm version patch|minor|major"
         echo
         # Beim Berichten ist das keine Stoerung, sondern die Auskunft selbst.
@@ -665,13 +665,13 @@ run() {
         case "${state#* }" in
             unbekanntes-paket)
                 printThemeStatus "⚠" "Paket nicht gefunden — entweder noch nie veroeffentlicht oder kein Zugriff" WARN
-                printThemeHint "Die Registry unterscheidet das nicht; ob $(themeEscape "${version}") frei ist, bleibt damit offen."
+                printThemeHint "Die Registry unterscheidet das nicht; ob ${version} frei ist, bleibt damit offen."
                 ;;
             unlesbar)
-                printThemeStatus "⚠" "Antwort der Registry nicht lesbar — ob $(themeEscape "${version}") frei ist, bleibt offen" WARN
+                printThemeStatus "⚠" "Antwort der Registry nicht lesbar — ob ${version} frei ist, bleibt offen" WARN
                 ;;
             *)
-                printThemeStatus "⚠" "Registry nicht erreichbar — ob $(themeEscape "${version}") frei ist, bleibt offen" WARN
+                printThemeStatus "⚠" "Registry nicht erreichbar — ob ${version} frei ist, bleibt offen" WARN
                 ;;
         esac
 
@@ -683,7 +683,7 @@ run() {
 
         printThemeHint "Der Upload laeuft trotzdem an; npm lehnt eine bestehende Version selbst ab."
     else
-        printThemeStatus "✓" "$(themeEscape "${version}") ist noch frei" OK
+        printThemeStatus "✓" "${version} ist noch frei" OK
     fi
 
     if [[ "${mode}" == "status" ]]; then
@@ -723,7 +723,7 @@ case "$1" in
         exit 0
         ;;
     *)
-        printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+        printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
         usage
         exit 1
         ;;

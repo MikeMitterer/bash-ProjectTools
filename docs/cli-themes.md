@@ -3,11 +3,12 @@
 [← README](../README.md)
 
 Alle Werkzeuge nehmen Farben und Abstände von clitheme; CLI_THEME wählt das
-Theme. clitheme und BashLib sind Voraussetzung.
+Theme. clitheme ab 0.14.0 und BashLib sind Voraussetzung.
 
 - **Makefile und Bash-Skripte:** Das Makefile kennt kein eigenes Theme.
-  `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib
-  aus (`make.lib.sh`, `cli.lib.sh`); BashLib holt das Theme von clitheme.
+  `make help`, `make info`, `make hints` und die Statuszeilen geben über die
+  Bash-Libs von CLITheme aus (`make.lib.sh`, `cli.lib.sh`, Ordner über
+  `clilib-path`); die Bash-Skripte ebenso, BashLib bindet dieselbe `cli.lib.sh` ein.
 - **docs-check (Deno)** gibt über das Deno-Paket `@mmit/clitheme` aus, das mit
   clitheme kommt (ab 0.14.0) und `clitheme export --json` liest; den Ort nennt
   `clitheme export --deno`, `src/deno/clitheme-map.ts` macht daraus die
