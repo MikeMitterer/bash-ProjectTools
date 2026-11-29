@@ -155,6 +155,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/bash/npm-publish.sh",
         "projecttools/tools/bash/pkg-link.sh",
         "projecttools/tools/bash/repo-info.sh",
+        "projecttools/tools/bash/screenshots.sh",
         "projecttools/tools/bash/tag-version.sh",
         "projecttools/tools/python/py-run.py",
         "projecttools/tools/python/dockerhub-readme.py",
@@ -163,6 +164,7 @@ def test_wheel_contains_tools_and_metadata(wheel: Path) -> None:
         "projecttools/tools/python/locales/de/LC_MESSAGES/py_run.mo",
         "projecttools/tools/deno/docs-check.ts",
         "projecttools/tools/deno/clitheme-map.ts",
+        "projecttools/tools/deno/screenshots.ts",
         "projecttools/tools/python/changelog.py",
         "projecttools/tools/python/locales/de/LC_MESSAGES/changelog.mo",
     ]:

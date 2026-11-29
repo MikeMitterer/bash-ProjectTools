@@ -92,6 +92,13 @@ COMMANDS = {
         "liest",
         "Repo-URL oder letzte Version für `make hints` oder ein Skript ermitteln",
     ),
+    "screenshots": Command(
+        "Anleitungsbilder einer laufenden App nach `.screenshots.conf.json` aufnehmen",
+        "liest, schreibt",
+        "Screenshots für README oder Doku neu aufnehmen oder auffrischen, etwa wenn docs-check "
+        "alternde Bilder meldet; `--doctor` prüft vorher Chrome, Hauptmonitor und Adresse; in "
+        "den Zielordner kommen die Bilder nur, wenn alle gelingen",
+    ),
     "tag-version": Command(
         "Version auf master heben und taggen, develop vorspulen",
         "schreibt, git",
@@ -130,6 +137,8 @@ EXAMPLES = (
         "Version heben und lokal taggen",
     ),
     Example("Letzter Release-Tag", "repo-info --release-tag", "letzter Release-Tag"),
+    Example("Bilder vorab prüfen", "screenshots --doctor", "Chrome, Monitor und App erreichbar"),
+    Example("Bilder aufnehmen", "screenshots --run", "alle Bilder aus der Config aufnehmen"),
     Example(
         "Release prüfen",
         "publish pypi -n dist/*",
@@ -212,6 +221,10 @@ def repo_info() -> int:
     return _run_bash("repo-info")
 
 
+def screenshots() -> int:
+    return _run_bash("screenshots")
+
+
 def tag_version() -> int:
     return _run_bash("tag-version")
 
@@ -273,6 +286,9 @@ def skill_text() -> str:
         "- `dev-ports` liest die Ports ohne Config aus `Procfile.dev` und der "
         "Vite-Konfiguration; eine vorhandene `.dev-ports.conf.sh` gilt weiter, eine Vorlage "
         "dafür gibt es nicht.",
+        "- `screenshots` liest `.screenshots.conf.json` im Projekt-Root (JSON, weil Aufnahmen "
+        "geordnete Schritte brauchen); eine Vorlage gibt `screenshots --example` aus. Es braucht "
+        "Google Chrome (oder `CHROME_PATH`) und eine laufende App unter der Basisadresse.",
         "- `publish` braucht nur für `pypi` und `testpypi` twine in der `.venv` des Projekts "
         "(`make setup`); es nimmt Wheels und sdists. Für `npm` gilt die Anmeldung von "
         "`npm-publish` (`npm-publish --status`).",

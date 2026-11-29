@@ -47,6 +47,7 @@ diesen Skripten.
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
 | [`publish.py`](docs/tools/publish.md) | `publish` | Gebautes Paket nach PyPI, TestPyPI oder npm hochladen, nach PyPI und npm nur vom Release-Tag | Optionen |
+| [`screenshots.sh`](docs/tools/screenshots.md) | `screenshots` | Anleitungsbilder einer laufenden App nach der Projekt-Config aufnehmen, in sichtbarem Chrome; der Zielordner ändert sich nur, wenn alle Bilder gelingen | `.screenshots.conf.json` |
 | [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.tag-version.conf.sh` (optional) |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Container-README mit absoluten GitHub-Links nach Docker Hub übertragen | Optionen |
 | [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` aus Release-Tags und Conventional Commits | Optionen |
@@ -54,8 +55,8 @@ diesen Skripten.
 
 Die Bash-Skripte liegen unter `src/bash/`, die Python-Werkzeuge unter
 `src/python/`. `repo-status`, `tag-version` und `pkg-link`
-brauchen BashLib; `docs-check`, `dev-ports`, `npm-publish` und `repo-info` nur
-clitheme für die Ausgabe, und `py-run.sh`, das Python startet, keins von beiden.
+brauchen BashLib; `docs-check`, `dev-ports`, `npm-publish`, `repo-info` und
+`screenshots` nur clitheme für die Ausgabe, und `py-run.sh`, das Python startet, keins von beiden.
 
 [↑ Übersicht](#übersicht)
 
@@ -128,7 +129,9 @@ dem Skript: `repo-status.sh` liest `.repo-status.conf.sh`; die Endung `.conf`
 ohne `.sh` gilt ebenfalls. `--config <file>` wählt eine andere Datei.
 
 Die Config ist ein Bash-Snippet, das das Skript sourct und danach prüft. Sie
-enthält deshalb nur Zuweisungen und gehört ins jeweilige Projekt-Repo.
+enthält deshalb nur Zuweisungen und gehört ins jeweilige Projekt-Repo. Eine
+Ausnahme: `screenshots` liest `.screenshots.conf.json`, weil Aufnahmen geordnete
+Schritte brauchen; die Datei wird nur als JSON gelesen, nie ausgeführt.
 
 Eine gültige Starter-Config schreibt jedes Skript mit `--example`; danach
 einmal durchsehen. Die Schlüssel beschreibt das Werkzeug-Dokument im Abschnitt

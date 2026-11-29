@@ -176,6 +176,7 @@ DEPENDS=(
 DEPENDS_HINT=(
     "src/bash/repo-status.sh|docs/tools/repo-status.md|30|Werkzeug-Dokument"
     "src/bash/docs-check.sh,src/deno/docs-check.ts|docs/tools/docs-check.md|30|Werkzeug-Dokument"
+    "src/bash/screenshots.sh,src/deno/screenshots.ts|docs/tools/screenshots.md|30|Werkzeug-Dokument"
     "src/bash/dev-ports.sh|docs/tools/dev-ports.md|30|Werkzeug-Dokument"
     "src/bash/pkg-link.sh|docs/tools/pkg-link.md|30|Werkzeug-Dokument"
     "src/bash/repo-info.sh|docs/tools/repo-info.md|30|Werkzeug-Dokument"
