@@ -13,7 +13,7 @@
 #                zaehlen nicht.
 # Fehlt der Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
 #
-# BashLib ist Voraussetzung; die Hilfe steht im Theme von clitheme.
+# clitheme ist Voraussetzung; die Hilfe steht in dessen Theme.
 #
 # Verwendung:
 #   repo-info.sh --url | --release-tag
@@ -26,11 +26,14 @@
 
 set -euo pipefail
 
-# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
-BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
-
-# tools.lib.sh bindet cli.lib.sh mit dem Theme von clitheme ein (usageLine).
-if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
+# Ausgabe im Theme von clitheme aus cli.lib.sh von CLITheme (code-conventions, cli.md);
+# ein gesetztes CLI_LIBS geht vor. BashLib braucht das Skript nicht.
+if ! CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"; then
+    echo "clilib-path fehlt: pipx install mmit-clitheme" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null  # der Ordner kommt von clilib-path
+. "${CLI_LIBS}/cli.lib.sh"
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"

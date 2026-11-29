@@ -3,11 +3,13 @@
 [← README](../README.md)
 
 Alle Werkzeuge nehmen Farben und Abstände von clitheme; CLI_THEME wählt das
-Theme. clitheme und BashLib sind Voraussetzung.
+Theme. clitheme ab 0.14.0 ist Voraussetzung.
 
 - **Makefile und Bash-Skripte:** Das Makefile kennt kein eigenes Theme.
-  `make help`, `make info`, `make hints` und die Statuszeilen geben über BashLib
-  aus (`make.lib.sh`, `cli.lib.sh`); BashLib holt das Theme von clitheme.
+  `make help`, `make info`, `make hints` und die Statuszeilen geben über die
+  Bash-Libs von CLITheme aus (`make.lib.sh`, `cli.lib.sh`, Ordner über
+  `clilib-path`); die Bash-Skripte ebenso, `docs-check`, `dev-ports`,
+  `npm-publish` und `repo-info` direkt, die übrigen über BashLib, das dieselbe `cli.lib.sh` einbindet.
 - **docs-check (Deno)** gibt über das Deno-Paket `@mmit/clitheme` aus, das mit
   clitheme kommt (ab 0.14.0) und `clitheme export --json` liest; den Ort nennt
   `clitheme export --deno`, `src/deno/clitheme-map.ts` macht daraus die
@@ -15,7 +17,7 @@ Theme. clitheme und BashLib sind Voraussetzung.
   `cli.lib.sh` im selben Theme; ein Test vergleicht beide Byte für Byte.
 - **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
   `dockerhub-readme`) lesen es in `src/python/projecttools/ui/colors.py` mit
-  `clitheme export --json`. Eine Zeile sieht aus wie `usageLine` aus BashLib,
+  `clitheme export --json`. Eine Zeile sieht aus wie `usageLine` aus `cli.lib.sh`,
   eine Überschrift wie `printThemeHeading`; ein Test vergleicht beide Byte für
   Byte, mit und ohne Farben.
 

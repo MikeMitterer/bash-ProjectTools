@@ -53,14 +53,18 @@ scripts.
 | [`py-run.sh`](docs/tools/py-run.md) | — (only via `PROJECT_TOOLS`) | Start Python tools, with their own venv if needed | — |
 
 The Bash scripts live in `src/bash/`, the Python tools in `src/python/`.
-The Bash scripts need BashLib; only `py-run.sh`, which starts Python, runs without it.
+`repo-status`, `tag-version` and `pkg-link` need BashLib; `docs-check`, `dev-ports`,
+`npm-publish` and `repo-info` only need clitheme for their output, and `py-run.sh`,
+which starts Python, needs neither.
 
 [↑ Contents](#contents)
 
 ## Quick start
 
-Requirements: Bash 5 (on macOS from Homebrew), Git, Python 3.14 or later and
-[pipx](https://pipx.pypa.io/); plus whatever each tool's document lists.
+Requirements: Bash 5 (on macOS from Homebrew), Git, Python 3.14 or later,
+[pipx](https://pipx.pypa.io/) and clitheme 0.14.0 or later on the `PATH` (themed
+output, `pipx install git+https://github.com/MikeMitterer/python-clitheme.git`);
+plus whatever each tool's document lists.
 
 **Install** with a fixed release tag. Tags follow the scheme
 `vX.Y.Z+YYMMDD.HHMM.hash` (build date and time), and pipx needs the full tag.

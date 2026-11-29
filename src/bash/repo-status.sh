@@ -280,7 +280,7 @@ printRepoRow() {
 
     # Name auf Spaltenbreite auffuellen, dann escapen: die Theme-Helfer geben mit %b aus
     local name_column
-    name_column="$(themeEscape "$(printf '%-*s' "${COL_WIDTH_NAME}" "${repo_name}")")"
+    name_column="$(printf '%-*s' "${COL_WIDTH_NAME}" "${repo_name}")"
 
     if ! isCheckout "${repo_path}"; then
         printf '    '
@@ -362,10 +362,10 @@ printIssues() {
         fi
 
         # Werte von gh erst auffuellen, dann escapen (Ausgabe mit %b)
-        number_column="$(themeEscape "$(printf '#%-4s' "${number}")")"
-        label_column="$(themeEscape "$(printf '%-12s' "[${labels_str}]")")"
+        number_column="$(printf '#%-4s' "${number}")"
+        label_column="$(printf '%-12s' "[${labels_str}]")"
         printf '    '
-        themeStyle "${number_column}  $(themeInline "${label_color}" "${label_column}" "")  $(themeEscape "${title}")" \
+        themeStyle "${number_column}  $(themeInline "${label_color}" "${label_column}" "")  ${title}" \
             "${THEME_COLOR_TARGET}"
         printf '\n'
     done < <(echo "${issues}" | jq -c '.')
@@ -406,7 +406,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+            printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
             usage
             exit 1
             ;;
@@ -421,7 +421,7 @@ fi
 
 if ! loadConfig "${config_file}"; then
     {
-        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden oder ohne Repo-Eintraege; Vorlage anlegen:" ERR
+        printThemeStatus "✗" "Config '${config_file}' nicht gefunden oder ohne Repo-Eintraege; Vorlage anlegen:" ERR
         printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
     } >&2
     exit 1

@@ -28,6 +28,8 @@ set -uo pipefail
 BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
 if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
 if [[ "${__TOOLS_LIB__:=""}"  == "" ]]; then . "${BASH_LIBS}/tools.lib.sh";  fi
+# Bash-Libs von CLITheme fuer die Kopie: tools.lib.sh hat CLI_LIBS schon ermittelt.
+CLI_LIBS="${CLI_LIBS:-$(clilib-path 2>/dev/null || true)}"
 
 APPNAME="$(basename "$0")"
 readonly APPNAME
@@ -136,7 +138,7 @@ runMakeIn() {
     local -r dir="$1"
     shift
     rc=0
-    output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" BASH_LIBS="${BASH_LIBS}" \
+    output="$(cd "${dir}" && env -i PATH="${MAKE_PATH:-${PATH}}" HOME="${HOME}" BASH_LIBS="${BASH_LIBS}" CLI_LIBS="${CLI_LIBS}" \
         "${MAKE_ENV[@]+"${MAKE_ENV[@]}"}" make --no-print-directory "$@" </dev/null 2>&1)" || rc=$?
     output="$(printf '%s' "${output}" | sed $'s/\x1b\\[[0-9;]*m//g')"
 }
@@ -193,7 +195,7 @@ testRequireSetup() {
 
     # Ohne BashLib laeuft genau ein make setup; scheitert es, bricht das Target
     # mit dessen Meldung ab, ohne rohe Fehler. Mit BashLib laeuft keins.
-    for target in help info hints version tags; do
+    for target in help info hints; do
         : > "${log}"
         MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5 "PYTHON_BOOTSTRAP=${PYTHON_OK}")
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
@@ -208,21 +210,22 @@ testRequireSetup() {
         MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
         assertEquals "0" "$(grep -c -- '--project exec' "${log}")" "${target}: mit BashLib kein make setup"
     done
-    # Bringt make setup BashLib, finden help und version es im selben Lauf: BASH_LIBS
-    # steht im Kopf mit =, nicht mit := (makefile-conventions, Standard-Header).
+    # Bringt make setup BashLib und CLITheme, findet help beide im selben Lauf: BASH_LIBS
+    # und CLI_LIBS stehen im Kopf mit =, nicht mit := (makefile-conventions, Standard-Header).
+    # Der Kopf nennt Projekt und Version aus pyproject.toml (readProjectVersion).
     git -C "${project}" init -q
-    for target in help version; do
-        command rm -rf -- "${project}/.venv"
-        : > "${log}"
-        MAKE_ENV=(BASH_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "PYTHON_BOOTSTRAP=${PYTHON_OK}")
-        MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake "${target}"
-        MAKE_ENV=()
-        assertEquals "0" "${rc}" "${target}: nach make setup im selben Lauf Exit 0"
-        assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "${target}: genau ein make setup"
-        [[ "${target}" == help ]] && assertOutputContains "Alle verfügbaren Befehle anzeigen" "help: nach make setup die Hilfe"
-    done
-    assertOutputContains "Release-Tag" "version: nach make setup Version und Release-Tag"
-    command rm -rf -- "${project}/.venv" "${project}/.git"
+    command rm -rf -- "${project}/.venv" "${project}/.tools"
+    : > "${log}"
+    MAKE_ENV=(BASH_LIBS= CLI_LIBS= "STUB_BASHLIB=${BASH_LIBS}" "STUB_CLILIB=${CLI_LIBS}" \
+        "PYTHON_BOOTSTRAP=${PYTHON_OK}")
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake help
+    MAKE_ENV=()
+    assertEquals "0" "${rc}" "help: nach make setup im selben Lauf Exit 0"
+    assertEquals "1" "$(grep -c -- '--project exec' "${log}")" "help: genau ein make setup"
+    assertOutputContains "Alle verfügbaren Befehle anzeigen" "help: nach make setup die Hilfe"
+    assertOutputContains "project $(sed -n 's/^version = "\(.*\)"$/\1/p' "${project}/pyproject.toml")" \
+        "help: Kopf mit Projekt und Version"
+    command rm -rf -- "${project}/.venv" "${project}/.tools" "${project}/.git"
     # repo-info braucht BashLib; beim Einlesen des Makefiles bleibt es still (T-61).
     MAKE_ENV=(BASH_LIBS= DEVTOOLS_RC=5)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake info
@@ -657,6 +660,11 @@ makeToolStubs() {
 #!/bin/sh
 # tstamp schreibt nur einen Stempel: an das echte devtools, ohne Eintrag im Log.
 [ "\$2" = tstamp ] && [ -x "${real}" ] && exec "${real}" "\$@"
+# devtools --project install bringt CLITheme nach .tools/: clilib-path nennt STUB_CLILIB.
+if [ -n "\${STUB_CLILIB:-}" ] && [ "\$2" = install ]; then
+    mkdir -p .tools/bin && printf '#!/bin/sh\necho "%s"\n' "\${STUB_CLILIB}" > .tools/bin/clilib-path
+    chmod +x .tools/bin/clilib-path
+fi
 echo "devtools \$*" >> "${log}"
 [ -n "\${DEVTOOLS_RC:-}" ] && exit "\${DEVTOOLS_RC}"
 if [ -n "\${STUB_BASHLIB:-}" ] && [ "\$2" = exec ]; then
@@ -816,15 +824,18 @@ testInfoZeigtWerkzeuge() {
 # v0.8 entfernten Funktionen, keine eigene Versions- oder pipx-Logik.
 testKeineEigeneLogik() {
     local makefile="${fixture}/project/Makefile" pattern found=""
+    # Der Standard-Header holt das Theme einmal (CLITHEME_EXPORT); sonst kennt das Makefile
+    # kein Theme. Die Ausgabefunktionen von BashLib (make.lib.sh) gibt es nicht mehr (T-108).
     for pattern in 'DEV_MAKE' 'colours.mk' 'hint_row' 'THEME_[A-Z_]+' 'MAINTAINER_MARK' \
         'clitheme export' 'cli-theme' 'showMakeHelp' 'showMakeHints' 'showMakeInfo' 'make-output' \
-        'git describe' 'git tag --sort' 'HELP_VALUES' 'PLAIN_'; do
-        grep -qE -- "${pattern}" "${makefile}" && found+="${pattern} "
+        'git describe' 'git tag --sort' 'HELP_VALUES' 'PLAIN_' 'printMake' 'showMakeHeader' \
+        'showProjectVersion' 'showReleaseTags' 'BASH_LIBS\}/(make|cli)\.lib\.sh' '\{(major|minor|patch)\}'; do
+        grep -vE 'CLITHEME_EXPORT' "${makefile}" | grep -qE -- "${pattern}" && found+="${pattern} "
     done
     if sed -n '/^\(help\|info\|hints\):/,/^$/p' "${makefile}" | grep -qE 'awk|printf|sed'; then
         found+="awk/printf/sed in help/info/hints "
     fi
-    # Version und Release-Tags kommen aus make.lib.sh, nicht ueber tools.lib.sh (T-43).
+    # help, info und hints laden nur make.lib.sh von CLITheme, nicht tools.lib.sh (T-43).
     grep -qF 'BASH_LIBS}/tools.lib.sh' "${makefile}" && found+="tools.lib.sh statt make.lib.sh "
     # make install laeuft ueber installEditablePackage aus make.lib.sh (T-59).
     grep -qE -- 'PACKAGE_CMDS|pipx install -e' "${makefile}" && found+="eigene pipx-Logik in install "

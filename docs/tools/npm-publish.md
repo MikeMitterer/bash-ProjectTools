@@ -6,7 +6,7 @@
 veröffentlicht wird: anmelden, prüfen, hochladen, nachsehen. Es braucht keine
 Config.
 
-Voraussetzungen: BashLib und `npm`. Als pipx-Paket installiert heißt der Befehl
+Voraussetzungen: clitheme ab 0.14.0 im `PATH` (Ausgabe im Theme) und `npm`; BashLib braucht es nicht. Als pipx-Paket installiert heißt der Befehl
 `npm-publish` (siehe [README](../../README.de.md#schnellstart)); Hilfe und Tipps
 nennen dann diesen Namen.
 

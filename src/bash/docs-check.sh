@@ -61,12 +61,14 @@
 
 set -euo pipefail
 
-# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
-BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
-
-# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
-# clitheme ein (printThemeStatus, printThemeValue, usageLine, …).
-if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
+# Ausgabe im Theme von clitheme aus cli.lib.sh von CLITheme (code-conventions, cli.md);
+# ein gesetztes CLI_LIBS geht vor. BashLib braucht das Skript nicht.
+if ! CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"; then
+    echo "clilib-path fehlt: pipx install mmit-clitheme" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null  # der Ordner kommt von clilib-path
+. "${CLI_LIBS}/cli.lib.sh"
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 # Er gilt nur fuer Hilfe und Tipps, die Config folgt immer dem Script-Namen.
@@ -828,7 +830,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         -*|"")
-            printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+            printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
             usage
             exit 1
             ;;
@@ -836,7 +838,7 @@ while [[ $# -gt 0 ]]; do
             # Pfad hinter einer weiteren Option, etwa --run --as README.md entwurf.md;
             # mit --as prueft erst die Bedingung nach der Schleife, ob --run fehlt.
             if [[ "${action}" != "run" && "${action}" != "ack" && -z "${placement}" ]]; then
-                printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2
+                printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2
                 usage
                 exit 1
             fi
@@ -894,7 +896,7 @@ fi
 
 if [[ "${action}" == "ack" ]]; then
     if [[ ${_RC} -eq 1 ]]; then
-        printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden." ERR >&2
+        printThemeStatus "✗" "Config '${config_file}' nicht gefunden." ERR >&2
         exit 1
     fi
     runAck "${paths[@]+"${paths[@]}"}"
@@ -909,9 +911,9 @@ if [[ ${#paths[@]} -eq 0 ]]; then
     if [[ ${_RC} -ne 0 ]]; then
         {
             if [[ ${_RC} -eq 1 ]]; then
-                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' nicht gefunden; Vorlage anlegen:" ERR
+                printThemeStatus "✗" "Config '${config_file}' nicht gefunden; Vorlage anlegen:" ERR
             else
-                printThemeStatus "✗" "Config '$(themeEscape "${config_file}")' ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege; Vorlage anlegen:" ERR
+                printThemeStatus "✗" "Config '${config_file}' ohne DOCS-, LINKS_ONLY-, REQUIRED- und SKILLS-Eintraege; Vorlage anlegen:" ERR
             fi
             printThemeHint "${APPNAME} --example > ${CONFIG_DISPLAY}"
         } >&2

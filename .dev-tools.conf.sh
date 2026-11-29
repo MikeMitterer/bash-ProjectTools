@@ -14,5 +14,12 @@
 DEVTOOLS_TAG=v0.13.0+261126.2007.62d3a
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
+# CLITheme: make setup bringt es nach .tools/; das Makefile gibt über cli.lib.sh und make.lib.sh
+# aus (clilib-path), ab v0.14.0. Die Skripte von ProjectTools brauchen es ebenso, über BashLib.
+CLITHEME_PACKAGE=mmit-clitheme
+CLITHEME_LABEL=CLITheme
+CLITHEME_TAG=v0.14.0+261127.2030.9d8f4
+CLITHEME_SOURCE=git+https://github.com/MikeMitterer/python-clitheme.git
+
 # Weitere Werkzeuge gibt es hier nicht: ProjectTools ist dieses Repo selbst, und BashLib kommt
-# als Abhängigkeit aus pyproject.toml in die .venv, mit dem Tag nur dort.
+# als Abhängigkeit aus pyproject.toml in die .venv, mit dem Tag nur dort (q-34).

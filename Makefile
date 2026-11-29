@@ -47,24 +47,38 @@ PACKAGE := $(shell sed -nE 's/^name *= *"([a-z0-9-]+)"$$/\1/p' pyproject.toml 2>
 # (make setup) BashLib im selben Lauf.
 BASHLIB_PATH = { test -x .tools/bin/bashlib-path && .tools/bin/bashlib-path; } || \
 	{ test -x .venv/bin/bashlib-path && .venv/bin/bashlib-path; }
+# Geerbte Werte unausgewertet ($(value …)): Ein make setup aus einem Target erbt sie,
+# und ein $(…) im Checkout-Pfad liefe sonst als Make-Code.
 ifndef BASH_LIBS
 BASH_LIBS = $(shell $(BASHLIB_PATH) 2>/dev/null)
+else
+override BASH_LIBS := $(value BASH_LIBS)
 endif
 export BASH_LIBS
+# Bash-Libs von CLITheme (cli.lib.sh, make.lib.sh) für help, info, hints und
+# Statuszeilen: ein gesetztes CLI_LIBS geht vor, sonst clilib-path aus .tools/
+# (make setup, Tag in .dev-tools.conf.sh); mit = wie BASH_LIBS.
+ifndef CLI_LIBS
+CLI_LIBS = $(shell $(WORKSPACE_SQ)/.tools/bin/clilib-path 2>/dev/null)
+else
+override CLI_LIBS := $(value CLI_LIBS)
+endif
+export CLI_LIBS
+# Theme einmal je make-Lauf statt je Rezeptzeile; ein geerbter Export gilt.
+ifndef CLITHEME_EXPORT
+CLITHEME_EXPORT := $(shell $(WORKSPACE_SQ)/.tools/bin/clitheme export --bash 2>/dev/null)
+else
+override CLITHEME_EXPORT := $(value CLITHEME_EXPORT)
+endif
+export CLITHEME_EXPORT
 
-# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints,
-# version und tags, cli.lib.sh für Statuszeilen. Farben und Abstände holt BashLib
-# selbst aus dem Theme von CLITheme; das Makefile kennt kein Theme. BashLib und
-# clitheme sind Voraussetzung; eine schlichte Ausgabe gibt es nur für die
-# Meldungen vor make setup (STATUS).
-
-# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht. Nur für
-# Rezepte, die vor make setup laufen und BashLib dann noch nicht haben (setup,
-# $(VENV)/.installed, require-bash-libs, clean); sie melden so auch das Fehlen
-# von BashLib selbst. Nach require-setup direkt printThemeStatus aus cli.lib.sh.
+# Ausgabe im CLI-Theme über die Bash-Libs von CLITheme: make.lib.sh für help,
+# cli.lib.sh für info, hints und Statuszeilen; das Makefile kennt kein Theme.
+# Statuszeile „✓ Text“ über printThemeStatus, ohne CLITheme in .tools/ schlicht;
+# so bleiben die Meldungen vor make setup lesbar (wie im Makefile von CLITheme).
 # Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
-	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
+	if [[ -r "$${CLI_LIBS}/cli.lib.sh" ]] && source "$${CLI_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
 # Meldung, wenn BashLib fehlt: Vor make setup gibt es keins, ein globales zählt nicht.
@@ -110,40 +124,44 @@ VENV_REQUIREMENTS := requirements-dev.txt src/python/dockerhub-readme.requiremen
 # deno aus der venv (Abhängigkeit in pyproject.toml) vorn im PATH. Ein eigener
 # Ordner mit nur dem deno-Link, damit Python und pytest der venv nichts verdecken.
 VENV_TOOLS := $(VENV)/tools
-export PATH := $(CURDIR)/$(VENV_TOOLS):$(PATH)
+export PATH := $(WORKSPACE)/.tools/bin:$(CURDIR)/$(VENV_TOOLS):$(value PATH)
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Kopf).
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede
-# Rezeptzeile; so ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet
-# BASH_ENV aus, darum der Verweis auf BASH_LIBS statt des Pfads; ein $(…) im
-# Pfad bleibt Text. Vorbedingungen wie require-bash-libs erben es; fehlt die Datei
-# (vor make setup), übergeht Bash BASH_ENV ohne Meldung. Ohne private, das make 3.81
+# help, info und hints laden make.lib.sh von CLITheme (samt cli.lib.sh) über
+# BASH_ENV in jede Rezeptzeile; so ergibt eine Rezeptzeile eine Ausgabezeile. Bash
+# wertet BASH_ENV aus, darum der Verweis auf CLI_LIBS statt des Pfads; ein $(…) im
+# Pfad bleibt Text. Leer, solange CLITheme in .tools/ fehlt: Das gilt auch für die
+# Vorbedingungen require-bash-libs und require-cli-libs. Ohne private, das make 3.81
 # nicht kennt.
-help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
+help info hints: export BASH_ENV := $${CLI_LIBS:+$${CLI_LIBS}/make.lib.sh}
+help info hints: require-cli-libs
+
+# $(shell) mit einem Werkzeug, das BashLib und CLITheme braucht: GNU Make vor 4.4
+# gibt das exportierte PATH nicht an $(shell) weiter, und BASH_ENV von help, info
+# und hints gilt dort nicht.
+TOOL_ENV = unset BASH_ENV; PATH=$(WORKSPACE_SQ)/.tools/bin:"$$PATH"
 
 # Eine Beschreibung sagt, was nach dem Target anders ist; den Ablauf beschreibt
-# docs/development.md. showMakeTargets füllt {major}, {minor} und {patch} der
-# tag-* mit „<jetzt> → <danach>“; kurz gehalten, damit tag-minor auch bei
-# 99.99.99 → 99.100.0 in 100 Zeichen passt.
+# docs/development.md. Der Kopf nennt Projekt und Version (readProjectVersion aus
+# BashLib), darunter die Targets.
 .PHONY: help
-help: require-bash-libs ## Alle verfügbaren Befehle anzeigen
-	@showMakeHeader "$${PROJECT_NAME}"
-	@showMakeTargets $${HELP_FILES}
+help: ## Alle verfügbaren Befehle anzeigen
+	@showMakeTargets "$${PROJECT_NAME} $$(source "$${BASH_LIBS}/version.lib.sh" && readProjectVersion)" $${HELP_FILES}
 
 .PHONY: info
-info: require-bash-libs ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie anzeigen
+info: ## Pfade, BashLib, Python und DevTools dieser Arbeitskopie anzeigen
 	@echo
-	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
-	@printMakeValue WORKSPACE        "$${WORKSPACE}"
-	@printMakeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
-	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
-	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP:-python3}"
-	@printMakeValue DEVTOOLS_TAG     '$(DEVTOOLS_TAG)'
-	@printMakeValue devtools         "$$(devtools --version 2>/dev/null || echo 'fehlt (make install installiert es)')"
+	@printThemeValue PROJECT_NAME     "$${PROJECT_NAME}"
+	@printThemeValue WORKSPACE        "$${WORKSPACE}"
+	@printThemeValue PROJECT_TOOLS    "$${PROJECT_TOOLS}"
+	@printThemeValue BASH_LIBS        "$${BASH_LIBS}"
+	@printThemeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP:-python3}"
+	@printThemeValue DEVTOOLS_TAG     '$(DEVTOOLS_TAG)'
+	@printThemeValue devtools         "$$(devtools --version 2>/dev/null || echo 'fehlt (make install installiert es)')"
 	@echo
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) aus repo-info
@@ -151,26 +169,26 @@ info: require-bash-libs ## Pfade, BashLib, Python und DevTools dieser Arbeitskop
 # Ausgaben enthalten nur erlaubte Zeichen, auch der Ersatz ohne Remote bzw. Tag.
 # Relativer Pfad: make läuft im Arbeitsverzeichnis, dessen Pfad nie in Shell-Text kommt.
 # Mit = statt := läuft repo-info nur, wenn hints den Wert braucht, und erst nach
-# dem make setup aus require-bash-libs; ohne BashLib bleiben beide leer, ohne rohe Fehler.
-REPO_URL    = $(shell src/bash/repo-info.sh --url 2>/dev/null)
-RELEASE_TAG = $(shell src/bash/repo-info.sh --release-tag 2>/dev/null)
+# dem make setup aus require-cli-libs; ohne BashLib bleiben beide leer, ohne rohe Fehler.
+REPO_URL    = $(shell $(TOOL_ENV); src/bash/repo-info.sh --url 2>/dev/null)
+RELEASE_TAG = $(shell $(TOOL_ENV); src/bash/repo-info.sh --release-tag 2>/dev/null)
 
 # REPO_URL und RELEASE_TAG enthalten nur erlaubte Zeichen (repo-info).
 .PHONY: hints
-hints: require-bash-libs ## Links, Installation und Tipps für die tägliche Arbeit
-	@printMakeHeading "Links"
-	@printMakeValue   "Repository"        '$(REPO_URL)'
-	@printMakeValue   "Letzter Release"   '$(RELEASE_TAG)'
-	@printMakeHeading "Installieren"
-	@printMakeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
-	@$(MAIN_CHECKOUT_SQ); printMakeValue "Diese Arbeitskopie" "make -C $$(mainCheckoutSq || printf '%s' "$${WORKSPACE_SQ}") install"
-	@printMakeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
-	@printMakeHeading "Im Alltag"
-	@printMakeValue   "Einrichten"        "make setup"
-	@printMakeValue   "Vor dem Commit"    "make check"
-	@printMakeValue   "Einzelne Tests"    "make test-python ARGS='-k changelog'"
-	@printMakeValue   "Nach make tag-*"   "git push --follow-tags"
-	@printMakeValue   "Alle Werkzeuge"    "projecttools --help"
+hints: ## Links, Installation und Tipps für die tägliche Arbeit
+	@printThemeHeading "Links"
+	@printThemeValue   "Repository"        '$(REPO_URL)'
+	@printThemeValue   "Letzter Release"   '$(RELEASE_TAG)'
+	@printThemeHeading "Installieren"
+	@printThemeValue   "Release per pipx"  "$(if $(findstring ://,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
+	@$(MAIN_CHECKOUT_SQ); printThemeValue "Diese Arbeitskopie" "make -C $$(mainCheckoutSq || printf '%s' "$${WORKSPACE_SQ}") install"
+	@printThemeValue   "Ohne Installation" "PROJECT_TOOLS=$${WORKSPACE_SQ}/src"
+	@printThemeHeading "Im Alltag"
+	@printThemeValue   "Einrichten"        "make setup"
+	@printThemeValue   "Vor dem Commit"    "make check"
+	@printThemeValue   "Einzelne Tests"    "make test-python ARGS='-k changelog'"
+	@printThemeValue   "Nach make tag-*"   "git push --follow-tags"
+	@printThemeValue   "Alle Werkzeuge"    "projecttools --help"
 	@echo
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
@@ -279,8 +297,8 @@ require-setup:
 
 # Ohne Hilfeeintrag: Fehlt BashLib (frischer Klon), läuft make setup (q-49); fehlt
 # es danach weiter, bricht es mit Grund ab (makefile-conventions, Frischer Klon). Mit
-# BashLib nichts, auch bei veralteter Einrichtung: help, info, hints, version und tags
-# brauchen nur BashLib. Als Vorbedingung, damit das Target danach BASH_LIBS neu
+# BashLib nichts, auch bei veralteter Einrichtung: help, info und hints brauchen nur
+# BashLib und CLITheme. Als Vorbedingung, damit das Target danach BASH_LIBS neu
 # ermittelt. Die Prüfung nach setup fragt bashlib-path direkt: BASH_LIBS dieses
 # Targets steht schon fest.
 .PHONY: require-bash-libs
@@ -288,6 +306,16 @@ require-bash-libs:
 	@$(STATUS); test -r "$${BASH_LIBS}/version.lib.sh" || { $(MAKE) --no-print-directory setup && \
 		test -r "$$($(BASHLIB_PATH))/version.lib.sh"; } || { \
 		status ✗ "BashLib fehlt auch nach make setup: BASH_LIBS setzen oder .venv prüfen" ERR >&2; exit 1; }
+
+# Ohne Hilfeeintrag: dasselbe für die Bash-Libs von CLITheme (clilib-path), über die
+# help, info und hints ausgeben; make setup holt CLITheme nach .tools/. Nach
+# require-bash-libs, nicht daneben: Unter make -j richteten sonst beide zugleich
+# denselben Checkout ein. Ohne printThemeStatus: Gerade das fehlt dann.
+.PHONY: require-cli-libs
+require-cli-libs: require-bash-libs
+	@test -r "$${CLI_LIBS}/make.lib.sh" || { env -u BASH_ENV $(MAKE) --no-print-directory setup && \
+		test -r "$$("$${WORKSPACE}/.tools/bin/clilib-path")/make.lib.sh"; } || { \
+		echo "  ✗ CLITheme fehlt auch nach make setup (.tools/bin/clilib-path)" >&2; exit 1; }
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -338,7 +366,7 @@ lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* .dev-tools.conf.sh | xargs shellcheck
 	@deno lint -q
 	@$(VENV)/bin/ruff check -q src/python tests/python
-	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus ✓ "Lint sauber" OK
+	@$(STATUS); status ✓ "Lint sauber" OK
 
 # ─── Paket ───────────────────────────────────────────────────────────────────
 
@@ -363,39 +391,28 @@ build-check: ## Gebautes Paket wie ein externer User installieren, ohne lokale R
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
 # Nach versioning-conventions (templates/versioning.mk): Die Version steht in
-# pyproject.toml; lesen, anzeigen und erhöhen nur über BashLib
-# (showProjectVersion, showReleaseTags, semVerNext, semVerBump). Den Ablauf
+# pyproject.toml; lesen und erhöhen nur über BashLib (readProjectVersion im Kopf
+# von make help, tag-version mit semVerBump). Den Ablauf
 # eines Releases beschreibt docs/development.md.
 
 ##@ Versionierung
 
-# Ohne Hilfeeintrag: Vorbedingung von version, tags und tag-* (Versionierungs-
-# Fragment); fehlt BashLib, richtet require-bash-libs es zuerst ein.
+# Ohne Hilfeeintrag: Vorbedingung von tag-* (Versionierungs-Fragment); fehlt
+# BashLib, richtet require-bash-libs es zuerst ein. Die Version steht im Kopf von
+# make help, den letzten Release-Tag nennt make hints.
 .PHONY: precheck
 precheck: require-bash-libs
 	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
 		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
-
-.PHONY: version
-version: precheck ## Version in pyproject.toml und letzter Release-Tag
-	@echo
-	@showProjectVersion
-	@echo
-
-.PHONY: tags
-tags: precheck ## Die letzten 10 Release-Tags mit Nachricht
-	@echo
-	@showReleaseTags 10
-	@echo
 
 .PHONY: changelog
 changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
 	@"$${PROJECT_TOOLS}/bash/changelog.sh" --generate
 
 .PHONY: tag-major tag-minor tag-patch
-tag-major: ## Release {major}, inkompatibel  [MSG="..."]
-tag-minor: ## Release {minor}, neue Funktion  [MSG="..."]
-tag-patch: ## Release {patch}, Korrektur  [MSG="..."]
+tag-major: ## Major-Release, inkompatibel  [MSG="..."]
+tag-minor: ## Minor-Release, neue Funktion  [MSG="..."]
+tag-patch: ## Patch-Release, Korrektur  [MSG="..."]
 
 # Sprache von CHANGELOG.md, unabhängig von der Locale der Shell (changelog folgt
 # sonst LANG). Überschreiben: make tag-patch CHANGELOG_LANGUAGE=de

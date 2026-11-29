@@ -1,7 +1,8 @@
-"""Python-Ausgabe im Theme von clitheme gegen BashLib cli.lib.sh prüfen.
+"""Python-Ausgabe im Theme von clitheme gegen cli.lib.sh von CLITheme prüfen.
 
-clitheme und BashLib (BASH_LIBS) sind Voraussetzung; ohne sie scheitern die
-Tests, statt übersprungen zu werden.
+Die Bash-Werkzeuge geben über diese cli.lib.sh aus (BashLib bindet sie ein). clitheme
+und seine Bash-Libs (CLI_LIBS oder clilib-path) sind Voraussetzung; ohne sie scheitern
+die Tests, statt übersprungen zu werden.
 """
 
 import os
@@ -19,17 +20,17 @@ RUNNER = ROOT / "src/bash/py-run.sh"
 LABELS = ["-o | --output OUTPUT", "eine Option, die länger als die erste Spalte ist"]
 
 
-def bash_libs() -> str:
-    """BASH_LIBS aus der Umgebung, sonst bashlib-path der .venv."""
+def cli_libs() -> str:
+    """CLI_LIBS aus der Umgebung, sonst clilib-path aus .tools/ dieses Checkouts."""
     return (
-        os.environ.get("BASH_LIBS")
-        or subprocess.check_output([str(ROOT / ".venv/bin/bashlib-path")], text=True).strip()
+        os.environ.get("CLI_LIBS")
+        or subprocess.check_output([str(ROOT / ".tools/bin/clilib-path")], text=True).strip()
     )
 
 
 def via_bashlib(script: str, *args: str, terminal: bool = False) -> str:
-    """Führt BashLib-Aufrufe aus; mit `terminal` in einem Terminal (Farben an)."""
-    command = ["bash", "-c", f'. "$1/cli.lib.sh"; {script}', "_", bash_libs(), *args]
+    """Führt Aufrufe aus cli.lib.sh aus; mit `terminal` in einem Terminal (Farben an)."""
+    command = ["bash", "-c", f'. "$1/cli.lib.sh"; {script}', "_", cli_libs(), *args]
     env = {key: value for key, value in os.environ.items() if key != "NO_COLOR"}
     if not terminal:
         env["NO_COLOR"] = "1"
@@ -112,7 +113,7 @@ def help_line(output: str, label: str) -> tuple[str, str]:
     ids=["changelog", "dockerhub-readme", "py-run", "projecttools"],
 )
 def test_tool_help_has_the_columns_of_usageline(command: list[str], tmp_path: Path) -> None:
-    """Die Hilfe der Python-Werkzeuge hat dieselben Spalten wie usageLine aus BashLib."""
+    """Die Hilfe der Python-Werkzeuge hat dieselben Spalten wie usageLine aus cli.lib.sh."""
     env = {
         **os.environ,
         "NO_COLOR": "1",

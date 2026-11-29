@@ -57,12 +57,14 @@
 
 set -euo pipefail
 
-# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
-BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
-
-# BashLib ist Voraussetzung; tools.lib.sh bindet cli.lib.sh mit dem Theme von
-# clitheme ein (printThemeStatus, printThemeValue, usageLine, …).
-if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
+# Ausgabe im Theme von clitheme aus cli.lib.sh von CLITheme (code-conventions, cli.md);
+# ein gesetztes CLI_LIBS geht vor. BashLib braucht das Skript nicht.
+if ! CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"; then
+    echo "clilib-path fehlt: pipx install mmit-clitheme" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null  # der Ordner kommt von clilib-path
+. "${CLI_LIBS}/cli.lib.sh"
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 # Er gilt nur fuer Hilfe und Tipps, die Config folgt immer dem Script-Namen.
@@ -129,7 +131,7 @@ usage() {
     usageLine "-a | --any-dir         " "Auch Prozesse ausserhalb des aktuellen Projekts beenden"
     usageLine "-t | --timeout SEK     " "Wartezeit vor SIGKILL (Default: $(themeAccent "${TIMEOUT}"))"
     printThemeHeading "Config / Help"
-    usageLine "-c | --config DATEI    " "Andere Config statt $(themeEscape "${CONFIG_DISPLAY}") (nur fuer bestehende)"
+    usageLine "-c | --config DATEI    " "Andere Config statt ${CONFIG_DISPLAY} (nur fuer bestehende)"
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
     printThemeHeading "Woher die Ports kommen"
     printThemeValue "Procfile.dev" "je Prozess --port N oder PORT=N in der Zeile"
@@ -594,7 +596,7 @@ showPortOwners() {
 
 # Zeigt, ob und von wem die Ports belegt sind.
 showPorts() {
-    themeStyle "▶ Ports in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    themeStyle "▶ Ports in ${PROJECT_DIR}" "${THEME_COLOR_GROUP}"
     echo
     showOvermind
     showPortOwners "${PORTS[@]}"
@@ -637,7 +639,7 @@ printCell() {
     local _PAD=$(( _WIDTH - ${#_TEXT} ))
     (( _PAD > 0 )) || _PAD=0
     [[ "${_ALIGN}" == right ]] && printf '%*s' "${_PAD}" ''
-    themeStyle "$(themeEscape "${_TEXT}")" "${_COLOR}"
+    themeStyle "${_TEXT}" "${_COLOR}"
     [[ "${_ALIGN}" == right ]] || printf '%*s' "${_PAD}" ''
 }
 
@@ -647,7 +649,7 @@ printCell() {
 # Terminal wird der Befehl auf die Fensterbreite gekuerzt, damit keine Zeile
 # umbricht. Beendet nichts.
 showAllPorts() {
-    themeStyle "▶ Offene Ports dieser Maschine (aktuelles Projekt: $(themeEscape "${PROJECT_DIR}"))" "${THEME_COLOR_GROUP}"
+    themeStyle "▶ Offene Ports dieser Maschine (aktuelles Projekt: ${PROJECT_DIR})" "${THEME_COLOR_GROUP}"
     echo
     local _ALL=()
     mapfile -t _ALL < <(allListeningPorts)
@@ -748,7 +750,7 @@ showAllPorts() {
 checkPorts() {
     local _BUSY=0 _OWN=0 _FOREIGN=0
     local _PORT _PID _CWD
-    themeStyle "▶ Ports pruefen in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    themeStyle "▶ Ports pruefen in ${PROJECT_DIR}" "${THEME_COLOR_GROUP}"
     echo
     for _PORT in "${PORTS[@]}"; do
         local _PIDS=()
@@ -972,7 +974,7 @@ releasePort() {
 releaseAll() {
     local _FAILED=0
     local _PORT
-    themeStyle "▶ Ports freigeben in $(themeEscape "${PROJECT_DIR}")" "${THEME_COLOR_GROUP}"
+    themeStyle "▶ Ports freigeben in ${PROJECT_DIR}" "${THEME_COLOR_GROUP}"
     echo
     # Zuerst overmind: Sonst koennte er beendete Apps neu starten. Mit --port N
     # gilt nur dieser Port; der Dev-Stack des Projekts bleibt (etwa wenn
@@ -1028,7 +1030,7 @@ portOf() {
     done
     {
         echo
-        printThemeStatus "✗" "Kein Port namens $(themeEscape "${_WANTED}"). Die Namen nennt:" ERR
+        printThemeStatus "✗" "Kein Port namens ${_WANTED}. Die Namen nennt:" ERR
         printThemeHint "${APPNAME} --list"
         echo
     } >&2
@@ -1059,25 +1061,25 @@ resolvePorts() {
     local _RC=0
     loadPorts || _RC=$?
     [[ "${_RC}" -eq 0 ]] && return 0
-    local -r _CONFIG="$(themeEscape "${CONFIG_DISPLAY}")"
+    local -r _CONFIG="${CONFIG_DISPLAY}"
     # Naechster Schritt in eigener Zeile. Eine neue Config empfiehlt keiner:
     # Ports gehoeren an die Stelle, die sie beim Start setzt.
     {
         echo
         case "${_RC}" in
             2)
-                printThemeStatus "✗" "${_CONFIG} nicht gefunden in $(themeEscape "${PROJECT_DIR}"). Pfad pruefen oder --config weglassen." ERR
+                printThemeStatus "✗" "${_CONFIG} nicht gefunden in ${PROJECT_DIR}. Pfad pruefen oder --config weglassen." ERR
                 ;;
             3)
                 printThemeStatus "✗" "Keine Ports gefunden. Den Port in ${PROCFILE} in die Zeile des Prozesses schreiben ($(themeAccent "--port N" "${THEME_COLOR_DANGER}") oder $(themeAccent "PORT=N" "${THEME_COLOR_DANGER}")), bei Vite als server.port in dessen vite.config.ts:" ERR
                 printThemeHint "web: npm run dev -- --port 5173"
                 ;;
             4)
-                printThemeStatus "✗" "${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: $(themeEscape "${PORTS[*]}"). Den Wert dort korrigieren." ERR
+                printThemeStatus "✗" "${PROCFILE} oder ${_CONFIG} nennt einen ungueltigen Port: ${PORTS[*]}. Den Wert dort korrigieren." ERR
                 ;;
             5)
-                printThemeStatus "✗" "${PROCFILE} und ${_CONFIG} nennen fuer $(themeEscape "${PORTS[*]}") verschiedene Ports. Den Port in einer der beiden Dateien angleichen; beide Werte zeigt:" ERR
-                printThemeHint "grep -n -i -- '$(themeEscape "${PORTS[*]//-/.}")' ${PROCFILE} ${_CONFIG}"
+                printThemeStatus "✗" "${PROCFILE} und ${_CONFIG} nennen fuer ${PORTS[*]} verschiedene Ports. Den Port in einer der beiden Dateien angleichen; beide Werte zeigt:" ERR
+                printThemeHint "grep -n -i -- '${PORTS[*]//-/.}' ${PROCFILE} ${_CONFIG}"
                 ;;
             *)
                 printThemeStatus "✗" "${_CONFIG} laesst sich nicht laden (rc=${_RC})." ERR
@@ -1135,7 +1137,7 @@ parseArgs() {
                 shift
                 ;;
             -h|--help)    usage; exit 0 ;;
-            *) printThemeStatus "✗" "Unbekannte Option: $(themeEscape "$1")" ERR >&2; usage; exit 1 ;;
+            *) printThemeStatus "✗" "Unbekannte Option: $1" ERR >&2; usage; exit 1 ;;
         esac
         shift
     done
