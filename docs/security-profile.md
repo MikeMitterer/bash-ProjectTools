@@ -24,7 +24,9 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
 
 - Die Zugangsdatei liegt, wo das Projekt oder sein Teststack sie ablegt;
   `screenshots` schreibt sie nur über `DATEI.partial` (neu angelegt, 0600) und
-  `rename`, danach hat sie die Rechte 0600.
+  `rename`, danach hat sie die Rechte 0600. Scheitert ein Schritt des Wechsels,
+  bleibt `DATEI.partial` (0600) mit dem neuen Passwort neben der Zugangsdatei
+  stehen, bis der Mensch es verschiebt oder löscht; die Meldung nennt nur den Pfad.
 - Kein Passwort steht in Ausgabe, Fehlermeldung oder Dateinamen: Schritte mit
   `fill` nennen nur ihren Selektor, bekannte Passwörter des Laufs werden in
   jeder Meldung durch `***` ersetzt (Tests mit Kanarienwert in

@@ -149,14 +149,17 @@ Fehler, weil sie sonst wörtlich ins Feld kämen.
 
 **Ablauf beim Wechsel:** Erscheint nach den Schritten `detect` statt `done`,
 entsteht das neue Passwort mit `crypto.getRandomValues`. Es steht zuerst in
-`DATEI.partial`, neu angelegt mit Rechten 0600. Scheitert schon das, etwa
-weil von einem abgebrochenen Lauf noch ein `.partial` liegt, endet der Lauf,
-bevor die App etwas ändert. Nach den Schritten des Wechsels ersetzt
+`DATEI.partial`, neu angelegt mit Rechten 0600. Scheitert schon das, endet der
+Lauf, bevor die App etwas ändert. Nach den Schritten des Wechsels ersetzt
 `DATEI.partial` die Zugangsdatei per `rename`, danach hat sie die Rechte 0600.
-Scheitert ein Schritt des Wechsels, löscht das Werkzeug `DATEI.partial`, und
-die Zugangsdatei bleibt alt. Ein Abbruch genau zwischen dem Klick in der App
-und dem `rename` ließe die App mit dem neuen und die Datei mit dem alten
-Passwort zurück; dann den Teststack neu aufsetzen.
+
+Scheitert ein Schritt des Wechsels, etwa ein `waitFor` auf eine Bestätigung
+nach dem Speichern, bleibt `DATEI.partial` stehen, und die Meldung nennt den
+Pfad: Die App kann das neue Passwort schon übernommen haben. Die Zugangsdatei
+bleibt alt. Liegt beim nächsten `login` noch ein `DATEI.partial`, stoppt das
+Werkzeug vor dem ersten Schritt der Anmeldung. Hat die App das Passwort daraus
+übernommen (anmelden lässt es sich dann nur damit), `DATEI.partial` nach
+`DATEI` verschieben, sonst löschen.
 
 Kein Passwort erscheint in einer Meldung: Schritte mit `fill` nennen nur ihren
 Selektor, und bekannte Passwörter dieses Laufs ersetzt das Werkzeug in jeder

@@ -436,3 +436,46 @@ Deno.test("Anmeldung: Config-Fehler ohne Chrome", async () => {
     }
   }
 });
+
+Deno.test("Anmeldung: scheitert ein Schritt nach dem Speichern, bleibt das neue Passwort in .partial", async () => {
+  const site = serveLogin(CANARY);
+  const config = loginConfig(site.origin) as unknown as Record<string, unknown> & {
+    login: { passwordChange: { steps: unknown[] } };
+  };
+  // Die App übernimmt das Passwort beim Klick; die Bestätigung danach erscheint nie.
+  config.login.passwordChange.steps.push({ waitFor: "#bestaetigt" });
+  const { root } = project(config);
+  const accounts = `${root}/accounts.json`;
+  const original = JSON.stringify({ admin: { username: "admin", password: CANARY } });
+  Deno.writeTextFileSync(accounts, original);
+  try {
+    const first = await run(root, "--run");
+    assert(first.code === 1, `Exit 1 erwartet, war ${first.code}:\n${first.output}`);
+    const partial = `${accounts}.partial`;
+    const kept = JSON.parse(Deno.readTextFileSync(partial)).admin.password as string;
+    assert(kept === site.password() && kept !== CANARY, ".partial hält das Passwort der App");
+    assert((Deno.statSync(partial).mode! & 0o777) === 0o600, ".partial mit 0600");
+    assert(Deno.readTextFileSync(accounts) === original, "Zugangsdatei unverändert");
+    assert(
+      first.output.includes(`Neues Passwort in ${partial}`),
+      `Hinweis fehlt:\n${first.output}`,
+    );
+    for (const secret of [CANARY, kept]) {
+      assert(!first.output.includes(secret), `Passwort in der Ausgabe:\n${first.output}`);
+    }
+    // Nächster Lauf: stoppt am liegenden .partial und sagt, was zu tun ist.
+    const second = await run(root, "--run");
+    assert(
+      second.code === 1,
+      `zweiter Lauf Exit 1 erwartet, war ${second.code}:\n${second.output}`,
+    );
+    assert(
+      second.output.includes("von einem früheren Lauf liegt noch"),
+      `Meldung:\n${second.output}`,
+    );
+    assert(Deno.readTextFileSync(partial).includes(kept), ".partial bleibt erhalten");
+  } finally {
+    await site.close();
+    Deno.removeSync(root, { recursive: true });
+  }
+});

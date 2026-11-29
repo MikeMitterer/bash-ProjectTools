@@ -107,6 +107,13 @@ export interface Config {
   shots: Shot[];
 }
 
+/** Fehler im Lauf mit einem Hinweis, der als eigene Zeile erscheint (ohne Geheimnisse). */
+class HintedError extends Error {
+  constructor(message: string, readonly hint: string) {
+    super(message);
+  }
+}
+
 /** Fehler in der Config; die Meldung nennt Aufnahme und Schritt, wo es sie gibt. */
 export class ConfigError extends Error {}
 
@@ -715,6 +722,23 @@ function fillIn(step: Step, values: Record<string, string>): Step {
   return { ...step, value: step.value.replace(PLACEHOLDERS, (_, name) => values[name] ?? "") };
 }
 
+function exists(path: string): boolean {
+  try {
+    Deno.lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function stalePartial(partial: string, credentials: string): HintedError {
+  return new HintedError(
+    `Zugangsdatei nicht geschrieben, von einem früheren Lauf liegt noch ${partial}`,
+    `Hat die App das Passwort daraus übernommen, ${partial} nach ${credentials} verschieben; ` +
+      "sonst löschen",
+  );
+}
+
 type Accounts = Record<string, unknown>;
 
 /** Zugangsdatei lesen; Meldungen nennen nie ihren Inhalt. */
@@ -733,10 +757,15 @@ function readAccounts(path: string): Accounts {
  * Anmelden mit dem Konto aus der Zugangsdatei. Verlangt die App einen neuen Passwortwechsel,
  * steht das neue Passwort zuerst in DATEI.partial (neu angelegt, 0600); scheitert schon das,
  * ändert sich in der App nichts. Nach den Schritten des Wechsels ersetzt die Datei die alte
- * per rename, sonst wird sie gelöscht.
+ * per rename. Scheitert ein Schritt, bleibt DATEI.partial stehen und die Meldung nennt es:
+ * Die App kann das neue Passwort schon übernommen haben.
  */
 async function logIn(page: Page, config: Config, account: string): Promise<void> {
   const login = config.login!;
+  const partial = `${login.credentials}.partial`;
+  // Ein liegendes .partial kann das Passwort halten, das die App inzwischen hat: dann scheiterte
+  // schon die Anmeldung mit der Zugangsdatei. Darum vor dem ersten Schritt stoppen.
+  if (exists(partial)) throw stalePartial(partial, login.credentials);
   const accounts = readAccounts(login.credentials);
   const entry = accounts[account];
   if (
@@ -761,7 +790,6 @@ async function logIn(page: Page, config: Config, account: string): Promise<void>
     if (await detect.isVisible()) {
       const next = newPassword(login.rule);
       SECRETS.add(next);
-      const partial = `${login.credentials}.partial`;
       try {
         Deno.writeTextFileSync(
           partial,
@@ -769,6 +797,9 @@ async function logIn(page: Page, config: Config, account: string): Promise<void>
           { createNew: true, mode: 0o600 },
         );
       } catch (error) {
+        if (error instanceof Deno.errors.AlreadyExists) {
+          throw stalePartial(partial, login.credentials);
+        }
         throw new Error(`Zugangsdatei nicht geschrieben (${(error as Error).name}): ${partial}`);
       }
       try {
@@ -776,8 +807,11 @@ async function logIn(page: Page, config: Config, account: string): Promise<void>
           await runStep(page, config, fillIn(step, { ...values, newPassword: next }));
         }
       } catch (error) {
-        Deno.removeSync(partial);
-        throw error;
+        // Bleibt stehen: Die App kann das Passwort schon übernommen haben (etwa beim Klick).
+        throw new HintedError(
+          (error as Error).message.split("\n")[0],
+          `Neues Passwort in ${partial}, falls die App es übernommen hat`,
+        );
       }
       Deno.renameSync(partial, login.credentials);
     }
@@ -875,8 +909,9 @@ async function runShots(
     await page.screenshot({ path: failed }).catch(() => undefined);
     const where = error instanceof RunError ? error.where : `${current.shot}, ${current.step}`;
     const message = (error as Error).message.split("\n")[0];
+    const hint = error instanceof HintedError ? `\n  ${error.hint}` : "";
     await session.browser.close();
-    throw new RunError(where, `${message}\n  Fehlerbild: ${failed}`);
+    throw new RunError(where, `${message}${hint}\n  Fehlerbild: ${failed}`);
   }
   await session.browser.close();
 
