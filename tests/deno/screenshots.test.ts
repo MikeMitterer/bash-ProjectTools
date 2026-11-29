@@ -48,6 +48,8 @@ function serve(): { origin: string; close: () => Promise<void> } {
     if (pathname === "/health") return new Response("ok");
     if (pathname === "/console") return html("<p>x</p><script>console.error('kaputt')</script>");
     if (pathname === "/missing") return html('<img src="/nope.png">');
+    if (pathname === "/wrong-status") return html('<script>fetch("/api/data/broken")</script>');
+    if (pathname === "/api/data/broken") return new Response("kaputt", { status: 500 });
     if (pathname === "/foreign") {
       const port = new URL(request.url).port;
       return html(`<img src="http://localhost:${port}/fremd.png">`);
@@ -178,6 +180,17 @@ Deno.test("ungültige Config: Exit 1 mit Aufnahme und Schritt, ohne Chrome", asy
       { ...base("http://127.0.0.1:9", [{ name: "a.png", steps: [] }]), outputDir: "../draussen" },
       "outputDir: liegt außerhalb des Projekt-Roots",
     ],
+    ...([
+      [
+        { status: 404, url: "/x", method: "GET" },
+        "expectedErrors 1: unbekannter Schlüssel „method“",
+      ],
+      [{ status: 302, url: "/x" }, "expectedErrors 1, status: ganze Zahl von 400 bis 599 erwartet"],
+      [{ status: 404 }, "expectedErrors 1, url: Text erwartet"],
+    ] as [unknown, string][]).map(([entry, message]): [Record<string, unknown>, string] => [
+      base("http://127.0.0.1:9", [{ name: "a.png", steps: [] }], { expectedErrors: [entry] }),
+      message,
+    ]),
   ];
   for (const [config, message] of cases) {
     const { root } = project(config);
@@ -199,15 +212,18 @@ Deno.test("fail-closed: Fehler im Lauf lassen den Zielordner unverändert und le
       "Schritt 2 (waitFor",
     ],
     [[{ name: "a.png", steps: [{ goto: "/console" }] }], "Konsolenfehler: kaputt"],
-    [[{ name: "a.png", steps: [{ goto: "/missing" }] }], "HTTP 404"],
+    [[{ name: "a.png", steps: [{ goto: "/missing" }] }], "HTTP 404: "],
+    // Adresse passt auf einen Eintrag, der Status nicht.
+    [[{ name: "a.png", steps: [{ goto: "/wrong-status" }] }], "HTTP 500: "],
     [[{ name: "a.png", steps: [{ goto: "/foreign" }] }], "Anfrage an fremde Herkunft"],
   ];
   try {
     for (const [shots, message] of cases) {
+      // Erwartete Fehlerantworten ändern nichts an anderen Fehlern.
       const { root, out } = project(base(site.origin, [
         { name: "ok.png", steps: [{ goto: "/" }] },
         ...shots,
-      ] as unknown[]));
+      ] as unknown[], { expectedErrors: [{ status: 404, url: "/api/data/*" }] }));
       Deno.writeTextFileSync(`${out}/ok.png`, "alt");
       try {
         const { output, code } = await run(root, "--run");
@@ -263,7 +279,9 @@ Deno.test("Rechte: schreiben nur in Arbeits- und Zielordner", async () => {
 
 /**
  * Testseite mit Anmeldung: ein Konto, das beim ersten Anmelden ein neues Passwort verlangt.
- * Formulare ohne Skript; die Sitzung steht in einem Cookie. password() nennt den Stand.
+ * Formulare ohne Skript; die Sitzung steht in einem Cookie. password() nennt den Stand. Wie
+ * StockPortfolio fragt die Seite vor der Anmeldung die Sitzung ab (401) und das Dashboard
+ * eines frischen Kontos seine Daten (404).
  */
 function serveLogin(start: string) {
   let password = start;
@@ -296,13 +314,21 @@ function serveLogin(start: string) {
           "<button>Save password</button></form>",
       );
     }
+    if (pathname === "/api/auth/session") {
+      return new Response(null, { status: session === "ok" ? 204 : 401 });
+    }
     if (pathname === "/" && session === "ok") {
-      return page('<main class="dash"><h1>Dashboard</h1></main>');
+      return page(
+        '<main class="dash"><h1>Dashboard</h1></main><script>const id = crypto.randomUUID();' +
+          "for (const path of [`allowlist/${id}`, `snapshots/${id}`, 'settings/current']) " +
+          "fetch(`/api/data/${path}`);</script>",
+      );
     }
     if (pathname === "/") {
       return page(
         '<form id="login" method="post" action="/login"><input name="u" type="text">' +
-          '<input name="p" type="password"><button type="submit">Sign in</button></form>',
+          '<input name="p" type="password"><button type="submit">Sign in</button></form>' +
+          '<script>fetch("/api/auth/session")</script>',
       );
     }
     return new Response("nicht da", { status: 404 });
@@ -314,11 +340,20 @@ function serveLogin(start: string) {
   };
 }
 
+/** Erwartete Fehlerantworten wie bei StockPortfolio (T-115). */
+const EXPECTED_ERRORS = [
+  { status: 401, url: "/api/auth/session" },
+  { status: 404, url: "/api/data/allowlist/*" },
+  { status: 404, url: "/api/data/snapshots/*" },
+  { status: 404, url: "/api/data/settings/current" },
+];
+
 function loginConfig(origin: string) {
   return base(origin, [
     { name: "login.png", steps: [{ goto: "/" }, { waitFor: "#login" }] },
     { name: "dash.png", steps: [{ login: "admin" }, { waitFor: "main.dash" }] },
   ], {
+    expectedErrors: EXPECTED_ERRORS,
     login: {
       credentials: "accounts.json",
       steps: [

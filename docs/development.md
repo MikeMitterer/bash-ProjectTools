@@ -176,7 +176,8 @@ Was die Suiten besonders prüfen:
   wie im Einsatz gegen eine lokale Testseite auf `127.0.0.1` (darum
   `--allow-net=127.0.0.1` in `make test-deno`): Aufnahmen bei offener
   SSE-Verbindung, Doctor, ungültige Configs, Fehler im Lauf mit unverändertem
-  Zielordner und die Schreibrechte. Chrome startet dabei echt und sichtbar; ohne
+  Zielordner, erwartete Fehlerantworten (401 vor, 404 nach der Anmeldung) und
+  die Schreibrechte. Chrome startet dabei echt und sichtbar; ohne
   Google Chrome (oder `CHROME_PATH`) scheitern diese Tests.
   **`tests/bash/screenshots.test.sh`** prüft Hilfe, Optionen, Config-Suche und
   die Beispiel-Config.
