@@ -1,0 +1,73 @@
+# Sicherheitsprofil
+
+Was in diesem Projekt schutzwürdig ist und welche Grundsatzentscheidungen
+gelten. Ein Konzeptticket, das den Aufbau der App berührt, prüft und ergänzt
+es. Bei jedem Code-Ticket prüfen Implementer und Reviewer den Diff dagegen
+(Guard `security`, Bericht ist Pflicht).
+Leere Abschnitte heißen „noch nicht entschieden“; „keine“ ist eine Entscheidung.
+
+Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
+`screenshots` und, was die Projektregeln in `AGENTS.md` für `docs-check` und
+`publish` festhalten; die übrigen Werkzeuge sind noch nicht durchgesehen.
+
+## Sensible Daten
+
+- **Zugangsdatei von `screenshots`:** Konten einer Testinstanz
+  (`{ "konto": { "username", "password" } }`), die das Werkzeug beim Schritt
+  `login` liest und bei einem erzwungenen Passwortwechsel neu schreibt.
+- **Zugangsdaten für Registries (PyPI, npm):** Sie liest ProjectTools nicht
+  selbst; twine bzw. npm lesen sie (`publish`, `npm-publish`).
+- **Dateien mit Zugangsdaten in geprüften Projekten:** `docs-check` liest sie
+  nie.
+
+## Speicherorte
+
+- Die Zugangsdatei liegt, wo das Projekt oder sein Teststack sie ablegt;
+  `screenshots` schreibt sie nur über `DATEI.partial` (neu angelegt, 0600) und
+  `rename`, danach hat sie die Rechte 0600. Scheitert ein Schritt des Wechsels,
+  bleibt `DATEI.partial` (0600) mit dem neuen Passwort neben der Zugangsdatei
+  stehen, bis der Mensch es verschiebt oder löscht; die Meldung nennt nur den Pfad.
+- Kein Passwort steht in Ausgabe, Fehlermeldung oder Dateinamen: Schritte mit
+  `fill` nennen nur ihren Selektor, bekannte Passwörter des Laufs werden in
+  jeder Meldung durch `***` ersetzt (Tests mit Kanarienwert in
+  `tests/deno/screenshots.test.ts`).
+- Fehlerbilder und das Browserprofil von `screenshots` liegen im Arbeitsordner
+  unter `TMPDIR`; nach einem Fehler bleibt er stehen und kann Seiteninhalte der
+  Testinstanz zeigen.
+
+## Geheimnisse
+
+- ProjectTools führt keine eigenen Schlüssel oder Tokens.
+- `screenshots` startet Deno mit einer festen, kleinen Umgebung (`HOME`,
+  `PATH`, `TERM`, `NO_COLOR`, `CLI_THEME`, `XDG_CONFIG_HOME`, `DENO_DIR`,
+  `CHROME_PATH`, `LANG`, dazu `TMPDIR`): `playwright-core` liest die ganze
+  Umgebung, Tokens der Shell sieht der Lauf so nicht.
+
+## Anmeldung
+
+Die Werkzeuge haben keine eigenen Benutzer oder Sitzungen. `screenshots`
+meldet sich nur an Apps an, deren Config einen Abschnitt `login` hat, und nur
+an Testinstanzen mit künstlichen Konten (Regel `testinstanzen`). Ein neues
+Passwort entsteht mit `crypto.getRandomValues` nach `login.passwordRule`.
+
+## Zugriffe von außen
+
+- **Configs der Projekte:** Die `.<werkzeug>.conf.sh` sind Bash-Snippets, die
+  das Werkzeug sourct; sie kommen aus dem eigenen Projekt-Repo.
+  `.screenshots.conf.json` wird nur als JSON gelesen, nie ausgeführt;
+  `outputDir` muss im Projekt-Root liegen.
+- **Netz von `screenshots`:** Deno darf nur Host und Port der Basisadresse
+  erreichen (Health- und Doctor-Abfrage). Die Seiten lädt Chrome; Anfragen an
+  andere Herkünfte als `baseUrl` und `allowedOrigins` bricht das Routing ab,
+  und der Lauf scheitert.
+
+## Ausführung
+
+- `screenshots` startet nur Chrome (der ermittelte Pfad) und `clitheme`
+  (`--allow-run`), schreibt nur in Arbeitsordner, Zielordner und mit Anmeldung
+  in Zugangsdatei und `DATEI.partial` (`--allow-write`, Test in
+  `tests/deno/screenshots.test.ts`). Jeder Fehler in Config oder Lauf endet mit
+  Exit-Code 1.
+- Die Deno-Prüfung von `docs-check` (`docs-check.ts`) startet nur `git` und
+  `clitheme`, ohne Netz; die Befehle aus `SKILLS` ruft `docs-check.sh` selbst auf.
+- Für die übrigen Werkzeuge noch nicht erhoben.

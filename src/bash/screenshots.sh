@@ -14,7 +14,8 @@
 # Voraussetzung: Deno 2, clitheme ab 0.14.0, Google Chrome (oder CHROME_PATH).
 #
 # Die Aufnahme macht src/deno/screenshots.ts. Dieses Skript prüft vorher die Config
-# (--plan) und setzt daraus die Deno-Rechte: schreiben nur in Arbeits- und Zielordner,
+# (--plan) und setzt daraus die Deno-Rechte: schreiben nur in Arbeits- und Zielordner
+# (mit Anmeldung dazu Zugangsdatei und DATEI.partial),
 # Netz nur zur Basisadresse, starten nur Chrome und clitheme. Deno sieht nur eine feste,
 # kleine Umgebung (SCREENSHOTS_ENV), weil playwright-core die ganze Umgebung liest.
 #
@@ -27,6 +28,7 @@
 #   -r | --run           Alle Aufnahmen der Config machen
 #   -d | --doctor        Chrome, Hauptmonitor und Adressen prüfen, ohne Aufnahme
 #   -c | --config DATEI  Andere Config (Default: .screenshots.conf.json)
+#        --credentials DATEI  Zugangsdatei statt login.credentials der Config
 #   -e | --example       Beispiel-Config auf stdout ausgeben
 #   -v | --verbose       Jeden Schritt und die Deno-Rechte zeigen
 #   -h | --help          Diese Hilfe anzeigen
@@ -76,6 +78,7 @@ usage() {
     usageLine "-r | --run          " "Alle Aufnahmen der Config machen; Zielordner nur bei vollem Erfolg"
     usageLine "-d | --doctor       " "Chrome, Hauptmonitor und Adressen prüfen, ohne Aufnahme"
     usageLine "-c | --config DATEI " "Alternative Config-Datei (Default: ${CONFIG_DISPLAY})"
+    usageLine "     --credentials DATEI" "Zugangsdatei für die Anmeldung statt login.credentials"
     usageLine "-e | --example      " "Gültige Beispiel-Config auf stdout ausgeben (umleitbar)"
     usageLine "-v | --verbose      " "Jeden Schritt und die Deno-Rechte zeigen"
     usageLine "-h | --help         " "Diese Hilfe anzeigen"
@@ -84,6 +87,7 @@ usage() {
     printThemeValue "Vorab prüfen" "${APPNAME} --doctor"
     printThemeValue "Bilder aufnehmen" "${APPNAME} --run"
     printThemeValue "Andere Config" "${APPNAME} --run --config docs/.screenshots.conf.json"
+    printThemeValue "Andere Zugänge" "${APPNAME} --run --credentials /tmp/stack/demo-accounts.json"
     echo
 }
 
@@ -131,32 +135,36 @@ requireDeno() {
     readonly CLITHEME_MAP
 }
 
-# Prüft die Config (nur lesen) und setzt OUTPUT_DIR, NET_HOST und CHROME aus --plan.
+# Prüft die Config (nur lesen) und setzt OUTPUT_DIR, NET_HOST, CHROME und mit Anmeldung
+# CREDENTIALS aus --plan.
 #
 # Params:
-#   $1 - Config-Datei
+#   $@ - Argumente für --plan (--config DATEI, optional --credentials DATEI)
 readPlan() {
     local plan key value
+    CREDENTIALS=""
     plan="$(deno run --quiet --no-prompt --import-map="${CLITHEME_MAP}" --allow-read --allow-env=CHROME_PATH \
-        "${SCREENSHOTS_TS}" --plan --config "$1")" || exit 1
+        "${SCREENSHOTS_TS}" --plan "$@")" || exit 1
     while IFS=$'\t' read -r key value; do
         case "${key}" in
             output) OUTPUT_DIR="${value}" ;;
             net) NET_HOST="${value}" ;;
             chrome) CHROME="${value}" ;;
+            credentials) CREDENTIALS="${value}" ;;
         esac
     done <<< "${plan}"
-    readonly OUTPUT_DIR NET_HOST CHROME
+    readonly OUTPUT_DIR NET_HOST CHROME CREDENTIALS
 }
 
 # Startet screenshots.ts mit den Rechten aus readPlan in fester Umgebung.
 #
 # Params:
 #   $1 - Modus (--run oder --doctor)
-#   $2 - Config-Datei
-#   $3 - "verbose" für --verbose
+#   $2 - "verbose" für --verbose
+#   $@ - danach die Argumente für Config und Zugangsdatei wie bei readPlan
 runDeno() {
-    local mode="$1" config="$2" verbose="$3" name
+    local mode="$1" verbose="$2" name
+    shift 2
     local environment=("TMPDIR=${WORKDIR}")
     for name in "${SCREENSHOTS_ENV[@]}"; do
         [[ -n "${!name+x}" ]] && environment+=("${name}=${!name}")
@@ -167,10 +175,10 @@ runDeno() {
         --allow-env
         "--allow-sys=homedir,osRelease,cpus"
         "--allow-run=${CHROME},clitheme"
-        "--allow-write=${WORKDIR},${OUTPUT_DIR}"
+        "--allow-write=${WORKDIR},${OUTPUT_DIR}${CREDENTIALS:+,${CREDENTIALS},${CREDENTIALS}.partial}"
         "--allow-net=${NET_HOST}"
     )
-    local args=("${mode}" --config "${config}" --workdir "${WORKDIR}")
+    local args=("${mode}" "$@" --workdir "${WORKDIR}")
     if [[ "${verbose}" == "verbose" ]]; then
         args+=(--verbose)
         printThemeHeading "Deno-Rechte"
@@ -192,6 +200,7 @@ if [[ $# -eq 0 ]]; then usage; exit 0; fi
 
 MODE=""
 CONFIG_FILE="${CONFIG_DISPLAY}"
+CREDENTIALS_FILE=""
 VERBOSE=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -200,6 +209,9 @@ while [[ $# -gt 0 ]]; do
         -c|--config)
             if [[ -z "${2:-}" ]]; then printThemeStatus "✗" "--config braucht eine Datei" ERR >&2; exit 1; fi
             CONFIG_FILE="$2"; shift ;;
+        --credentials)
+            if [[ -z "${2:-}" ]]; then printThemeStatus "✗" "--credentials braucht eine Datei" ERR >&2; exit 1; fi
+            CREDENTIALS_FILE="$2"; shift ;;
         -e|--example) printConfigExample; exit 0 ;;
         -v|--verbose) VERBOSE="verbose" ;;
         -h|--help) usage; exit 0 ;;
@@ -216,8 +228,11 @@ if [[ ! -f "${CONFIG_FILE}" ]]; then
 fi
 
 requireDeno
-readPlan "${CONFIG_FILE}"
+PLAN_ARGS=(--config "${CONFIG_FILE}")
+[[ -n "${CREDENTIALS_FILE}" ]] && PLAN_ARGS+=(--credentials "${CREDENTIALS_FILE}")
+readonly PLAN_ARGS
+readPlan "${PLAN_ARGS[@]}"
 WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/screenshots.XXXXXX")"
 WORKDIR="$(cd "${WORKDIR}" && pwd -P)"
 readonly WORKDIR
-runDeno "${MODE}" "${CONFIG_FILE}" "${VERBOSE}"
+runDeno "${MODE}" "${VERBOSE}" "${PLAN_ARGS[@]}"
