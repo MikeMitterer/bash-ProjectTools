@@ -198,11 +198,13 @@ hints: ## Links, Installation und Tipps für die tägliche Arbeit
 # Nach Konzept DevTools T-43: ProjectTools für den User, editierbar aus dieser
 # Arbeitskopie; die Befehle zeigen auf src/, --force ersetzt eine Installation per
 # Release-Tag. Über devtools exec kommt BashLib mit rechnerlokaler Zuordnung aus
-# dem lokalen Repo, sonst von GitHub. Braucht weder setup noch BashLib. Neue
-# Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
+# dem lokalen Repo, sonst von GitHub. Braucht weder setup noch BashLib. pipx läuft
+# mit --quiet, seine Meldungen stehen nur bei einem Fehler da (makefile-conventions).
+# Neue Befehle legt pipx nur beim Installieren an; danach erneut aufrufen.
 .PHONY: install
 install: require-main-checkout install-starter ## Diese Arbeitskopie überall nutzbar machen; Änderungen wirken sofort
-	@$(DEV_TOOLS) exec -- pipx install --force -e "$${WORKSPACE}"
+	@$(DEV_TOOLS) exec -- pipx install --force --quiet --editable "$${WORKSPACE}"
+	@$(STATUS); status ✓ "$(PACKAGE) aus $${WORKSPACE}" OK
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim
 # Aufräumen und hinterließe eine kaputte Installation. Ohne Git nichts zu prüfen.
@@ -221,11 +223,13 @@ install-starter:
 	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
 	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
 
-# Gegenstück zu install; ohne Installation sagt es das, ohne Fehler.
+# Gegenstück zu install; ohne Installation sagt es das, ohne Fehler. pipx mit --quiet
+# wie bei install; scheitert es, bleibt seine Meldung, und make endet mit Fehler.
 .PHONY: uninstall
 uninstall: ## ProjectTools vom Rechner entfernen (Gegenstück zu install)
 	@$(STATUS); command -v pipx >/dev/null || { status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
-	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
+	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then \
+		pipx uninstall --quiet '$(PACKAGE)' && status ✓ "$(PACKAGE) entfernt" OK; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
 # Setzt den Checkout zurück: Einrichtung (.venv, .tools), Paket-Builds und Caches;
