@@ -7,7 +7,8 @@ Release-Tag aus, etwa für `make hints`. Ein Makefile setzt die Werte in seine
 Hinweise, ohne die Ableitung selbst zu kennen. Jede Ausgabe enthält nur
 erlaubte Zeichen, auch der Ersatz, wenn ein Wert fehlt.
 
-Voraussetzung: Git, BashLib und clitheme ab 0.14.0 im `PATH`, wie für die übrigen Bash-Skripte. Als
+Voraussetzung: Git und clitheme ab 0.14.0 im `PATH`; BashLib braucht es nicht. Fehlt
+clitheme, bricht es mit Exit-Code 1 ab und nennt den Installationsbefehl. Als
 pipx-Paket installiert heißt der Befehl `repo-info`
 (siehe [README](../../README.de.md#schnellstart)).
 

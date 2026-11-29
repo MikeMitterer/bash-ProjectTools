@@ -13,7 +13,7 @@
 #                zaehlen nicht.
 # Fehlt der Wert, steht ein lesbarer Ersatz da, und der Exit-Code ist 1.
 #
-# BashLib ist Voraussetzung; die Hilfe steht im Theme von clitheme.
+# clitheme ist Voraussetzung; die Hilfe steht in dessen Theme.
 #
 # Verwendung:
 #   repo-info.sh --url | --release-tag
@@ -26,11 +26,17 @@
 
 set -euo pipefail
 
-# BashLib: ein gesetztes BASH_LIBS geht vor, sonst bashlib-path (BashLib per pipx)
-BASH_LIBS="${BASH_LIBS:-$(bashlib-path 2>/dev/null || true)}"
-
-# tools.lib.sh bindet cli.lib.sh mit dem Theme von clitheme ein (usageLine).
-if [[ "${__TOOLS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/tools.lib.sh"; fi
+# Ausgabe im Theme von clitheme: cli.lib.sh von CLITheme (printThemeStatus, printThemeValue,
+# usageLine, …), ein gesetztes CLI_LIBS geht vor, sonst clilib-path (clitheme per pipx).
+# BashLib braucht das Skript nicht. Fehlt CLITheme, Abbruch mit Installationsbefehl.
+CLI_LIBS="${CLI_LIBS:-$(clilib-path 2>/dev/null || true)}"
+if [[ ! -r "${CLI_LIBS}/cli.lib.sh" ]]; then
+    printf '  ✗ CLITheme fehlt: keine cli.lib.sh unter CLI_LIBS oder clilib-path\n       %s\n' \
+        "pipx install git+https://github.com/MikeMitterer/python-clitheme.git" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null  # liegt in CLITheme
+if [[ "${__CLITHEME_CLI_LIB__:=""}" == "" ]]; then . "${CLI_LIBS}/cli.lib.sh"; fi
 
 # Als pipx-Befehl setzt projecttools.cli den Befehlsnamen; Kinder erben ihn nicht.
 APPNAME="${PROJECTTOOLS_APPNAME:-$(basename "$0")}"
