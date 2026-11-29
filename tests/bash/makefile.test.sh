@@ -650,7 +650,8 @@ testTagPatchVerknuepftDieSchritte() {
 # es scheitern; mit STUB_BASHLIB legt exec statt dessen .venv/bin/bashlib-path an,
 # das STUB_BASHLIB ausgibt (wie pip mit BashLib, ohne Netz); tstamp reicht es an
 # das installierte devtools weiter (schreibt nur den Stempel); pipx gibt bei list
-# PIPX_LIST aus und endet mit PIPX_RC.
+# PIPX_LIST aus und endet mit PIPX_RC. Wie das echte (1.19) meldet pipx Fortschritt
+# und Ergebnis auf stderr, mit --quiet nichts; seine Fehlermeldung steht immer da.
 makeToolStubs() {
     local -r bin="$1" log="$2"
     local real
@@ -678,8 +679,10 @@ STUB
     cat > "${bin}/pipx" <<STUB
 #!/bin/sh
 echo "pipx \$*" >> "${log}"
-[ "\$1" = list ] && printf '%s\\n' "\${PIPX_LIST:-}"
-exit "\${PIPX_RC:-0}"
+[ "\$1" = list ] && { printf '%s\\n' "\${PIPX_LIST:-}"; exit 0; }
+[ -z "\${PIPX_RC:-}" ] || { echo "pipx kaputt" >&2; exit "\${PIPX_RC}"; }
+case " \$* " in *" --quiet "*) ;; *) { echo "creating virtual environment..."; echo "done! These apps are now available"; } >&2 ;; esac
+exit 0
 STUB
     chmod +x "${bin}/devtools" "${bin}/pipx"
 }
@@ -727,8 +730,13 @@ testInstallUndUninstall() {
     MAKE_ENV=(BASH_LIBS=)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
     assertEquals "0" "${rc}" "install: Exit 0 ohne setup und ohne BashLib"
-    assertEquals "yes" "$(grep -qx "pipx install --force -e ${project}" "${log}" && echo yes)" \
-        "install: pipx install --force -e <Arbeitskopie>"
+    assertEquals "yes" "$(grep -qx "pipx install --force --quiet --editable ${project}" "${log}" && echo yes)" \
+        "install: pipx install --force --quiet --editable <Arbeitskopie>"
+    assertOutputContains "✓ mmit-projecttools aus ${project}" "install: Statuszeile nennt Paket und Arbeitskopie"
+    assertEquals "no" "$([[ "${output}" == *"These apps"* ]] && echo yes || echo no)" \
+        "install: keine Meldungen von pipx, auch nicht von stderr"
+    assertEquals "no" "$([[ "${output}" == *"creating virtual environment"* ]] && echo yes || echo no)" \
+        "install: kein Fortschritt von pipx"
     assertEquals "yes" "$(grep -q '^devtools --project exec -- pipx install' "${log}" && echo yes)" \
         "install: ueber devtools --project exec (Zuordnung)"
     assertEquals "no" "$([[ -e "${project}/.venv/.installed" ]] && echo yes || echo no)" "install: kein setup"
@@ -737,6 +745,9 @@ testInstallUndUninstall() {
     MAKE_ENV=(BASH_LIBS= PIPX_RC=3)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake install
     assertFailed "install: Exit ungleich 0, wenn pipx scheitert"
+    assertOutputContains "pipx kaputt" "install: Meldung von pipx trotz --quiet, wenn es scheitert"
+    assertEquals "no" "$([[ "${output}" == *"✓ mmit-projecttools aus"* ]] && echo yes || echo no)" \
+        "install: keine Erfolgszeile, wenn pipx scheitert"
 
     : > "${log}"
     command rm -f -- "${bin}/devtools"
@@ -783,8 +794,17 @@ testInstallUndUninstall() {
     : > "${log}"
     MAKE_ENV=(BASH_LIBS= "PIPX_LIST=mmit-projecttools 0.8.0")
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall
-    assertEquals "yes" "$(grep -qx 'pipx uninstall mmit-projecttools' "${log}" && echo yes)" \
-        "uninstall: pipx uninstall mmit-projecttools"
+    assertEquals "yes" "$(grep -qx 'pipx uninstall --quiet mmit-projecttools' "${log}" && echo yes)" \
+        "uninstall: pipx uninstall --quiet mmit-projecttools"
+    assertOutputContains "✓ mmit-projecttools entfernt" "uninstall: Statuszeile"
+    assertEquals "no" "$([[ "${output}" == *"These apps"* ]] && echo yes || echo no)" \
+        "uninstall: keine Meldungen von pipx"
+    MAKE_ENV=(BASH_LIBS= "PIPX_LIST=mmit-projecttools 0.8.0" PIPX_RC=3)
+    MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall
+    assertFailed "uninstall: Exit ungleich 0, wenn pipx scheitert"
+    assertOutputContains "pipx kaputt" "uninstall: Meldung von pipx trotz --quiet, wenn es scheitert"
+    assertEquals "no" "$([[ "${output}" == *"entfernt"* ]] && echo yes || echo no)" \
+        "uninstall: keine Erfolgszeile, wenn pipx scheitert"
     : > "${log}"
     MAKE_ENV=(BASH_LIBS= PIPX_LIST=)
     MAKE_PATH="${bin}:${bash_dir}:/usr/bin:/bin" runMake uninstall
