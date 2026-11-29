@@ -9,6 +9,8 @@ node_modules/
 # Lokale Bibliotheken (Symlinks, make setup) und Entwicklungs-venv
 .libs/
 .venv/
+# Werkzeuge aus .dev-tools.conf.sh (make setup, devtools --project install) samt pipx-Logs
+/.tools/
 /_tickets/
 /.worktrees/
 

@@ -4,9 +4,9 @@ Bleibt unter älterem Python importierbar: py-run.py meldet damit einen zu alten
 Interpreter (tests/python/test_runner_minimum_python.py).
 
 Farben und Abstände kommen von clitheme (`clitheme export --json`, CLI_THEME
-wählt das Theme), wie bei BashLib cli.lib.sh für Bash und make.lib.sh für
-Makefiles. Eine Zeile sieht aus wie themeLine/usageLine aus BashLib, eine
-Überschrift wie printThemeHeading. clitheme ist Voraussetzung; ohne clitheme
+wählt das Theme), wie bei cli.lib.sh und make.lib.sh von CLITheme für Bash
+und Makefiles. Eine Zeile sieht aus wie themeLine/usageLine aus cli.lib.sh,
+eine Überschrift wie printThemeHeading. clitheme ist Voraussetzung; ohne clitheme
 endet das Werkzeug mit einer Meldung.
 """
 
