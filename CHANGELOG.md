@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.19.0+261129.2205.8b376 — 2026-11-29
+
+screenshots lässt erwartete Fehlerantworten einer App zu (expectedErrors)
+
+### Features
+
+- erwartete Fehlerantworten mit expectedErrors zulassen (T-115) (`63f3db4`)
+
 ## v0.18.0+261129.1944.1c4ee — 2026-11-29
 
 dev-ports liest die Vite-Konfiguration aus --config des Aufrufs
