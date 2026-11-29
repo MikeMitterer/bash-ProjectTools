@@ -10,7 +10,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 - Projektbezogene Dev-Scripts, die über mehrere Projekte geteilt werden
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
 - **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
-  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
+  `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `screenshots`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno)
   stehen nur in `pyproject.toml`; die Befehle sind Bash-Starter unter `bin/` (`script-files`,
   ohne Python-Starter), ihr Python-Teil in `src/python/projecttools/cli.py`.
   Tests: `.venv/bin/python -m pytest tests/python/test_package.py`
@@ -54,6 +54,13 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   `src/deno/clitheme-map.ts`). Tests:
   `deno test --allow-read --allow-write --allow-run=git,deno,clitheme --allow-env=TERM tests/deno/docs-check.test.ts`
   und `tests/bash/docs-check.test.sh --run`
+- `src/bash/screenshots.sh` — Anleitungsbilder einer laufenden App nach `.screenshots.conf.json`
+  aufnehmen (JSON, Format in [docs/tools/screenshots.md](docs/tools/screenshots.md#format-screenshotsconfjson)).
+  Die Aufnahme liegt in `src/deno/screenshots.ts` (npm:playwright-core, sichtbares Chrome);
+  der Einstieg setzt die Deno-Rechte aus `--plan` der Config, Ausgabe über `@mmit/clitheme`.
+  Tests mit echtem Chrome gegen 127.0.0.1:
+  `deno test --allow-read --allow-write --allow-run=bash,deno --allow-net=127.0.0.1 tests/deno/screenshots.test.ts`
+  und `tests/bash/screenshots.test.sh --run`
 - `src/python/projecttools/publish.py` — Paket nach PyPI, TestPyPI oder npm hochladen; vor
   PyPI und npm die Release-Regel (sauber, Release-Tag der Version auf HEAD, Tag in origin),
   git-Abfragen in `git_access/release.py`. Liest keine Zugangsdaten: twine aus der `.venv`

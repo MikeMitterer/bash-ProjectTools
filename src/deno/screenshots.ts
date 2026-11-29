@@ -220,7 +220,12 @@ export function loadConfig(file: string): Config {
   }
   let healthUrl: URL | undefined;
   if (raw.healthUrl !== undefined) {
-    healthUrl = new URL(text(raw.healthUrl, "healthUrl"), baseUrl);
+    try {
+      healthUrl = new URL(text(raw.healthUrl, "healthUrl"), baseUrl);
+    } catch (error) {
+      if (error instanceof ConfigError) throw error;
+      throw new ConfigError("healthUrl: keine gültige Adresse");
+    }
     if (healthUrl.origin !== baseUrl.origin) {
       throw new ConfigError("healthUrl: muss auf derselben Herkunft wie baseUrl liegen");
     }
@@ -402,15 +407,15 @@ interface Screen {
   label: string;
   left: number;
   top: number;
-  width: number;
-  height: number;
   detected: boolean;
 }
 
 /**
  * Hauptmonitor über getScreenDetails (Freigabe window-management für genau diesen Kontext,
  * wie StockPortfolio live-sync-smoke.mjs); ohne die Freigabe wartet die Abfrage endlos,
- * darum nach 5 s window.screen.
+ * darum nach 5 s window.screen. Keine Größe: Mit gesetztem viewport bildet Playwright für den
+ * Bildschirm des Fensters Größe und Lage nach (Breite und Höhe des viewports, Lage 0, 0). Die
+ * Lage stimmt trotzdem, denn der Hauptmonitor beginnt bei 0, 0, und das Fenster startet dort.
  */
 async function primaryScreen(page: Page): Promise<Screen> {
   const session = await page.context().newCDPSession(page);
@@ -437,8 +442,6 @@ async function primaryScreen(page: Page): Promise<Screen> {
         label: String(screen.label || "Hauptmonitor"),
         left: screen.availLeft,
         top: screen.availTop,
-        width: screen.width,
-        height: screen.height,
         detected: true,
       };
     } catch {
@@ -446,8 +449,6 @@ async function primaryScreen(page: Page): Promise<Screen> {
         label: "Bildschirm des Fensters",
         left: 0,
         top: 0,
-        width: globalThis.screen.width,
-        height: globalThis.screen.height,
         detected: false,
       };
     }
@@ -663,7 +664,7 @@ async function doctor(config: Config, chrome: string, out: Out): Promise<boolean
     const { screen } = session;
     out.ok(`Chrome startet: ${session.browser.version()}`);
     if (screen.detected) {
-      out.ok(`Hauptmonitor: ${screen.label}, ${screen.width}×${screen.height}`);
+      out.ok(`Hauptmonitor: ${screen.label}`);
     } else {
       out.fail(`Hauptmonitor nicht ermittelt (getScreenDetails), genommen: ${screen.label}`);
       healthy = false;

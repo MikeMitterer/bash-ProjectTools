@@ -145,6 +145,8 @@ Deno.test("Doctor: meldet Chrome, Hauptmonitor und Adressen; Exit 1 ohne erreich
     for (const text of ["Chrome startet", "Hauptmonitor:", "Basisadresse", "Health-Adresse"]) {
       assert(ok.output.includes(text), `Doctor nennt „${text}“:\n${ok.output}`);
     }
+    // Die Größe des Monitors bildet Playwright nach dem viewport nach; sie steht nicht da.
+    assert(!/Hauptmonitor:.*×/.test(ok.output), `Hauptmonitor ohne Größe:\n${ok.output}`);
   } finally {
     await site.close();
   }
@@ -164,6 +166,10 @@ Deno.test("ungültige Config: Exit 1 mit Aufnahme und Schritt, ohne Chrome", asy
       "Aufnahme 1 (a.png), Schritt 2: unbekannter Schritt „hover“",
     ],
     [base("http://127.0.0.1:9", [{ steps: [] }]), "Aufnahme 1, name: Text erwartet"],
+    [
+      { ...base("http://127.0.0.1:9", [{ name: "a.png", steps: [] }]), healthUrl: "http://[" },
+      "healthUrl: keine gültige Adresse",
+    ],
     [
       { ...base("http://127.0.0.1:9", [{ name: "a.png", steps: [] }]), outputDir: "fehlt" },
       "outputDir: Zielordner fehlt: fehlt",
