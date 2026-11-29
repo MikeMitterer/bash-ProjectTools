@@ -2,6 +2,18 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.18.0+261129.1944.1c4ee — 2026-11-29
+
+dev-ports liest die Vite-Konfiguration aus --config des Aufrufs
+
+### Features
+
+- Vite-Konfiguration aus --config des Aufrufs lesen (T-114) (`ec29b5c`)
+
+### Documentation
+
+- python-package.md und development.md quittiert, ohne Versions- oder Befehlsänderung (T-114) (`3133b13`)
+
 ## v0.17.0+261129.1932.0df94 — 2026-11-29
 
 Screenshot-Werkzeug screenshots samt Anmeldung, changelog über cli\_theme
