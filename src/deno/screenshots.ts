@@ -21,13 +21,15 @@
  *   --doctor          Ohne Aufnahme prüfen: Chrome startet, Hauptmonitor, Fensterlage,
  *                     Basis- und Health-Adresse antworten
  *   --config DATEI    Config (JSON); ihr Ordner ist der Projekt-Root
+ *   --credentials DATEI  Zugangsdatei statt login.credentials der Config
  *   --workdir DIR     Arbeitsordner für Browserprofil, Zwischenbilder und Fehlerbilder
  *   --verbose         Jeden Schritt melden
  *
  * Rechte (gemessen mit Deno 2.9, playwright-core 1.63, Chrome 158; T-112 r-1):
  *   --allow-run       nur Chrome und clitheme (Theme der Ausgabe)
- *   --allow-write     nur Arbeitsordner und Zielordner; TMPDIR zeigt auf den Arbeitsordner,
- *                     dort legt Playwright Profil und Zwischendateien ab
+ *   --allow-write     nur Arbeitsordner und Zielordner, mit Anmeldung dazu die Zugangsdatei
+ *                     und DATEI.partial; TMPDIR zeigt auf den Arbeitsordner, dort legt
+ *                     Playwright Profil und Zwischendateien ab
  *   --allow-net       nur Host und Port der Basisadresse (Health- und Doctor-Abfrage); Chrome
  *                     selbst hängt über eine Pipe am Prozess, nicht über das Netz
  *   --allow-env       ohne Liste: playwright-core liest beim Import die ganze Umgebung
@@ -61,13 +63,31 @@ export type Step =
   | { goto: string }
   | { click: string }
   | { fill: string; value: string }
-  | { waitFor: string };
+  | { waitFor: string }
+  | { submit: string }
+  | { login: string };
 
 export interface Shot {
   name: string;
   steps: Step[];
   element?: string;
   fullPage?: boolean;
+}
+
+/** Klassen von Zeichen, aus denen ein neues Passwort mindestens je eines enthält. */
+export type CharClass = "lower" | "upper" | "digit" | "symbol";
+
+/**
+ * Anmeldung: Schritte mit {username} und {password}, Merkmal „angemeldet“ und optional der
+ * erzwungene Passwortwechsel mit {newPassword}. Die Zugangsdatei hat je Konto
+ * { "username": …, "password": … }; das Werkzeug liest sie nur beim Schritt login.
+ */
+export interface Login {
+  credentials: string;
+  steps: Step[];
+  done: string;
+  change?: { detect: string; steps: Step[] };
+  rule: { length: number; require: CharClass[]; symbols: string };
 }
 
 export interface Config {
@@ -83,13 +103,16 @@ export interface Config {
   settle: { delayMs: number; mouse: [number, number] };
   timeoutMs: number;
   allowedOrigins: string[];
+  login?: Login;
   shots: Shot[];
 }
 
 /** Fehler in der Config; die Meldung nennt Aufnahme und Schritt, wo es sie gibt. */
 export class ConfigError extends Error {}
 
-const STEP_ACTIONS = ["goto", "click", "fill", "waitFor"] as const;
+const STEP_ACTIONS = ["goto", "click", "fill", "waitFor", "submit", "login"] as const;
+const CHAR_CLASSES: CharClass[] = ["lower", "upper", "digit", "symbol"];
+const PLACEHOLDERS = /\{(username|password|newPassword)\}/g;
 const TOP_KEYS = [
   "baseUrl",
   "healthUrl",
@@ -102,6 +125,7 @@ const TOP_KEYS = [
   "settle",
   "timeoutMs",
   "allowedOrigins",
+  "login",
   "shots",
 ];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.png$/;
@@ -176,6 +200,94 @@ function parseShot(raw: unknown, index: number): Shot {
   return shot;
 }
 
+/**
+ * Platzhalter in den Werten von fill: nur die genannten, nur im Abschnitt login. Ein
+ * Platzhalter in einer Aufnahme würde sonst wörtlich ins Feld getippt.
+ */
+function checkPlaceholders(steps: Step[], allowed: string[], where: string): void {
+  steps.forEach((step, i) => {
+    if (!("fill" in step)) return;
+    for (const [, name] of step.value.matchAll(PLACEHOLDERS)) {
+      if (!allowed.includes(name)) {
+        throw new ConfigError(
+          `${where}, Schritt ${i + 1}: Platzhalter {${name}} gibt es hier nicht`,
+        );
+      }
+    }
+  });
+}
+
+function parseSteps(raw: unknown, where: string): Step[] {
+  if (!Array.isArray(raw)) throw new ConfigError(`${where}: steps fehlt (Liste)`);
+  const steps = raw.map((step, i) => parseStep(step, `${where}, Schritt ${i + 1}`));
+  steps.forEach((step, i) => {
+    if ("login" in step) throw new ConfigError(`${where}, Schritt ${i + 1}: login hier nicht`);
+  });
+  return steps;
+}
+
+/** Abschnitt login; die Zugangsdatei relativ zum Projekt-Root, `override` relativ zum CWD. */
+function parseLogin(raw: unknown, root: string, override?: string): Login {
+  if (!isObject(raw)) throw new ConfigError("login: Objekt erwartet");
+  for (const key of Object.keys(raw)) {
+    if (!["credentials", "steps", "done", "passwordChange", "passwordRule"].includes(key)) {
+      throw new ConfigError(`login: unbekannter Schlüssel „${key}“`);
+    }
+  }
+  const given = override ?? text(raw.credentials, "login.credentials");
+  const absolute = given.startsWith("/")
+    ? given
+    : normalize(`${override ? Deno.cwd() : root}/${given}`);
+  let credentials: string;
+  try {
+    credentials = Deno.realPathSync(absolute);
+  } catch {
+    throw new ConfigError(`login.credentials: Zugangsdatei fehlt: ${given}`);
+  }
+  if (!Deno.statSync(credentials).isFile) {
+    throw new ConfigError(`login.credentials: keine Datei: ${given}`);
+  }
+  const steps = parseSteps(raw.steps, "login");
+  checkPlaceholders(steps, ["username", "password"], "login");
+  const login: Login = {
+    credentials,
+    steps,
+    done: text(raw.done, "login.done"),
+    rule: { length: 20, require: [...CHAR_CLASSES], symbols: "-_.!#%+" },
+  };
+  if (raw.passwordChange !== undefined) {
+    const change = raw.passwordChange;
+    if (!isObject(change)) throw new ConfigError("login.passwordChange: Objekt erwartet");
+    const changeSteps = parseSteps(change.steps, "login.passwordChange");
+    checkPlaceholders(changeSteps, ["username", "password", "newPassword"], "login.passwordChange");
+    login.change = {
+      detect: text(change.detect, "login.passwordChange.detect"),
+      steps: changeSteps,
+    };
+  }
+  if (raw.passwordRule !== undefined) {
+    const rule = raw.passwordRule;
+    if (!isObject(rule)) throw new ConfigError("login.passwordRule: Objekt erwartet");
+    const length = count(rule.length, "login.passwordRule.length", 20);
+    if (length < 12 || length > 128) {
+      throw new ConfigError("login.passwordRule.length: 12 bis 128 Zeichen");
+    }
+    const require = rule.require ?? CHAR_CLASSES;
+    if (
+      !Array.isArray(require) || require.length === 0 ||
+      !require.every((entry) => CHAR_CLASSES.includes(entry as CharClass))
+    ) {
+      throw new ConfigError(`login.passwordRule.require: Liste aus ${CHAR_CLASSES.join(", ")}`);
+    }
+    const symbols = rule.symbols === undefined
+      ? login.rule.symbols
+      : text(rule.symbols, "login.passwordRule.symbols");
+    if (require.length > length) throw new ConfigError("login.passwordRule: zu kurz für require");
+    login.rule = { length, require: require as CharClass[], symbols };
+  }
+  return login;
+}
+
 /** Liegt `path` in `root` (beide absolut, ohne Links aufgelöst)? */
 function inside(root: string, path: string): boolean {
   return path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`);
@@ -192,7 +304,7 @@ function normalize(path: string): string {
 }
 
 /** Liest und prüft die Config; jeder Fehler ist ein ConfigError mit Ort. */
-export function loadConfig(file: string): Config {
+export function loadConfig(file: string, credentials?: string): Config {
   let raw: unknown;
   try {
     raw = JSON.parse(Deno.readTextFileSync(file));
@@ -297,6 +409,17 @@ export function loadConfig(file: string): Config {
     throw new ConfigError("shots: Liste mit mindestens einer Aufnahme erwartet");
   }
   const shots = raw.shots.map(parseShot);
+  const login = raw.login === undefined ? undefined : parseLogin(raw.login, root, credentials);
+  shots.forEach((shot, i) => {
+    checkPlaceholders(shot.steps, [], shotLabel(i, shot.name));
+    shot.steps.forEach((step, n) => {
+      if ("login" in step && !login) {
+        throw new ConfigError(
+          `${shotLabel(i, shot.name)}, Schritt ${n + 1}: login braucht den Abschnitt „login“`,
+        );
+      }
+    });
+  });
   const seen = new Set<string>();
   shots.forEach((shot, i) => {
     if (seen.has(shot.name)) throw new ConfigError(`${shotLabel(i, shot.name)}: Name doppelt`);
@@ -319,6 +442,7 @@ export function loadConfig(file: string): Config {
     },
     timeoutMs: count(raw.timeoutMs, "timeoutMs", 10000),
     allowedOrigins: [baseUrl.origin, ...origins],
+    login,
     shots,
   };
 }
@@ -519,10 +643,13 @@ async function openBrowser(config: Config, chrome: string): Promise<Session> {
   }
 }
 
+// Der Wert eines fill-Schritts steht nie in einer Meldung: Er kann ein Passwort sein.
 function stepLabel(step: Step): string {
   if ("goto" in step) return `goto ${step.goto}`;
   if ("click" in step) return `click ${step.click}`;
   if ("fill" in step) return `fill ${step.fill}`;
+  if ("submit" in step) return `submit ${step.submit}`;
+  if ("login" in step) return `login ${step.login}`;
   return `waitFor ${step.waitFor}`;
 }
 
@@ -533,9 +660,129 @@ async function runStep(page: Page, config: Config, step: Step): Promise<void> {
     await page.locator(step.click).first().click();
   } else if ("fill" in step) {
     await page.locator(step.fill).first().fill(step.value);
+  } else if ("submit" in step) {
+    // Wie form.requestSubmit(): mit Prüfung des Formulars und submit-Ereignis.
+    await page.locator(step.submit).first().evaluate((form) =>
+      (form as HTMLFormElement).requestSubmit()
+    );
+  } else if ("login" in step) {
+    await logIn(page, config, step.login);
   } else {
     await page.locator(step.waitFor).first().waitFor({ state: "visible" });
   }
+}
+
+// ─── Anmeldung ───────────────────────────────────────────────────────────────
+
+/** Passwörter dieses Laufs; redact entfernt sie aus jeder Meldung. */
+const SECRETS = new Set<string>();
+
+function redact(message: string): string {
+  let result = message;
+  for (const secret of SECRETS) result = result.split(secret).join("***");
+  return result;
+}
+
+const ALPHABETS: Record<Exclude<CharClass, "symbol">, string> = {
+  lower: "abcdefghijklmnopqrstuvwxyz",
+  upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  digit: "0123456789",
+};
+
+/** Zufälliger Index in [0, n) ohne Verzerrung (crypto.getRandomValues). */
+function randomIndex(n: number): number {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buffer = new Uint32Array(1);
+  do crypto.getRandomValues(buffer); while (buffer[0] >= limit);
+  return buffer[0] % n;
+}
+
+/** Neues Passwort nach der Regel: Länge, aus jeder verlangten Klasse mindestens ein Zeichen. */
+export function newPassword(rule: Login["rule"]): string {
+  const sets = rule.require.map((kind) => kind === "symbol" ? rule.symbols : ALPHABETS[kind]);
+  const all = sets.join("");
+  const chars = sets.map((set) => set[randomIndex(set.length)]);
+  while (chars.length < rule.length) chars.push(all[randomIndex(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+function fillIn(step: Step, values: Record<string, string>): Step {
+  if (!("fill" in step)) return step;
+  return { ...step, value: step.value.replace(PLACEHOLDERS, (_, name) => values[name] ?? "") };
+}
+
+type Accounts = Record<string, unknown>;
+
+/** Zugangsdatei lesen; Meldungen nennen nie ihren Inhalt. */
+function readAccounts(path: string): Accounts {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(Deno.readTextFileSync(path));
+  } catch {
+    throw new Error(`Zugangsdatei nicht lesbar oder kein gültiges JSON: ${path}`);
+  }
+  if (!isObject(raw)) throw new Error(`Zugangsdatei: Objekt mit Konten erwartet: ${path}`);
+  return raw;
+}
+
+/**
+ * Anmelden mit dem Konto aus der Zugangsdatei. Verlangt die App einen neuen Passwortwechsel,
+ * steht das neue Passwort zuerst in DATEI.partial (neu angelegt, 0600); scheitert schon das,
+ * ändert sich in der App nichts. Nach den Schritten des Wechsels ersetzt die Datei die alte
+ * per rename, sonst wird sie gelöscht.
+ */
+async function logIn(page: Page, config: Config, account: string): Promise<void> {
+  const login = config.login!;
+  const accounts = readAccounts(login.credentials);
+  const entry = accounts[account];
+  if (
+    !isObject(entry) || typeof entry.username !== "string" || typeof entry.password !== "string"
+  ) {
+    throw new Error(`Konto „${account}“ fehlt in der Zugangsdatei oder hat kein username/password`);
+  }
+  SECRETS.add(entry.password);
+  const values = { username: entry.username, password: entry.password };
+  for (const step of login.steps) await runStep(page, config, fillIn(step, values));
+  const done = page.locator(login.done).first();
+  if (login.change) {
+    const detect = page.locator(login.change.detect).first();
+    await Promise.any([
+      done.waitFor({ state: "visible" }),
+      detect.waitFor({ state: "visible" }),
+    ]).catch(() => {
+      throw new Error(
+        `nach der Anmeldung erschien weder ${login.done} noch ${login.change!.detect}`,
+      );
+    });
+    if (await detect.isVisible()) {
+      const next = newPassword(login.rule);
+      SECRETS.add(next);
+      const partial = `${login.credentials}.partial`;
+      try {
+        Deno.writeTextFileSync(
+          partial,
+          JSON.stringify({ ...accounts, [account]: { ...entry, password: next } }, null, 2) + "\n",
+          { createNew: true, mode: 0o600 },
+        );
+      } catch (error) {
+        throw new Error(`Zugangsdatei nicht geschrieben (${(error as Error).name}): ${partial}`);
+      }
+      try {
+        for (const step of login.change.steps) {
+          await runStep(page, config, fillIn(step, { ...values, newPassword: next }));
+        }
+      } catch (error) {
+        Deno.removeSync(partial);
+        throw error;
+      }
+      Deno.renameSync(partial, login.credentials);
+    }
+  }
+  await done.waitFor({ state: "visible" });
 }
 
 /**
@@ -561,13 +808,13 @@ async function capture(page: Page, shot: Shot, path: string): Promise<void> {
 class Out {
   constructor(readonly theme: Theme) {}
   ok(message: string): void {
-    console.log(this.theme.status("✓", message, "OK"));
+    console.log(this.theme.status("✓", redact(message), "OK"));
   }
   fail(message: string): void {
-    console.error(this.theme.status("✗", message, "ERR"));
+    console.error(this.theme.status("✗", redact(message), "ERR"));
   }
   hint(message: string): void {
-    console.error(this.theme.hint(message));
+    console.error(this.theme.hint(redact(message)));
   }
 }
 
@@ -684,6 +931,7 @@ interface Options {
   mode: "plan" | "run" | "doctor";
   config: string;
   workdir?: string;
+  credentials?: string;
   verbose: boolean;
 }
 
@@ -691,37 +939,41 @@ function parseArgs(args: string[]): Options | string {
   let mode: Options["mode"] | undefined;
   let config: string | undefined;
   let workdir: string | undefined;
+  let credentials: string | undefined;
   let verbose = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--plan" || arg === "--run" || arg === "--doctor") {
       if (mode) return "nur einer von --plan, --run, --doctor";
       mode = arg.slice(2) as Options["mode"];
-    } else if (arg === "--config" || arg === "--workdir") {
+    } else if (arg === "--config" || arg === "--workdir" || arg === "--credentials") {
       const value = args[++i];
       if (!value) return `${arg} braucht einen Wert`;
       if (arg === "--config") config = value;
-      else workdir = value;
+      else if (arg === "--workdir") workdir = value;
+      else credentials = value;
     } else if (arg === "--verbose") verbose = true;
     else return `unbekannte Option: ${arg}`;
   }
   if (!mode) return "--plan, --run oder --doctor fehlt";
   if (!config) return "--config fehlt";
   if (mode !== "plan" && !workdir) return "--workdir fehlt";
-  return { mode, config, workdir, verbose };
+  return { mode, config, workdir, credentials, verbose };
 }
 
 export async function main(args: string[]): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === "string") {
     console.error(`Fehler: ${options}`);
-    console.error("Aufruf: screenshots.ts --plan|--run|--doctor --config DATEI [--workdir DIR]");
+    console.error(
+      "Aufruf: screenshots.ts --plan|--run|--doctor --config DATEI [--workdir DIR] [--credentials DATEI]",
+    );
     return 2;
   }
   let config: Config;
   let chrome: string;
   try {
-    config = loadConfig(options.config);
+    config = loadConfig(options.config, options.credentials);
     chrome = findChrome(config);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
@@ -734,6 +986,7 @@ export async function main(args: string[]): Promise<number> {
     console.log(`output\t${config.outputDir}`);
     console.log(`net\t${config.baseUrl.hostname}:${port}`);
     console.log(`chrome\t${chrome}`);
+    if (config.login) console.log(`credentials\t${config.login.credentials}`);
     return 0;
   }
   const out = new Out(Theme.load());

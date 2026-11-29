@@ -58,6 +58,8 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   aufnehmen (JSON, Format in [docs/tools/screenshots.md](docs/tools/screenshots.md#format-screenshotsconfjson)).
   Die Aufnahme liegt in `src/deno/screenshots.ts` (npm:playwright-core, sichtbares Chrome);
   der Einstieg setzt die Deno-Rechte aus `--plan` der Config, Ausgabe über `@mmit/clitheme`.
+  Die Anmeldung (Schritt `login`) schreibt ein neues Passwort nur über `DATEI.partial` und
+  `rename` mit 0600 zurück; Grenzen in [docs/security-profile.md](docs/security-profile.md).
   Tests mit echtem Chrome gegen 127.0.0.1:
   `deno test --allow-read --allow-write --allow-run=bash,deno --allow-net=127.0.0.1 tests/deno/screenshots.test.ts`
   und `tests/bash/screenshots.test.sh --run`

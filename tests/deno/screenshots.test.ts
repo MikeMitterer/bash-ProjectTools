@@ -258,3 +258,181 @@ Deno.test("Rechte: schreiben nur in Arbeits- und Zielordner", async () => {
     Deno.removeSync(root, { recursive: true });
   }
 });
+
+// ─── Anmeldung ───────────────────────────────────────────────────────────────
+
+/**
+ * Testseite mit Anmeldung: ein Konto, das beim ersten Anmelden ein neues Passwort verlangt.
+ * Formulare ohne Skript; die Sitzung steht in einem Cookie. password() nennt den Stand.
+ */
+function serveLogin(start: string) {
+  let password = start;
+  let mustChange = true;
+  const page = (body: string) =>
+    new Response(`<!doctype html><html><body>${body}</body></html>`, {
+      headers: { "content-type": "text/html" },
+    });
+  const redirect = (to: string, cookie?: string) =>
+    new Response(null, {
+      status: 303,
+      headers: { location: to, ...(cookie ? { "set-cookie": `session=${cookie}; Path=/` } : {}) },
+    });
+  const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
+    const { pathname } = new URL(request.url);
+    const session = request.headers.get("cookie")?.match(/session=(\w+)/)?.[1];
+    if (request.method === "POST" && pathname === "/login") {
+      const form = await request.formData();
+      if (form.get("u") !== "admin" || form.get("p") !== password) return redirect("/?falsch");
+      return redirect(mustChange ? "/change" : "/", mustChange ? "pending" : "ok");
+    }
+    if (request.method === "POST" && pathname === "/change" && session === "pending") {
+      password = String((await request.formData()).get("p"));
+      mustChange = false;
+      return redirect("/", "ok");
+    }
+    if (pathname === "/change") {
+      return page(
+        '<form id="change" method="post" action="/change"><input name="p" type="password">' +
+          "<button>Save password</button></form>",
+      );
+    }
+    if (pathname === "/" && session === "ok") {
+      return page('<main class="dash"><h1>Dashboard</h1></main>');
+    }
+    if (pathname === "/") {
+      return page(
+        '<form id="login" method="post" action="/login"><input name="u" type="text">' +
+          '<input name="p" type="password"><button type="submit">Sign in</button></form>',
+      );
+    }
+    return new Response("nicht da", { status: 404 });
+  });
+  return {
+    origin: `http://127.0.0.1:${server.addr.port}`,
+    password: () => password,
+    close: () => server.shutdown(),
+  };
+}
+
+function loginConfig(origin: string) {
+  return base(origin, [
+    { name: "login.png", steps: [{ goto: "/" }, { waitFor: "#login" }] },
+    { name: "dash.png", steps: [{ login: "admin" }, { waitFor: "main.dash" }] },
+  ], {
+    login: {
+      credentials: "accounts.json",
+      steps: [
+        { goto: "/" },
+        { fill: "#login [name=u]", value: "{username}" },
+        { fill: "#login [name=p]", value: "{password}" },
+        { submit: "#login" },
+      ],
+      done: "main.dash",
+      passwordChange: {
+        detect: "#change",
+        steps: [{ fill: "#change [name=p]", value: "{newPassword}" }, {
+          click: "text=Save password",
+        }],
+      },
+      passwordRule: { length: 24 },
+    },
+  });
+}
+
+const CANARY = "Kanarie-7f3a9c";
+
+Deno.test("Anmeldung: erzwungener Wechsel schreibt ein neues Passwort atomar mit 0600 zurück", async () => {
+  const site = serveLogin(CANARY);
+  const { root, out } = project(loginConfig(site.origin));
+  const accounts = `${root}/accounts.json`;
+  Deno.writeTextFileSync(
+    accounts,
+    JSON.stringify({ admin: { username: "admin", password: CANARY } }),
+  );
+  try {
+    const first = await run(root, "--run", "--verbose");
+    assert(first.code === 0, `Exit 0 erwartet, war ${first.code}:\n${first.output}`);
+    assert(
+      Deno.statSync(`${out}/login.png`).isFile && Deno.statSync(`${out}/dash.png`).isFile,
+      "Bilder fehlen",
+    );
+    const next = JSON.parse(Deno.readTextFileSync(accounts)).admin.password as string;
+    assert(next !== CANARY && next === site.password(), "neues Passwort in Datei und App");
+    assert(next.length === 24, `Länge 24 erwartet, war ${next.length}`);
+    for (const pattern of [/[a-z]/, /[A-Z]/, /[0-9]/, /[-_.!#%+]/]) {
+      assert(pattern.test(next), `Passwort ohne ${pattern}`);
+    }
+    assert((Deno.statSync(accounts).mode! & 0o777) === 0o600, "Zugangsdatei mit 0600");
+    const leftover = [...Deno.readDirSync(root)].filter((e) => e.name.endsWith(".partial"));
+    assert(leftover.length === 0, "kein .partial übrig");
+    for (const secret of [CANARY, next]) {
+      assert(!first.output.includes(secret), `Passwort in der Ausgabe:\n${first.output}`);
+    }
+    // Zweiter Lauf: kein Wechsel mehr, die Datei bleibt, wie sie ist.
+    const before = Deno.readTextFileSync(accounts);
+    const second = await run(root, "--run");
+    assert(
+      second.code === 0,
+      `zweiter Lauf Exit 0 erwartet, war ${second.code}:\n${second.output}`,
+    );
+    assert(
+      Deno.readTextFileSync(accounts) === before,
+      "zweiter Lauf ändert die Zugangsdatei nicht",
+    );
+  } finally {
+    await site.close();
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("Anmeldung: scheitert das Schreiben, bleiben Zugangsdatei und Passwort der App alt", async () => {
+  const site = serveLogin(CANARY);
+  const { root } = project(loginConfig(site.origin));
+  const accounts = `${root}/accounts.json`;
+  const original = JSON.stringify({ admin: { username: "admin", password: CANARY } });
+  Deno.writeTextFileSync(accounts, original);
+  Deno.mkdirSync(`${accounts}.partial`);
+  try {
+    const { output, code } = await run(root, "--run");
+    assert(code === 1, `Exit 1 erwartet, war ${code}:\n${output}`);
+    assert(
+      output.includes("Aufnahme 2 (dash.png)") && output.includes("Zugangsdatei nicht geschrieben"),
+      `Meldung:\n${output}`,
+    );
+    assert(Deno.readTextFileSync(accounts) === original, "Zugangsdatei unverändert");
+    assert(site.password() === CANARY, "Passwort der App unverändert");
+    assert(!output.includes(CANARY), `Passwort in der Ausgabe:\n${output}`);
+  } finally {
+    await site.close();
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("Anmeldung: Config-Fehler ohne Chrome", async () => {
+  const cases: [Record<string, unknown>, string][] = [
+    [
+      base("http://127.0.0.1:9", [{ name: "a.png", steps: [{ login: "admin" }] }]),
+      "Aufnahme 1 (a.png), Schritt 1: login braucht den Abschnitt „login“",
+    ],
+    [
+      {
+        ...loginConfig("http://127.0.0.1:9"),
+        shots: [{ name: "a.png", steps: [{ fill: "#x", value: "{password}" }] }],
+      },
+      "Aufnahme 1 (a.png), Schritt 1: Platzhalter {password} gibt es hier nicht",
+    ],
+  ];
+  for (const [config, message] of cases) {
+    const { root } = project(config);
+    Deno.writeTextFileSync(`${root}/accounts.json`, "{}");
+    try {
+      const { output, code } = await run(root, "--run");
+      assert(
+        code === 1 && output.includes(message),
+        `„${message}“ erwartet (Exit ${code}):\n${output}`,
+      );
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  }
+});

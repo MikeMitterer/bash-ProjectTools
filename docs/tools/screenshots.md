@@ -21,7 +21,9 @@ auf den Bildern stehen sollen (etwa aus dem Teststack des Projekts).
 - [Aufruf](#aufruf)
 - [Ablauf](#ablauf)
 - [Format `.screenshots.conf.json`](#format-screenshotsconfjson)
+- [Anmeldung](#anmeldung)
 - [Beispiel: App ohne Anmeldung](#beispiel-app-ohne-anmeldung)
+- [Beispiel: App mit Anmeldung](#beispiel-app-mit-anmeldung)
 - [Wenn etwas schiefgeht](#wenn-etwas-schiefgeht)
 - [Rechte](#rechte)
 - [Sichtbare Läufe aus Claude Code und Codex](#sichtbare-läufe-aus-claude-code-und-codex)
@@ -41,6 +43,7 @@ screenshots.sh --run                                # alle Bilder aufnehmen
 | `-r` \| `--run` | Alle Aufnahmen der Config machen; in den Zielordner kommen sie nur, wenn alle gelingen |
 | `-d` \| `--doctor` | Ohne Aufnahme prüfen: Config, Chrome startet, Hauptmonitor, Fensterlage, Basis- und Health-Adresse |
 | `-c` \| `--config DATEI` | Andere Config statt `.screenshots.conf.json`; ihr Ordner gilt als Projekt-Root |
+| `--credentials DATEI` | Zugangsdatei statt `login.credentials`, relativ zum aktuellen Ordner; etwa die Datei, die ein Teststack frisch anlegt |
 | `-e` \| `--example` | Gültige Beispiel-Config auf stdout ausgeben |
 | `-v` \| `--verbose` | Jeden Schritt und die Deno-Rechte zeigen |
 | `-h` \| `--help` | Hilfe anzeigen; ebenso ohne Argument |
@@ -91,6 +94,7 @@ Unbekannte Schlüssel sind ein Fehler.
 | `settle` | nein | `{ "delayMs": …, "mouse": [x, y] }`: Wartezeit vor dem Bild und Mausposition | 500 ms, links unten |
 | `timeoutMs` | nein | Höchstzeit je Schritt | 10000 |
 | `allowedOrigins` | nein | Weitere Herkünfte, die die Seiten laden dürfen (etwa ein CDN) | nur `baseUrl` |
+| `login` | nein | Anmeldung für den Schritt `login`, siehe [Anmeldung](#anmeldung) | — |
 | `shots` | ja | Liste der Aufnahmen, in dieser Reihenfolge | — |
 
 Eine Aufnahme in `shots`:
@@ -111,9 +115,52 @@ Ein Schritt hat genau eine Aktion. Selektoren sind Playwright-Selektoren, etwa
 | `{ "click": "selektor" }` | Auf das erste passende Element klicken |
 | `{ "fill": "selektor", "value": "text" }` | Text in ein Eingabefeld schreiben |
 | `{ "waitFor": "selektor" }` | Warten, bis das Element sichtbar ist |
+| `{ "submit": "selektor" }` | Formular absenden wie `form.requestSubmit()`, mit Prüfung der Felder |
+| `{ "login": "konto" }` | Mit diesem Konto der Zugangsdatei anmelden, siehe [Anmeldung](#anmeldung) |
 
-Eine Anmeldung an der App kennt das Werkzeug noch nicht; aufnehmen lassen sich
-heute Seiten, die ohne Anmeldung erreichbar sind.
+[↑ Übersicht](#übersicht)
+
+## Anmeldung
+
+**Der Schritt `{ "login": "konto" }` meldet sich mit einem Konto aus der
+Zugangsdatei an**, an der Stelle, an der er in einer Aufnahme steht. So lässt
+sich vorher noch der leere Anmeldedialog aufnehmen. Verlangt die App einen
+neuen Passwortwechsel, setzt das Werkzeug ein zufälliges Passwort nach der
+Passwortregel und schreibt es in die Zugangsdatei zurück. Nur für
+Testinstanzen mit künstlichen Konten gedacht.
+
+Die Zugangsdatei ist JSON mit einem Eintrag je Konto, wie sie etwa der
+Teststack von StockPortfolio anlegt:
+
+```json
+{ "admin": { "username": "admin", "password": "…" } }
+```
+
+| Schlüssel in `login` | Pflicht | Bedeutung | Standard |
+|---|---|---|---|
+| `credentials` | ja, ohne `--credentials` | Zugangsdatei relativ zum Projekt-Root oder absolut; sie muss existieren | — |
+| `steps` | ja | Schritte der Anmeldung; in `fill`-Werten stehen `{username}` und `{password}` | — |
+| `done` | ja | Selektor, der nach der Anmeldung sichtbar ist | — |
+| `passwordChange` | nein | `{ "detect": …, "steps": [ … ] }`: Selektor des erzwungenen Wechsels und Schritte dafür, in `fill`-Werten zusätzlich `{newPassword}` | — |
+| `passwordRule` | nein | `{ "length": …, "require": [ … ], "symbols": "…" }`: Länge 12 bis 128, Klassen aus `lower`, `upper`, `digit`, `symbol` (je mindestens ein Zeichen), erlaubte Sonderzeichen | 20, alle vier, `-_.!#%+` |
+
+Platzhalter gibt es nur in diesen Schritten; in einer Aufnahme sind sie ein
+Fehler, weil sie sonst wörtlich ins Feld kämen.
+
+**Ablauf beim Wechsel:** Erscheint nach den Schritten `detect` statt `done`,
+entsteht das neue Passwort mit `crypto.getRandomValues`. Es steht zuerst in
+`DATEI.partial`, neu angelegt mit Rechten 0600. Scheitert schon das, etwa
+weil von einem abgebrochenen Lauf noch ein `.partial` liegt, endet der Lauf,
+bevor die App etwas ändert. Nach den Schritten des Wechsels ersetzt
+`DATEI.partial` die Zugangsdatei per `rename`, danach hat sie die Rechte 0600.
+Scheitert ein Schritt des Wechsels, löscht das Werkzeug `DATEI.partial`, und
+die Zugangsdatei bleibt alt. Ein Abbruch genau zwischen dem Klick in der App
+und dem `rename` ließe die App mit dem neuen und die Datei mit dem alten
+Passwort zurück; dann den Teststack neu aufsetzen.
+
+Kein Passwort erscheint in einer Meldung: Schritte mit `fill` nennen nur ihren
+Selektor, und bekannte Passwörter dieses Laufs ersetzt das Werkzeug in jeder
+Ausgabe durch `***`.
 
 [↑ Übersicht](#übersicht)
 
@@ -145,6 +192,55 @@ API-Doku, englische Oberfläche, Bilder unter `unraid/screenshots/`.
 ```
 
 Die Selektoren gelten für dieses Beispiel; jede App setzt ihre eigenen ein.
+
+[↑ Übersicht](#übersicht)
+
+## Beispiel: App mit Anmeldung
+
+Im Stil von StockPortfolio: zuerst der leere Anmeldedialog, dann Anmeldung
+samt erzwungenem Passwortwechsel und das Dashboard. Die Zugangsdatei legt der
+Teststack an; ihr Ort kommt beim Aufruf dazu:
+`screenshots.sh --run --credentials /pfad/zum/stack/demo-accounts.json`.
+
+```json
+{
+  "baseUrl": "http://localhost:5173",
+  "outputDir": "docs/images",
+  "viewport": { "width": 1440, "height": 1000 },
+  "locale": "en-US",
+  "colorScheme": "dark",
+  "localStorage": { "stockportfolio.locale": "en", "stockportfolio.theme": "mangolila" },
+  "settle": { "delayMs": 800 },
+  "login": {
+    "steps": [
+      { "fill": "input[type=text]", "value": "{username}" },
+      { "fill": "input[type=password]", "value": "{password}" },
+      { "click": "form [role=checkbox]" },
+      { "submit": "form" }
+    ],
+    "done": ".dashboard__kpis, .dashboard__empty",
+    "passwordChange": {
+      "detect": "text=Save password",
+      "steps": [
+        { "fill": "input[type=password]", "value": "{newPassword}" },
+        { "click": "text=Save password" }
+      ]
+    }
+  },
+  "shots": [
+    {
+      "name": "login.png",
+      "steps": [{ "goto": "/" }, { "waitFor": "form [role=checkbox]" }]
+    },
+    {
+      "name": "dashboard.png",
+      "steps": [{ "login": "admin" }, { "waitFor": "td .badge__pill" }]
+    }
+  ]
+}
+```
+
+Ohne `credentials` in `login` muss `--credentials` beim Aufruf stehen.
 
 [↑ Übersicht](#übersicht)
 
@@ -180,7 +276,7 @@ des Deno-Laufs; mit `--verbose` zeigt es sie an:
 
 | Recht | Wert | Warum |
 |---|---|---|
-| `--allow-write` | Arbeitsordner und Zielordner | Profil, Zwischen- und Fehlerbilder; die fertigen Bilder |
+| `--allow-write` | Arbeitsordner und Zielordner; mit `login` dazu Zugangsdatei und `DATEI.partial` | Profil, Zwischen- und Fehlerbilder; die fertigen Bilder; ein neues Passwort |
 | `--allow-net` | Host und Port von `baseUrl` | Health- und Doctor-Abfrage; Chrome hängt über eine Pipe am Prozess |
 | `--allow-run` | Chrome und `clitheme` | Browser und Theme der Ausgabe |
 | `--allow-env` | ohne Liste | `playwright-core` liest beim Import die ganze Umgebung |
