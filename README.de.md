@@ -53,8 +53,8 @@ diesen Skripten.
 | [`py-run.sh`](docs/tools/py-run.md) | — (nur über `PROJECT_TOOLS`) | Python-Werkzeuge starten, bei Bedarf mit eigener venv | — |
 
 Die Bash-Skripte liegen unter `src/bash/`, die Python-Werkzeuge unter
-`src/python/`. `repo-status`, `tag-version`, `pkg-link` und
-`npm-publish` brauchen BashLib; `docs-check`, `dev-ports` und `repo-info` nur
+`src/python/`. `repo-status`, `tag-version` und `pkg-link`
+brauchen BashLib; `docs-check`, `dev-ports`, `npm-publish` und `repo-info` nur
 clitheme für die Ausgabe, und `py-run.sh`, das Python startet, keins von beiden.
 
 [↑ Übersicht](#übersicht)
