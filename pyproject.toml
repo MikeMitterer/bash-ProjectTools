@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mmit-projecttools"
-version = "0.18.0"
+version = "0.19.0"
 description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info, screenshots und tag-version für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
