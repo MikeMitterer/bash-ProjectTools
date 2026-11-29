@@ -309,6 +309,32 @@ EOF
     teardownFixture
 }
 
+# Vite-Konfiguration ausserhalb des Ordners, die der Aufruf mit --config nennt:
+# ohne Procfile.dev aus dem npm-Skript dev (Aufbau wie ux-foundation), mit
+# Procfile.dev aus dem gestarteten npm-Skript oder direkt aus der Zeile.
+testViteConfigAusDemAufruf() {
+    setupFixture
+    local -r _P="${FIXTURE}/project"
+    mkdir -p "${_P}/showcase"
+    printf '{ "scripts": { "dev": "vite --config showcase/vite.config.ts", "build": "vite build" } }\n' \
+        >"${_P}/package.json"
+    printf 'export default { server: { port: 5177 }, preview: { port: 4177 } }\n' \
+        >"${_P}/showcase/vite.config.ts"
+    runScript --list
+    assertThat "ohne Procfile: server.port der Konfiguration aus dem Skript dev" \
+        [ "${OUTPUT}" == "vite 5177" ]
+    runScript --port-of vite
+    assertThat "ohne Procfile: --port-of vite nennt den Port" [ "${OUTPUT}" == "5177" ]
+
+    printf 'export default { server: { port: 5178 } }\n' >"${_P}/showcase/ui.config.ts"
+    printf '%s\n' 'web: npm run dev' 'ui: npx vite --config=showcase/ui.config.ts --host' \
+        >"${_P}/Procfile.dev"
+    runScript --list
+    assertThat "Procfile: --config aus dem npm-Skript und direkt aus der Zeile" \
+        [ "${OUTPUT}" == $'web 5177\nui 5178' ]
+    teardownFixture
+}
+
 # --example gibt es nicht mehr: Die Ports kommen aus Procfile.dev und der
 # Vite-Konfiguration, eine Beispiel-Config braucht kein Projekt.
 testExampleGibtEsNichtMehr() {
@@ -787,6 +813,7 @@ runAll() {
     testOhneArgumentKommtHilfe
     testOhneConfigKommtTipp
     testPortsOhneConfigAusProcfileUndVite
+    testViteConfigAusDemAufruf
     testExampleGibtEsNichtMehr
     testPortAusProcfileOhneConfig
     testProcfileUndConfigZusammen

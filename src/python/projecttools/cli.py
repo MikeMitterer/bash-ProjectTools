@@ -63,7 +63,7 @@ COMMANDS = {
         "Port (`--port-of NAME`), herausfinden, welche Anwendung irgendeinen Port belegt "
         "(`--all`), und sie beenden (`--kill --port N --any-dir`); die Ports liest es ohne "
         "Config aus `Procfile.dev` (`--port N`, `PORT=N`) und `server.port` der "
-        "Vite-Konfiguration",
+        "Vite-Konfiguration, auch aus der Datei, die `vite --config` nennt",
     ),
     "dockerhub-readme": Command(
         "Container-README nach Docker Hub übertragen",
