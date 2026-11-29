@@ -1,12 +1,11 @@
-#!/usr/bin/env python3
 # ------------------------------------------------------------------------------
 # changelog.py — Git-Releases als Markdown aufbereiten
 #
-# Aufruf: python3 src/python/changelog.py -g | -n | -c
-# Standardbibliothek; Git-Zugriff liegt in projecttools/git_access/changelog.py.
-# Farben und Abstände: projecttools/colors.py, abgestimmt mit den Shell-Themes.
-# Beispiel: CLI_THEME=ocean python3 changelog.py --help
-# Direkter Aufruf ohne venv; optional py-run.sh --run changelog --help.
+# Aufruf über den Befehl changelog (pipx) oder bin/changelog im Checkout: -g | -n | -c
+# Braucht das Paket: Git-Zugriff in projecttools/git_access/changelog.py, Hilfe und
+# Ausgabe aus cli_theme (mmit-clitheme). Ohne Shebang, damit py-run es nicht als
+# Werkzeug der Standardbibliothek startet.
+# Beispiel: CLI_THEME=ocean bin/changelog --help
 # ------------------------------------------------------------------------------
 from __future__ import annotations
 
@@ -19,8 +18,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+from cli_theme import ArgumentParser, Output
 from projecttools.git_access.changelog import GitRepository
-from projecttools.ui.colors import HelpFormatter, Theme
+from rich.text import Text
 
 _ = gettext.translation(
     "changelog", localedir=Path(__file__).parent / "locales", fallback=True
@@ -33,18 +33,20 @@ class ChangelogError(Exception):
 
 
 def report_error(message: str) -> None:
-    """Meldet Eingabe- und Ausführungsfehler einheitlich auf stderr."""
-    print(
-        Theme().indent_group + Theme().style("✗ " + message, "DANGER", sys.stderr),
-        file=sys.stderr,
+    """Meldet Eingabe- und Ausführungsfehler einheitlich auf stderr; Pfade ohne Umbruch."""
+    out = Output()
+    out.write(
+        Text(out.indent("i_head")) + Text("✗ " + message, style=out.styles["err"]),
+        out.error_stream,
+        wrap=False,
     )
 
 
-class ScriptArgumentParser(argparse.ArgumentParser):
-    """Färbt die native Optionsliste nach dem Layout, ohne zweite Optionsdefinition."""
+class ScriptArgumentParser(ArgumentParser):
+    """Hilfe aus cli_theme; davor eine Leerzeile, Fehler als Aufrufzeile und Statuszeile."""
 
-    def format_help(self) -> str:
-        return "\n" + super().format_help() + "\n"
+    def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
+        return "\n" + super().format_help(formatter)
 
     def error(self, message: str) -> None:
         self.print_usage(sys.stderr)
@@ -57,10 +59,8 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
     parser = ScriptArgumentParser(
         prog=os.environ.get("PROJECTTOOLS_APPNAME", Path(__file__).name),
         description=_("Generate a changelog from release tags."),
-        formatter_class=HelpFormatter,
         add_help=False,
     )
-    parser.color = False  # Farbe erst nach dem nativen Spaltenlayout anwenden.
     group = parser.add_argument_group(_("Options"))
     action = group.add_mutually_exclusive_group(required=True)
     action.add_argument(
@@ -93,13 +93,11 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         help=_("Output file inside the current repository."),
     )
     group.add_argument("-h", "--help", action="help", help=_("Show this help and exit."))
-    parser.epilog = (
-        _("Examples:")
-        + "\n  python3 "
-        + Path(__file__).name
-        + " --dry-run\n  python3 "
-        + Path(__file__).name
-        + " --generate"
+    parser.add_rows(
+        # add_rows setzt den Doppelpunkt der Überschrift selbst. Die Beispiele nennen den
+        # Aufrufnamen (Befehl changelog bzw. das Skript): python3 allein fände cli_theme nicht.
+        _("Examples:").rstrip(":"),
+        [(f"{parser.prog} {option}", "") for option in ("--dry-run", "--generate")],
     )
     return parser.parse_args(arguments or ["--help"])
 
@@ -240,13 +238,14 @@ def main(arguments: list[str]) -> int:
             write_output(options.output, content)
             if options.commit:
                 repository.commit_changelog(options.output)
-            print(
-                Theme().indent_group
-                + Theme().style(
+            out = Output()
+            out.write(
+                Text(out.indent("i_head"))
+                + Text(
                     "✓ " + _("Changelog updated: {path}").format(path=options.output),
-                    "SUCCESS",
-                    sys.stdout,
-                )
+                    style=out.styles["ok"],
+                ),
+                wrap=False,
             )
         return 0
     except (ChangelogError, OSError, subprocess.CalledProcessError) as error:

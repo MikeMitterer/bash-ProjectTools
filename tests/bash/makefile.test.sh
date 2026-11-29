@@ -318,6 +318,20 @@ fakeVenvPython() {
     touch -t 202001010000 "$1/.venv/bin/python"
 }
 
+# Schlanke echte .venv in $1 fuer Targets mit require-setup, die bin/changelog
+# aufrufen: Python der Suite ohne pip, die Pakete (cli_theme, BashLib) ueber eine
+# .pth-Datei aus der .venv dieses Checkouts; die Einrichtung gilt danach als aktuell.
+linkedVenv() {
+    local -r project="$1"
+    local site
+    "${PYTHON_OK}" -m venv --without-pip "${project}/.venv"
+    site="$("${project}/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+    "${PROJECT_ROOT}/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))' \
+        > "${site}/projecttools-dev.pth"
+    runMakeIn "${project}" --question .venv/.installed   # Einlesen legt .venv/.dependencies an
+    touch "${project}/.venv/.installed"
+}
+
 # Legt in $1 ein bashlib-path an, das $2 ausgibt.
 fakeBashlibPath() {
     mkdir -p "$1"
@@ -614,6 +628,7 @@ testTagPatchVerknuepftDieSchritte() {
     git -C "${project}" branch develop
     start="$(git -C "${project}" rev-parse HEAD)"
     before="$(git --git-dir "${remote}" for-each-ref --format='%(refname) %(objectname)')"
+    linkedVenv "${project}"
 
     MAKE_ENV=(BASH_LIBS="${BASH_LIBS}")
     runMake tag-patch "MSG=${msg}"
@@ -642,7 +657,7 @@ testTagPatchVerknuepftDieSchritte() {
         "changelog: CHANGELOG.md geschrieben"
     assertEquals "${head}" "$(git -C "${project}" rev-parse HEAD)" "changelog: kein Commit"
     git -C "${project}" reset -q --hard "${start}"
-    command rm -rf -- "${project}/.git" "${remote}"
+    command rm -rf -- "${project}/.git" "${remote}" "${project}/.venv"
 }
 
 # Legt in $1 Stubs fuer devtools und pipx an; beide haengen ihren Aufruf an $2 an.

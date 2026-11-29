@@ -204,8 +204,7 @@ erste `$(shell …)` beim Einlesen: Aus `MSG='… $HOME'` würde `… OME`, und 
 unausgewertet; im Rezept steht `MSG` nur als `"$${MSG:-}"`.
 
 `CHANGELOG_LANGUAGE` legt die Sprache von `CHANGELOG.md` fest, unabhängig von
-`LANG`. Ohne pipx-Paket stehen dort `"$${PROJECT_TOOLS}/bash/tag-version.sh"`
-und `"$${PROJECT_TOOLS}/bash/changelog.sh"`; so bindet es auch das Makefile
-von ProjectTools ein.
+`LANG`. Das Makefile von ProjectTools selbst ruft `"$${PROJECT_TOOLS}/bash/tag-version.sh"`
+und `bin/changelog` seines Checkouts auf.
 
 [↑ Übersicht](#übersicht)

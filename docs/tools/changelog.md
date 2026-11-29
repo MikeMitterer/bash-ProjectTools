@@ -3,9 +3,11 @@
 [← README](../../README.md)
 
 `changelog.py` schreibt `CHANGELOG.md` aus den Release-Tags und Conventional
-Commits des aufrufenden Repositorys. Es braucht nur Git und Python 3.14 oder neuer, nutzt
-ausschließlich die Standardbibliothek und startet direkt, ohne venv und ohne
-Paketinstallation.
+Commits des aufrufenden Repositorys. Es braucht Git und Python 3.14 oder neuer und
+kommt als Befehl `changelog` mit dem pipx-Paket, samt seiner Abhängigkeit
+`mmit-clitheme` für Hilfe und Ausgabe (siehe
+[README](../../README.de.md#schnellstart)). Im Checkout von ProjectTools startet
+`bin/changelog` es mit der `.venv` aus `make setup`.
 
 ## Übersicht
 
@@ -16,9 +18,9 @@ Paketinstallation.
 ## Aufruf
 
 ```bash
-python3 "${PROJECT_TOOLS}/python/changelog.py" --dry-run
-python3 "${PROJECT_TOOLS}/python/changelog.py" --generate
-python3 "${PROJECT_TOOLS}/python/changelog.py" --commit
+changelog --dry-run
+changelog --generate
+changelog --commit
 ```
 
 - **`-n`/`--dry-run`** zeigt die Datei nur, **`-g`/`--generate`** schreibt sie.
@@ -66,8 +68,8 @@ erzeugten Datei werden überschrieben.
 
 ## Einbindung beim Release
 
-Das konsumierende Makefile ruft nach einem erfolgreichen `semVerBump` das
-Skript mit `--commit` auf, mit [tag-version](tag-version.md#einbindung-in-ein-makefile)
+Das konsumierende Makefile ruft nach einem erfolgreichen `semVerBump`
+`changelog --commit` auf, mit [tag-version](tag-version.md#einbindung-in-ein-makefile)
 zwischen `tag-version <teil>` und `tag-version --fast-forward`. Bump, Tag und
 Changelog-Commit bleiben lokal; der Changelog-Commit liegt nach dem Release-Tag. Veröffentlicht wird danach von
 Hand:

@@ -22,6 +22,8 @@ dependencies = [
     "mmit-bashlib @ git+https://github.com/MikeMitterer/bash-lib.git@v0.21.0+261128.1332.05ce66",
     # deno für docs-check und screenshots (src/deno/)
     "deno>=2",
+    # Hilfe und Ausgabe von changelog (cli_theme); ab 0.15 auf PyPI.
+    "mmit-clitheme>=0.15",
 ]
 
 [project.urls]

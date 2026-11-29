@@ -15,7 +15,9 @@ Theme. clitheme ab 0.14.0 ist Voraussetzung.
   `clitheme export --deno`, `src/deno/clitheme-map.ts` macht daraus die
   Import-Map. Überschriften, Zeilen und Statuszeilen sehen aus wie die von
   `cli.lib.sh` im selben Theme; ein Test vergleicht beide Byte für Byte.
-- **Python-Werkzeuge** (Hilfe von `projecttools`, `changelog`, `py-run` und
+- **changelog** gibt Hilfe und Meldungen über die Python-Bibliothek `cli_theme`
+  von clitheme aus (`mmit-clitheme`, Abhängigkeit des Pakets).
+- **Übrige Python-Werkzeuge** (Hilfe von `projecttools`, `py-run` und
   `dockerhub-readme`) lesen es in `src/python/projecttools/ui/colors.py` mit
   `clitheme export --json`. Eine Zeile sieht aus wie `usageLine` aus `cli.lib.sh`,
   eine Überschrift wie `printThemeHeading`; ein Test vergleicht beide Byte für
@@ -23,7 +25,7 @@ Theme. clitheme ab 0.14.0 ist Voraussetzung.
 
 ```bash
 CLI_THEME=ocean ./src/bash/py-run.sh --help
-CLI_THEME=ocean python3 src/python/changelog.py --help
+CLI_THEME=ocean bin/changelog --help
 ```
 
 Einrückungen (`THEME_INDENT_GROUP`, `THEME_INDENT_TARGET`), Spaltenbreite
