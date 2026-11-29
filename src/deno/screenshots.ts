@@ -38,7 +38,8 @@
  *   --allow-sys       homedir, osRelease, cpus (playwright-core beim Start)
  *   --allow-read      lesen ohne Liste: Config, npm-Cache und Chrome
  * Die Seiten lädt Chrome; Anfragen an andere Herkünfte als die Basisadresse und
- * allowedOrigins bricht das Routing ab, und der Lauf scheitert.
+ * allowedOrigins bricht das Routing ab, und der Lauf scheitert. Antworten ab 400 beenden den
+ * Lauf, außer sie stehen mit Status und Adresse in expectedErrors.
  *
  * Exit-Codes: 0 alles aufgenommen bzw. alles in Ordnung, 1 Config ungültig, ein Schritt oder
  * eine Prüfung gescheitert (Bild und Schritt stehen in der Meldung), 2 falscher Aufruf.
@@ -90,6 +91,16 @@ export interface Login {
   rule: { length: number; require: CharClass[]; symbols: string };
 }
 
+/**
+ * Fehlerantwort, die bei der App normal ist (etwa 401 vor der Anmeldung): Status und Adresse
+ * relativ zu baseUrl, `*` steht für einen Pfadabschnitt. `pattern` ist daraus gebaut.
+ */
+export interface ExpectedError {
+  status: number;
+  url: string;
+  pattern: RegExp;
+}
+
 export interface Config {
   root: string;
   baseUrl: URL;
@@ -103,6 +114,7 @@ export interface Config {
   settle: { delayMs: number; mouse: [number, number] };
   timeoutMs: number;
   allowedOrigins: string[];
+  expectedErrors: ExpectedError[];
   login?: Login;
   shots: Shot[];
 }
@@ -132,6 +144,7 @@ const TOP_KEYS = [
   "settle",
   "timeoutMs",
   "allowedOrigins",
+  "expectedErrors",
   "login",
   "shots",
 ];
@@ -231,6 +244,37 @@ function parseSteps(raw: unknown, where: string): Step[] {
     if ("login" in step) throw new ConfigError(`${where}, Schritt ${i + 1}: login hier nicht`);
   });
   return steps;
+}
+
+/**
+ * Abschnitt expectedErrors: je Eintrag status (400 bis 599) und url. Die Adresse wird wie goto
+ * gegen baseUrl aufgelöst; `*` passt auf beliebige Zeichen außer `/`, `?` und `#`.
+ */
+function parseExpectedErrors(raw: unknown, baseUrl: URL): ExpectedError[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new ConfigError("expectedErrors: Liste erwartet");
+  return raw.map((entry, i) => {
+    const where = `expectedErrors ${i + 1}`;
+    if (!isObject(entry)) throw new ConfigError(`${where}: Objekt mit status und url erwartet`);
+    for (const key of Object.keys(entry)) {
+      if (!["status", "url"].includes(key)) {
+        throw new ConfigError(`${where}: unbekannter Schlüssel „${key}“`);
+      }
+    }
+    const status = entry.status;
+    if (typeof status !== "number" || !Number.isInteger(status) || status < 400 || status > 599) {
+      throw new ConfigError(`${where}, status: ganze Zahl von 400 bis 599 erwartet`);
+    }
+    const url = text(entry.url, `${where}, url`);
+    let href: string;
+    try {
+      href = new URL(url, baseUrl).href;
+    } catch {
+      throw new ConfigError(`${where}, url: keine gültige Adresse`);
+    }
+    const escaped = href.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return { status, url, pattern: new RegExp(`^${escaped.join("[^/?#]*")}$`) };
+  });
 }
 
 /** Abschnitt login; die Zugangsdatei relativ zum Projekt-Root, `override` relativ zum CWD. */
@@ -449,6 +493,7 @@ export function loadConfig(file: string, credentials?: string): Config {
     },
     timeoutMs: count(raw.timeoutMs, "timeoutMs", 10000),
     allowedOrigins: [baseUrl.origin, ...origins],
+    expectedErrors: parseExpectedErrors(raw.expectedErrors, baseUrl),
     login,
     shots,
   };
@@ -496,11 +541,23 @@ class RunError extends Error {
   }
 }
 
-/** Fail-closed: sammelt Konsolen- und Seitenfehler, HTTP ≥ 400 und fremde Herkünfte. */
+/** Konsolenfehler, den Chrome zu jeder Antwort ab 400 meldet; Adresse in location().url. */
+const FAILED_RESOURCE = /^Failed to load resource: the server responded with a status of (\d{3})\b/;
+
+/**
+ * Fail-closed: sammelt Konsolen- und Seitenfehler, HTTP ≥ 400 und fremde Herkünfte. Eine
+ * erwartete Fehlerantwort und Chromes Konsolenfehler dazu zählen nicht.
+ */
 class Collector {
   readonly problems: string[] = [];
 
-  constructor(readonly allowed: string[]) {}
+  constructor(readonly allowed: string[], readonly expected: ExpectedError[]) {}
+
+  /** Passt Status und Adresse (ohne #Anker) auf einen Eintrag aus expectedErrors? */
+  isExpected(status: number, url: string): boolean {
+    const address = url.split("#")[0];
+    return this.expected.some((entry) => entry.status === status && entry.pattern.test(address));
+  }
 
   async attach(context: BrowserContext): Promise<void> {
     await context.route("**/*", (route) => {
@@ -518,11 +575,14 @@ class Collector {
 
   watch(page: Page): void {
     page.on("console", (message) => {
-      if (message.type() === "error") this.problems.push(`Konsolenfehler: ${message.text()}`);
+      if (message.type() !== "error") return;
+      const failed = FAILED_RESOURCE.exec(message.text());
+      if (failed && this.isExpected(Number(failed[1]), message.location().url)) return;
+      this.problems.push(`Konsolenfehler: ${message.text()}`);
     });
     page.on("pageerror", (error) => this.problems.push(`Seitenfehler: ${error.message}`));
     page.on("response", (response) => {
-      if (response.status() >= 400) {
+      if (response.status() >= 400 && !this.isExpected(response.status(), response.url())) {
         this.problems.push(`HTTP ${response.status()}: ${response.url()}`);
       }
     });
@@ -637,7 +697,7 @@ async function openBrowser(config: Config, chrome: string): Promise<Session> {
       },
       { origin: config.baseUrl.origin, entries: config.localStorage },
     );
-    const collector = new Collector(config.allowedOrigins);
+    const collector = new Collector(config.allowedOrigins, config.expectedErrors);
     await collector.attach(context);
     const page = await context.newPage();
     await page.goto(config.baseUrl.href, { waitUntil: "load" });

@@ -94,6 +94,7 @@ Unbekannte Schlüssel sind ein Fehler.
 | `settle` | nein | `{ "delayMs": …, "mouse": [x, y] }`: Wartezeit vor dem Bild und Mausposition | 500 ms, links unten |
 | `timeoutMs` | nein | Höchstzeit je Schritt | 10000 |
 | `allowedOrigins` | nein | Weitere Herkünfte, die die Seiten laden dürfen (etwa ein CDN) | nur `baseUrl` |
+| `expectedErrors` | nein | Fehlerantworten, die bei der App normal sind, siehe [Erwartete Fehlerantworten](#erwartete-fehlerantworten) | keine |
 | `login` | nein | Anmeldung für den Schritt `login`, siehe [Anmeldung](#anmeldung) | — |
 | `shots` | ja | Liste der Aufnahmen, in dieser Reihenfolge | — |
 
@@ -117,6 +118,31 @@ Ein Schritt hat genau eine Aktion. Selektoren sind Playwright-Selektoren, etwa
 | `{ "waitFor": "selektor" }` | Warten, bis das Element sichtbar ist |
 | `{ "submit": "selektor" }` | Formular absenden wie `form.requestSubmit()`, mit Prüfung der Felder |
 | `{ "login": "konto" }` | Mit diesem Konto der Zugangsdatei anmelden, siehe [Anmeldung](#anmeldung) |
+
+### Erwartete Fehlerantworten
+
+**Jede Antwort ab HTTP 400 beendet den Lauf, außer sie steht in
+`expectedErrors`.** Manche Apps liefern solche Antworten im normalen Betrieb,
+etwa 401 auf die Frage nach der Sitzung vor der Anmeldung oder 404 für Daten,
+die ein frisches Konto noch nicht hat. Ein Eintrag nennt Status und Adresse:
+
+```json
+"expectedErrors": [
+  { "status": 401, "url": "/api/auth/session" },
+  { "status": 404, "url": "/api/data/settings/*" }
+]
+```
+
+| Schlüssel | Pflicht | Bedeutung |
+|---|---|---|
+| `status` | ja | HTTP-Status von 400 bis 599 |
+| `url` | ja | Adresse relativ zu `baseUrl` wie bei `goto`, samt Query; `*` steht für beliebige Zeichen außer `/`, `?` und `#` |
+
+Passt eine Antwort mit Status und Adresse auf einen Eintrag, zählt sie nicht als
+Fehler, und Chromes Konsolenfehler dazu („Failed to load resource: the server
+responded with a status of …“) auch nicht. Jede andere Antwort ab 400 und jeder
+andere Konsolenfehler beenden den Lauf weiter. Ein Eintrag mit unbekanntem
+Schlüssel, einem Status unter 400 oder ohne `url` ist ein Fehler in der Config.
 
 [↑ Übersicht](#übersicht)
 
@@ -214,6 +240,12 @@ Teststack an; ihr Ort kommt beim Aufruf dazu:
   "colorScheme": "dark",
   "localStorage": { "stockportfolio.locale": "en", "stockportfolio.theme": "mangolila" },
   "settle": { "delayMs": 800 },
+  "expectedErrors": [
+    { "status": 401, "url": "/api/auth/session" },
+    { "status": 404, "url": "/api/data/allowlist/*" },
+    { "status": 404, "url": "/api/data/snapshots/*" },
+    { "status": 404, "url": "/api/data/settings/current" }
+  ],
   "login": {
     "steps": [
       { "fill": "input[type=text]", "value": "{username}" },
@@ -243,7 +275,10 @@ Teststack an; ihr Ort kommt beim Aufruf dazu:
 }
 ```
 
-Ohne `credentials` in `login` muss `--credentials` beim Aufruf stehen.
+Ohne `credentials` in `login` muss `--credentials` beim Aufruf stehen. Vor der
+Anmeldung antwortet die App auf die Sitzungsabfrage mit 401, ein frisches Konto
+bekommt für noch fehlende Daten 404; `expectedErrors` lässt genau diese
+Antworten zu.
 
 [↑ Übersicht](#übersicht)
 
@@ -255,8 +290,10 @@ Das Werkzeug scheitert geschlossen. Jeder der folgenden Fälle endet mit Exit-Co
 - die Config ist ungültig (unbekannter Schritt, fehlendes Pflichtfeld, fehlender
   Zielordner),
 - ein Element erscheint nicht innerhalb von `timeoutMs`,
-- die Seite meldet einen Konsolen- oder Seitenfehler,
-- eine Antwort hat einen HTTP-Status ab 400,
+- die Seite meldet einen Konsolen- oder Seitenfehler (ausgenommen Chromes
+  Meldung zu einer erwarteten Fehlerantwort),
+- eine Antwort hat einen HTTP-Status ab 400 und steht nicht in
+  [`expectedErrors`](#erwartete-fehlerantworten),
 - die Seite fragt eine andere Herkunft an als `baseUrl` und `allowedOrigins`;
   diese Anfrage bricht das Werkzeug ab.
 
