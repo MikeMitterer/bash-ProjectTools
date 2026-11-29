@@ -15,7 +15,7 @@ installieren:
 .venv/bin/python -m pip install -e /pfad/zu/ProjectTools
 ```
 
-Das zieht BashLib und Deno als Abhängigkeiten mit; wer nur die Python-Module
+Das zieht BashLib, Deno und `mmit-clitheme` als Abhängigkeiten mit; wer nur die Python-Module
 braucht, ergänzt `--no-deps`. Beides verlangt Python 3.14 oder neuer. Die
 Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
 `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info` und `tag-version` installiert

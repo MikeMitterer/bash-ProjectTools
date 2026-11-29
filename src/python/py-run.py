@@ -58,7 +58,7 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         description=_("List and run ProjectTools Python scripts."),
         formatter_class=HelpFormatter,
         add_help=False,
-        epilog=_("Examples:") + "\n  py-run.sh --list\n  py-run.sh --run changelog --help",
+        epilog=_("Examples:") + "\n  py-run.sh --list\n  py-run.sh --run dockerhub-readme --help",
     )
     parser.color = False
     group = parser.add_argument_group(_("Options"))

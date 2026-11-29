@@ -84,7 +84,8 @@ projecttools --version
 
 Danach stehen die Befehle aus der [Werkzeug-Tabelle](#werkzeuge) im PATH, dazu
 `projecttools`, das ohne Argument alle Befehle auflistet, je Befehl eine
-Zeile, und am Ende unter „Hinweise“ typische Aufrufe zeigt. Das Paket bringt BashLib und Deno als Abhängigkeiten mit; `PROJECT_TOOLS`
+Zeile, und am Ende unter „Hinweise“ typische Aufrufe zeigt. Das Paket bringt BashLib, Deno und die Python-Bibliothek von clitheme
+(`mmit-clitheme`, für `changelog`) als Abhängigkeiten mit; `PROJECT_TOOLS`
 braucht es dafür nicht. Ein gesetztes `BASH_LIBS` hat Vorrang
 vor der mitgelieferten BashLib.
 

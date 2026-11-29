@@ -141,7 +141,7 @@ def test_old_interpreter_override_is_rejected(old_python: str, tmp_path: Path) -
 
 @pytest.mark.parametrize("arguments", [["--help"], ["--unknown"]])
 def test_old_interpreter_switches_to_suitable_python(
-    old_python: str, arguments: list[str], tmp_path: Path
+    old_python: str, arguments: list[str], stdlib_tools: Path, tmp_path: Path
 ) -> None:
     """Ohne Override startet der Runner sich unter einem passenden Python aus dem PATH neu."""
     calls = tmp_path / "calls"
@@ -150,16 +150,16 @@ def test_old_interpreter_switches_to_suitable_python(
     wrapper.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\nexec "{sys.executable}" "$@"\n')
     wrapper.chmod(0o755)
     path = os.pathsep.join([str(wrapper.parent), os.environ["PATH"]])
-    runner = ROOT / "src/python/py-run.py"
+    runner = stdlib_tools / "src/python/py-run.py"
     result = subprocess.run(
-        [old_python, str(runner), "-r", "changelog", *arguments],
+        [old_python, str(runner), "-r", "demo", *arguments],
         env=environment(tmp_path, PATH=path),
         capture_output=True,
         text=True,
     )
-    assert f"{runner} -r changelog {' '.join(arguments)}" in calls.read_text().splitlines()
+    assert f"{runner} -r demo {' '.join(arguments)}" in calls.read_text().splitlines()
     direct = subprocess.run(
-        [sys.executable, str(ROOT / "src/python/changelog.py"), *arguments],
+        [sys.executable, str(stdlib_tools / "src/python/demo.py"), *arguments],
         env=environment(tmp_path),
         capture_output=True,
         text=True,
@@ -171,37 +171,27 @@ def test_old_interpreter_switches_to_suitable_python(
 
 @pytest.mark.parametrize("entry", ["python", "bash"])
 @pytest.mark.parametrize("arguments", [[], ["--help"], ["--dry-run"], ["--unknown"]])
-def test_changelog_runs_without_installation(
-    entry: str, arguments: list[str], tmp_path: Path
+def test_stdlib_tool_runs_without_installation(
+    entry: str, arguments: list[str], stdlib_tools: Path, tmp_path: Path
 ) -> None:
     """Stdlib-Werkzeuge brauchen keine Paketumgebung; Ausgabe wie beim direkten Aufruf."""
     command = (
-        [sys.executable, str(ROOT / "src/python/py-run.py")]
+        [sys.executable, str(stdlib_tools / "src/python/py-run.py")]
         if entry == "python"
-        else [str(ROOT / "src/bash/py-run.sh")]
+        else [str(stdlib_tools / "src/bash/py-run.sh")]
     )
     repository = tmp_path / "repo"
     repository.mkdir()
-    if arguments == ["--dry-run"]:
-        for arguments_git in [
-            ["init", "-b", "master"],
-            ["config", "user.name", "Test"],
-            ["config", "user.email", "test@example.invalid"],
-            ["config", "core.hooksPath", str(tmp_path / "no-hooks")],
-            ["commit", "--allow-empty", "-m", "feat: Example"],
-            ["tag", "v0.1.0"],
-        ]:
-            subprocess.run(["git", *arguments_git], cwd=repository, check=True, capture_output=True)
     values = environment(tmp_path, PYTHON_BOOTSTRAP=sys.executable, CLI_THEME="ocean")
     result = subprocess.run(
-        [*command, "-r", "changelog", *arguments],
+        [*command, "-r", "demo", *arguments],
         env=values,
         cwd=repository,
         text=True,
         capture_output=True,
     )
     direct = subprocess.run(
-        [sys.executable, str(ROOT / "src/python/changelog.py"), *arguments],
+        [sys.executable, str(stdlib_tools / "src/python/demo.py"), *arguments],
         env=values,
         cwd=repository,
         text=True,
@@ -214,11 +204,13 @@ def test_changelog_runs_without_installation(
 
 
 @pytest.mark.parametrize("arguments", [[], ["--help"], ["--unknown"]])
-def test_named_symlink_dispatches_without_run_option(arguments: list[str], tmp_path: Path) -> None:
+def test_named_symlink_dispatches_without_run_option(
+    arguments: list[str], stdlib_tools: Path, tmp_path: Path
+) -> None:
     """Ein relativer Link wählt das Werkzeug ohne eingebettete Argumente."""
     local_tools = tmp_path / "local tools"
-    local_tools.symlink_to(ROOT, target_is_directory=True)
-    alias = tmp_path / "changelog.sh"
+    local_tools.symlink_to(stdlib_tools, target_is_directory=True)
+    alias = tmp_path / "demo.sh"
     alias.symlink_to("local tools/src/python/py-run.py")
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin/python3").symlink_to(sys.executable)
@@ -231,9 +223,7 @@ def test_named_symlink_dispatches_without_run_option(arguments: list[str], tmp_p
     assert not (tmp_path / "cache" / "projecttools").exists()
 
 
-@pytest.mark.parametrize(
-    "script, option", [("changelog", "--generate"), ("dockerhub-readme", "--preview")]
-)
+@pytest.mark.parametrize("script, option", [("dockerhub-readme", "--preview")])
 def test_shipped_alias_preserves_german_output(script: str, option: str, tmp_path: Path) -> None:
     """Ausgelieferte Links laden Kataloge relativ zum echten Python-Ziel."""
     alias = ROOT / "src/bash" / f"{script}.sh"

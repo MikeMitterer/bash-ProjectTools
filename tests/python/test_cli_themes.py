@@ -105,7 +105,7 @@ def help_line(output: str, label: str) -> tuple[str, str]:
 @pytest.mark.parametrize(
     "command",
     [
-        [str(RUNNER), "--run", "changelog", "--help"],
+        [str(ROOT / "bin/changelog"), "--help"],
         [str(RUNNER), "--run", "dockerhub-readme", "--help"],
         [str(RUNNER), "--help"],
         [sys.executable, "-c", "from projecttools.cli import main; main()", "--help"],
@@ -150,14 +150,15 @@ def test_runner_help_list_and_errors_do_not_install(
     assert result.returncode == status, result.stderr
     assert "Traceback" not in result.stderr
     if arguments == ["--list"]:
-        assert "changelog" in result.stdout and "dockerhub-readme" in result.stdout
+        # changelog braucht cli_theme und ist kein Werkzeug von py-run mehr.
+        assert "dockerhub-readme" in result.stdout and "changelog" not in result.stdout
         assert "colors" not in result.stdout and "py-run" not in result.stdout
     assert not (tmp_path / "cache" / "projecttools").exists()
 
 
-def test_runner_forwards_help_without_installation(tmp_path: Path) -> None:
+def test_runner_forwards_help_without_installation(stdlib_tools: Path, tmp_path: Path) -> None:
     result = subprocess.run(
-        [str(RUNNER), "--run", "changelog", "--help"],
+        [str(stdlib_tools / "src/bash/py-run.sh"), "--run", "demo", "--help"],
         env={**os.environ, "XDG_CACHE_HOME": str(tmp_path / "cache")},
         text=True,
         capture_output=True,
@@ -167,9 +168,9 @@ def test_runner_forwards_help_without_installation(tmp_path: Path) -> None:
     assert not (tmp_path / "cache" / "projecttools").exists()
 
 
-def test_runner_forwards_exit_code_without_environment(tmp_path: Path) -> None:
+def test_runner_forwards_exit_code_without_environment(stdlib_tools: Path, tmp_path: Path) -> None:
     result = subprocess.run(
-        [str(RUNNER), "--run", "changelog.py", "--unknown"],
+        [str(stdlib_tools / "src/bash/py-run.sh"), "--run", "demo.py", "--unknown"],
         env={**os.environ, "XDG_CACHE_HOME": str(tmp_path / "cache")},
         text=True,
         capture_output=True,

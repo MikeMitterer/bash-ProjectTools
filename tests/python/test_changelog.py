@@ -9,8 +9,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from projecttools.ui.colors import Theme
-
 TOOL = Path(__file__).resolve().parents[2] / "src/python/changelog.py"
 
 
@@ -268,17 +266,18 @@ class ChangelogTests(unittest.TestCase):
         self.git("tag", "v0.1.0")
         status, help_output = self.terminal("-h")
         self.assertEqual(status, 0, help_output)
-        # Farben aus dem Theme von clitheme; wie usageLine die ganze Beschriftung in TARGET.
-        role = Theme().values
-        self.assertIn(f"{role['THEME_COLOR_TARGET']}-g | --generate", help_output)
-        self.assertIn(f"{role['THEME_COLOR_TARGET']}-o | --output OUTPUT", help_output)
-        self.assertIn(f"{role['THEME_COLOR_SUCCESS']}python3", help_output)
+        # Farben aus dem Theme von clitheme (cli_theme): am Terminal stehen Optionen,
+        # Beispiele, ✓ und ✗ in einer Farbe; welche, legt das Theme fest.
+        colored = r"\x1b\[[0-9;]*m"
+        self.assertRegex(help_output, colored + r"-g \| --generate")
+        self.assertRegex(help_output, colored + r"-o \| --output")
+        self.assertRegex(help_output, colored + r"python3 changelog\.py --dry-run")
         status, output = self.terminal("-g")
         self.assertEqual(status, 0, output)
-        self.assertIn(f"{role['THEME_COLOR_SUCCESS']}✓", output)
+        self.assertRegex(output, colored + "✓")
         status, output = self.terminal("--unknown")
         self.assertEqual(status, 2)
-        self.assertIn(f"{role['THEME_COLOR_DANGER']}✗", output)
+        self.assertRegex(output, colored + "✗")
         self.assertNotIn("Traceback", output)
         self.env["NO_COLOR"] = "1"
         self.assertNotIn("\x1b[", self.terminal("-g")[1])

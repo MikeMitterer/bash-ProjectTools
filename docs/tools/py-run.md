@@ -7,7 +7,7 @@ Werkzeug Pakete, richtet der Runner dafür einmalig eine eigene venv ein; die
 Umgebung des Projekts bleibt unberührt.
 
 Im pipx-Paket gibt es keinen Befehl `py-run`: Jedes Python-Werkzeug hat dort
-einen eigenen Befehl (`changelog`, `dockerhub-readme`), und `projecttools`
+einen eigenen Befehl (`dockerhub-readme`), und `projecttools`
 listet alle auf. `py-run.py` steckt trotzdem im Paket und richtet für
 `dockerhub-readme` die Werkzeug-venv ein.
 
@@ -22,7 +22,6 @@ listet alle auf. `py-run.py` steckt trotzdem im Paket und richtet für
 
 ```bash
 ./src/bash/py-run.sh --list
-./src/bash/py-run.sh --run changelog --dry-run
 ./src/bash/py-run.sh --run dockerhub-readme --preview
 ```
 
@@ -40,11 +39,10 @@ erscheint die Hilfe. Hilfe und Liste installieren nichts.
 ## Benannte Symlinks
 
 Ein Symlink auf `../python/py-run.py` startet das Werkzeug seines Namens, mit
-oder ohne `.sh`. So sind `src/bash/dockerhub-readme.sh` und
-`src/bash/changelog.sh` angelegt:
+oder ohne `.sh`. So ist `src/bash/dockerhub-readme.sh` angelegt:
 
 ```bash
-./src/bash/changelog.sh --dry-run
+./src/bash/dockerhub-readme.sh --preview
 ```
 
 Alle Argumente gehen unverändert an das Werkzeug. Den Link direkt ausführen,
@@ -59,7 +57,7 @@ in `requires-python` in `pyproject.toml`, im installierten Paket in dessen
 Paketdaten. Werkzeuge mit reiner Standardbibliothek brauchen keine venv.
 
 Startet ein älteres Python den Runner, etwa das System-`python3` von macOS
-bei `python3 src/python/py-run.py -r changelog`, startet er sich unter einem
+bei `python3 src/python/py-run.py -r dockerhub-readme`, startet er sich unter einem
 passenden Interpreter aus dem PATH neu. Geprüft werden nacheinander
 `python3.X` ab der Mindestversion, die kleinste zuerst (etwa `python3.14`,
 dann `python3.15`), und zuletzt `python3`. Dieselbe Wahl gilt für die

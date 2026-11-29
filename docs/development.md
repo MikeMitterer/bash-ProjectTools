@@ -252,7 +252,7 @@ erneut bumpen.
 | Pfad | Inhalt |
 |---|---|
 | `bin/` | Bash-Starter der Befehle des Pakets: `projecttools`, die übrigen sind Links darauf; laufen ohne Python-Starter, auch wenn der Interpreter der venv fehlt |
-| `src/bash/` | Bash-Skripte; `changelog.sh` und `dockerhub-readme.sh` sind Links auf `py-run.py` |
+| `src/bash/` | Bash-Skripte; `dockerhub-readme.sh` ist ein Link auf `py-run.py` |
 | `src/python/` | Python-Werkzeuge, der Runner `py-run.py` und das Paket `projecttools` mit dem Python-Teil der Befehle (`projecttools/cli.py`) |
 | `src/deno/` | Die Prüfung von `docs-check` und `clitheme-map.ts`, die Import-Map für das Deno-Paket `@mmit/clitheme` der installierten clitheme-Version |
 | `tests/` | Tests je Sprache: `bash/`, `deno/`, `python/` |

@@ -85,7 +85,8 @@ projecttools --version
 Afterwards the commands from the [tool table](#tools) are on the PATH, plus
 `projecttools`, which without arguments lists all commands, one line each,
 and ends with typical calls under "Hinweise".
-The package brings BashLib and Deno as dependencies; it does not need
+The package brings BashLib, Deno and the Python library of clitheme
+(`mmit-clitheme`, for `changelog`) as dependencies; it does not need
 `PROJECT_TOOLS`. A `BASH_LIBS` that is already set takes
 precedence over the bundled BashLib.
 

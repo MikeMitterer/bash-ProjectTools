@@ -1,7 +1,9 @@
 """ProjectTools als pip-Paket: Befehle, Version, Paketdaten und Editable-Install.
 
 Installiert in temporäre venvs ohne Abhängigkeiten (--no-deps); BashLib kommt
-dabei aus BASH_LIBS bzw. bashlib-path der .venv, deno aus dem PATH. Braucht
+dabei aus BASH_LIBS bzw. bashlib-path der .venv, deno aus dem PATH. Nur
+mmit-clitheme (Hilfe und Ausgabe von changelog) kommt mit seinen Abhängigkeiten
+aus dem Paketindex bzw. pip-Cache, in der Version aus pyproject.toml. Braucht
 Python 3.14 oder neuer und Zugriff auf setuptools über den Paketindex oder den pip-Cache.
 """
 
@@ -41,6 +43,25 @@ def pip(venv: Path, *arguments: str) -> None:
             "--disable-pip-version-check",
             "--no-deps",
             *arguments,
+        ],
+        check=True,
+    )
+
+
+def install(venv: Path, *arguments: str) -> None:
+    """ProjectTools ohne Abhängigkeiten, dazu mmit-clitheme mit der Versionsangabe aus
+    pyproject.toml samt dessen Abhängigkeiten."""
+    pip(venv, *arguments)
+    theme = next(d for d in PYPROJECT["project"]["dependencies"] if d.startswith("mmit-clitheme"))
+    subprocess.run(
+        [
+            str(venv / "bin/python"),
+            "-m",
+            "pip",
+            "install",
+            "--quiet",
+            "--disable-pip-version-check",
+            theme,
         ],
         check=True,
     )
@@ -89,14 +110,14 @@ def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(scope="module")
 def installed(wheel: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     venv = make_venv(tmp_path_factory.mktemp("installed") / "venv")
-    pip(venv, str(wheel))
+    install(venv, str(wheel))
     return venv
 
 
 @pytest.fixture(scope="module")
 def editable(tmp_path_factory: pytest.TempPathFactory) -> Path:
     venv = make_venv(tmp_path_factory.mktemp("editable") / "venv")
-    pip(venv, "-e", str(ROOT))
+    install(venv, "-e", str(ROOT))
     return venv
 
 
@@ -312,8 +333,9 @@ def test_overview_colors_only_from_theme(installed: Path, tmp_path: Path) -> Non
     usage = next(line for line in output.splitlines() if "usage:" in line)
     assert "\x1b[" not in usage, repr(usage)
     heading = {
-        word: next(line for line in output.splitlines() if word in line and line.endswith(":"))
-        .replace(word, "X")
+        word: next(
+            line for line in output.splitlines() if word in line and line.endswith(":")
+        ).replace(word, "X")
         for word in ("Befehle", "Optionen")
     }
     assert "\x1b[" in heading["Befehle"], repr(heading)
@@ -348,14 +370,14 @@ def kill_interpreter(venv: Path) -> Path:
 @pytest.fixture(scope="module")
 def installed_dead(wheel: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     venv = make_venv(tmp_path_factory.mktemp("installed-dead") / "venv")
-    pip(venv, str(wheel))
+    install(venv, str(wheel))
     return kill_interpreter(venv)
 
 
 @pytest.fixture(scope="module")
 def editable_dead(tmp_path_factory: pytest.TempPathFactory) -> Path:
     venv = make_venv(tmp_path_factory.mktemp("editable-dead") / "venv")
-    pip(venv, "-e", str(ROOT))
+    install(venv, "-e", str(ROOT))
     return kill_interpreter(venv)
 
 

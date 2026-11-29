@@ -363,8 +363,8 @@ test-deno: require-setup ## Nur die Deno-Tests (docs-check)
 test-python: require-setup ## Nur die Python-Tests  [ARGS="-k name"]
 	@set -f; $(VENV)/bin/python -m pytest -q tests/python $${ARGS:-}
 
-# Shellcheck nur für Bash-Skripte: changelog.sh und dockerhub-readme.sh sind
-# Links auf den Python-Einstieg py-run.py.
+# Shellcheck nur für Bash-Skripte: dockerhub-readme.sh ist ein Link auf den
+# Python-Einstieg py-run.py.
 .PHONY: lint
 lint: require-setup ## Stil- und Fehlerprüfung: Shellcheck, deno lint, Ruff
 	@grep -lE '^#!/usr/bin/env bash' src/bash/*.sh tests/bash/*.sh scripts/*.sh .githooks/* .dev-tools.conf.sh | xargs shellcheck
@@ -409,9 +409,11 @@ precheck: require-bash-libs
 	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
 		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
 
+# changelog braucht das Paket samt cli_theme aus der .venv: bin/changelog dieses
+# Checkouts, wie die anderen Projekte den Befehl changelog (makefile-conventions).
 .PHONY: changelog
-changelog: ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
-	@"$${PROJECT_TOOLS}/bash/changelog.sh" --generate
+changelog: require-setup ## CHANGELOG.md aus Tags und Commits neu schreiben, ohne Commit
+	@"$${WORKSPACE}/bin/changelog" --generate
 
 .PHONY: tag-major tag-minor tag-patch
 tag-major: ## Major-Release, inkompatibel  [MSG="..."]
@@ -427,7 +429,7 @@ export CHANGELOG_LANGUAGE
 # Version und Tag (docs/tools/tag-version.md), dann der Changelog-Commit, zuletzt
 # develop vorspulen; jeder Commit nach dem Vorspulen blockierte develop wieder.
 # Veröffentlicht wird mit git push --follow-tags.
-tag-major tag-minor tag-patch: precheck
+tag-major tag-minor tag-patch: precheck require-setup
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
-	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${PROJECT_TOOLS}/bash/changelog.sh" --commit
+	@LANGUAGE="$${CHANGELOG_LANGUAGE}" "$${WORKSPACE}/bin/changelog" --commit
 	@"$${PROJECT_TOOLS}/bash/tag-version.sh" --fast-forward
