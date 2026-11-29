@@ -2,6 +2,59 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.17.0+261129.1932.0df94 — 2026-11-29
+
+Screenshot-Werkzeug screenshots samt Anmeldung, changelog über cli\_theme
+
+### Breaking changes
+
+- Ausgabe über die Bash-Libs von CLITheme, make.lib.sh aus BashLib entfällt (T-108, T-109) (`7498580`)
+- Hilfe und Ausgabe aus cli\_theme von clitheme (T-111) (`bdda484`)
+
+### Features
+
+- Befehle als Bash-Starter statt Python-Starter (T-101) (`557de51`)
+- --as prüft einen Entwurf am späteren Ort (T-105) (`64b0298`)
+- Anleitungsbilder nach Projekt-Config aufnehmen (T-112) (`b91b6e9`)
+- Anmeldung mit erzwungenem Passwortwechsel (T-113) (`7e29387`)
+
+### Fixes
+
+- Starter isoliert, Werkzeug-venv nach Python-Wechsel neu (T-101, R1-F1, R1-F2) (`2aa4f0b`)
+- Hilfsaufrufe von Python isoliert, Cache bleibt bei Schattenmodul (T-101, R2-F1) (`47c2f8e`)
+- alte Python-Starter laufen bis make install weiter (T-101) (`b023878`)
+- --as prüft nur eine lesbare Datei ohne Zugangsdaten (T-105, R1-F1, R1-F2) (`bf470c1`)
+- venv mit python3 aus dem PATH, tote venv neu bauen, zu altes Python klar melden (T-102) (`a67dab5`)
+- --as prüft das Ziel eines Links auf Zugangsdaten und liest nur den geprüften Pfad (T-105, R2-F1) (`ed07d7d`)
+- venv mit nicht startendem Python gilt als veraltet, auch bei vorhandener Datei (T-102, R1-F1) (`50f3227`)
+- tote oder verlinkte .venv mit rm -rf und venv neu bauen statt venv --clear (T-107) (`e0a7175`)
+- install und uninstall rufen pipx mit --quiet auf (T-110) (`5d5956b`)
+- Befunde aus Runde 1 (T-112) (`9798552`)
+- Beispiele der Hilfe mit dem Aufrufnamen, mmit-clitheme in AGENTS.md (T-111) (`f5379f1`)
+- .partial nach gescheitertem Wechsel behalten und nennen (T-113 R1-F1) (`1e67f4b`)
+
+### Other changes
+
+- Ausgabe über @mmit/clitheme aus clitheme statt eigener Kopie (T-104) (`b845875`)
+- docs-check, dev-ports und repo-info binden cli.lib.sh von CLITheme direkt ein (T-108) (`1c54baf`)
+- Einbindung von cli.lib.sh wie in code-conventions (T-108) (`0aa0f2e`)
+- npm-publish bindet cli.lib.sh von CLITheme direkt ein, BashLib entfällt (T-108) (`bbecbef`)
+
+### Documentation
+
+- Rückstände nach T-101 quittiert (T-101) (`6a52546`)
+- python-package.md nach R1-F1 quittiert (T-101) (`540b45e`)
+- py-run.md nach R2-F1 quittiert (T-101) (`12cfa26`)
+- python-package.md nach T-105 quittiert (T-105) (`3286d42`)
+- python-package.md nach T-104 quittiert (nur package-data geändert) (`0a10b04`)
+- cli-themes.md nach T-107 quittiert (Makefile-Änderung ohne Theme-Bezug) (`bab3710`)
+- cli-themes.md nach Merge von develop erneut quittiert (T-107) (`a9d588b`)
+- docs-check.md und python-package.md nach T-108 quittiert (Ausgabe und Paketinhalt unverändert) (`dca3ae7`)
+- cli-themes.md nach Merge von develop quittiert (T-108) (`3a61bc5`)
+- docs-check.md, dev-ports.md und repo-info.md nach direkter Einbindung von cli.lib.sh quittiert (T-108) (`f2588f8`)
+- screenshots.md nach Runde 1 quittiert, Doku nennt keine Monitorgröße (T-112) (`b0fa3f2`)
+- changelog.md nach Runde 1 quittiert, nennt schon changelog --dry-run (T-111) (`795c4e8`)
+
 ## v0.16.0+261125.1353.5151b — 2026-11-25
 
 docs-check SKILLS prüft Unterbefehle, Python-Bibliotheken und englische --skill-Ausgaben; Makefile nach makefile-conventions (Einrichtungsstempel an den Abhängigkeiten, BASH\_LIBS mit =, require-bash-libs), build-check über devtools
