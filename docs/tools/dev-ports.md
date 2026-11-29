@@ -92,7 +92,9 @@ dev-down: ## Dev-Stack stoppen und Ports freigeben
 ```
 
 Ohne overmind, etwa mit einem einzelnen Vite-Server, nimmt dev-ports den Port
-aus `server.port` der Vite-Konfiguration im Projekt-Root (Name `vite`):
+aus `server.port` der Vite-Konfiguration (Name `vite`): der Datei, die das
+npm-Skript `dev` mit `--config` nennt (etwa `vite --config showcase/vite.config.ts`),
+sonst `vite.config.ts` im Projekt-Root:
 
 ```make
 dev-up: ## Dev-Server starten
@@ -198,14 +200,17 @@ Angaben:
    (`api: env PORT=8080 node server.js`).
 3. **`server.port` der Vite-Konfiguration**, wenn die Zeile Vite startet:
    Sie nennt `vite`, oder das npm-Script, das sie startet (`run NAME`),
-   beginnt in der `package.json` des Ordners mit `vite`. Gelesen wird `vite.config.ts` (auch `.mts`, `.js`, `.mjs`) im
+   beginnt in der `package.json` des Ordners mit `vite`. Gelesen wird die Datei
+   aus `--config DATEI` (in der Zeile oder im gestarteten npm-Script, relativ zum
+   Ordner), sonst `vite.config.ts` (auch `.mts`, `.js`, `.mjs`) im
    Ordner aus `--prefix DIR` oder `cd DIR`, sonst im Projekt-Root. Es zählt
    nur `port:` direkt im äußersten Block `server`, nicht in Kommentaren,
    Proxy-Zielen, `hmr`, `preview` oder `test.server` (Vitest). Ausgeführt wird
    die Konfiguration nicht.
 
 Der Name des Ports ist der Prozessname der Zeile. Ohne `Procfile.dev` gilt
-`server.port` der Vite-Konfiguration im Projekt-Root, mit dem Namen `vite`.
+`server.port` der Vite-Konfiguration, mit dem Namen `vite`: aus der Datei, die
+das npm-Skript `dev` mit `--config` nennt, sonst aus der im Projekt-Root.
 
 Nennt keine Datei einen Port, endet der Aufruf mit Exit-Code 1 und sagt, wo
 der Port hingehört: in die Zeile des Prozesses im `Procfile.dev` oder als

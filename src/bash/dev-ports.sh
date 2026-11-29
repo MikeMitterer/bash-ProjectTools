@@ -32,7 +32,9 @@
 # Die Ports liest es bei jedem Aufruf aus den Dateien, die der Dev-Stack
 # ohnehin hat, im aktuellen Verzeichnis (Projekt-Root): je Prozesszeile im
 # Procfile.dev `--port N`, sonst `PORT=N`, sonst server.port der
-# Vite-Konfiguration im Ordner, in dem die Zeile Vite startet. Der Name eines
+# Vite-Konfiguration im Ordner, in dem die Zeile Vite startet, oder der Datei,
+# die der Aufruf mit `--config` nennt (auch im per `npm run` gestarteten
+# Skript). Ohne Procfile.dev gilt das npm-Skript dev des Projekts. Der Name eines
 # Ports ist der Prozessname (`backend: … --port 8000`). Eine vorhandene Config
 # gilt weiter und zusammen mit dem Procfile (`BACKEND_PORT=8000` → backend);
 # neu anlegen muss sie kein Projekt.
@@ -135,7 +137,8 @@ usage() {
     usageLine "-h | --help            " "Diese Hilfe anzeigen"
     printThemeHeading "Woher die Ports kommen"
     printThemeValue "Procfile.dev" "je Prozess --port N oder PORT=N in der Zeile"
-    printThemeValue "Vite" "server.port in vite.config.ts, wo der Prozess Vite startet (ohne Procfile.dev: im Projekt)"
+    printThemeValue "Vite" "server.port in vite.config.ts, wo der Prozess Vite startet, oder in der Datei aus --config"
+    printThemeValue "Ohne Procfile" "das npm-Skript dev des Projekts, Name vite"
     printThemeValue "Name" "der Prozessname im Procfile.dev, etwa backend"
     printThemeHeading "Hints"
     printThemeValue "Belegung zeigen" "${APPNAME} --status"
@@ -171,14 +174,18 @@ projectPorts() {
 
 # Gibt die benannten Ports aus den Dateien des Dev-Stacks aus ("name port"):
 # aus dem Procfile.dev, ohne Procfile.dev den server.port der
-# Vite-Konfiguration im Projekt-Root unter dem Namen vite.
+# Vite-Konfiguration unter dem Namen vite: die Datei aus --config des
+# npm-Skripts dev, sonst die im Projekt-Root.
 projectNamedPorts() {
     if [[ -f "${PROCFILE}" ]]; then
         procfileNamedPorts
         return 0
     fi
-    local _PORT
-    _PORT="$(viteServerPort .)"
+    local _PORT _CONFIG=""
+    if viteDir "npm run dev" >/dev/null; then
+        _CONFIG="$(viteConfigFile . "npm run dev")"
+    fi
+    _PORT="$(viteServerPort . "${_CONFIG}")"
     [[ -n "${_PORT}" ]] && printf 'vite %s\n' "${_PORT}"
     return 0
 }
@@ -219,7 +226,38 @@ commandPort() {
     fi
     local _DIR
     _DIR="$(viteDir "${_COMMAND}")" || return 0
-    viteServerPort "${_DIR}"
+    viteServerPort "${_DIR}" "$(viteConfigFile "${_DIR}" "${_COMMAND}")"
+}
+
+# Gibt den Befehl eines npm-Skripts aus DIR/package.json aus; leer, wenn es fehlt.
+#
+# Params:
+#   $1 - Ordner mit package.json
+#   $2 - Name des Skripts
+npmScript() {
+    [[ -f "$1/package.json" ]] || return 0
+    sed -nE "s/^.*\"$2\"[[:space:]]*:[[:space:]]*\"([^\"]*)\".*$/\1/p" "$1/package.json" | head -1
+}
+
+# Gibt die Vite-Konfiguration aus, die ein Aufruf mit `--config DATEI` nennt,
+# relativ zu DIR; leer ohne --config. Nennt die Zeile selbst kein --config und
+# startet sie per `npm run NAME` ein Skript, gilt dessen --config.
+#
+# Params:
+#   $1 - Ordner, in dem Vite startet (viteDir)
+#   $2 - Befehl der Prozesszeile
+viteConfigFile() {
+    local -r _DIR="$1"
+    local -r _CONFIG='(^|[[:space:]])--config[ =]+([^[:space:];&|]+)'
+    local -r _RUN='(^|[[:space:]])npm([[:space:]].*)?[[:space:]]run(-script)?[[:space:]]+([A-Za-z0-9:_.-]+)'
+    local _TEXT="$2"
+    if [[ ! "${_TEXT}" =~ ${_CONFIG} && "${_TEXT}" =~ ${_RUN} ]]; then
+        _TEXT="$(npmScript "${_DIR}" "${BASH_REMATCH[4]}")"
+    fi
+    [[ "${_TEXT}" =~ ${_CONFIG} ]] || return 0
+    local _FILE="${BASH_REMATCH[2]//[\"\']/}"
+    [[ "${_FILE}" == /* ]] || _FILE="${_DIR}/${_FILE}"
+    printf '%s\n' "${_FILE}"
 }
 
 # Gibt den Ordner aus, in dem eine Prozesszeile Vite startet; Exit 1, wenn
@@ -260,9 +298,11 @@ viteDir() {
 #
 # Params:
 #   $1 - Ordner
+#   $2 - Datei aus --config (viteConfigFile); leer: vite.config.* im Ordner
 viteServerPort() {
-    local _FILE
-    for _FILE in "$1"/vite.config.{ts,mts,js,mjs}; do
+    local _FILE _FILES=("$1"/vite.config.{ts,mts,js,mjs})
+    [[ -n "${2:-}" ]] && _FILES=("$2")
+    for _FILE in "${_FILES[@]}"; do
         [[ -f "${_FILE}" ]] || continue
         awk '
             BEGIN { depth = 0; inComment = 0; best = 0; port = "" }
