@@ -47,6 +47,7 @@ scripts.
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | Switch an npm package between the local repo and the registry | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | Publish an npm package: log in, check, upload, verify | — |
 | [`publish.py`](docs/tools/publish.md) | `publish` | Upload a built package to PyPI, TestPyPI or npm, to PyPI and npm only from the release tag | Options |
+| [`screenshots.sh`](docs/tools/screenshots.md) | `screenshots` | Take documentation screenshots of a running app as the project config describes, in a visible Chrome; the target folder changes only when every image succeeds | `.screenshots.conf.json` |
 | [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Raise the version on the release branch (main or master) and tag it; `--fast-forward` then fast-forwards the stage (develop); nothing is pushed | `.tag-version.conf.sh` (optional) |
 | [`dockerhub-readme.sh`](docs/tools/dockerhub-readme.md) | `dockerhub-readme` | Transfer the container README with absolute GitHub links to Docker Hub | Options |
 | [`changelog.py`](docs/tools/changelog.md) | `changelog` | `CHANGELOG.md` from release tags and Conventional Commits | Options |
@@ -54,8 +55,8 @@ scripts.
 
 The Bash scripts live in `src/bash/`, the Python tools in `src/python/`.
 `repo-status`, `tag-version` and `pkg-link` need BashLib; `docs-check`, `dev-ports`,
-`npm-publish` and `repo-info` only need clitheme for their output, and `py-run.sh`,
-which starts Python, needs neither.
+`npm-publish`, `repo-info` and `screenshots` only need clitheme for their output, and
+`py-run.sh`, which starts Python, needs neither.
 
 [↑ Contents](#contents)
 
@@ -132,7 +133,8 @@ file.
 
 The config is a Bash snippet that the script sources and then validates. It
 therefore contains only assignments and belongs in the respective project
-repo.
+repo. One exception: `screenshots` reads `.screenshots.conf.json`, because
+screenshots need ordered steps; the file is only read as JSON, never executed.
 
 Every script writes a valid starter config with `--example`; review it once
 afterwards. The keys are described in the tool document, section “Format”.

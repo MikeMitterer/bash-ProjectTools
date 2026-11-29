@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mmit-projecttools"
 version = "0.16.0"
-description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info und tag-version für eigene Projekte"
+description = "ProjectTools: docs-check, repo-status, changelog, dev-ports, dockerhub-readme, npm-publish, pkg-link, publish, repo-info, screenshots und tag-version für eigene Projekte"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
 # Hausvorgabe Python 3.14 (code-conventions); einzige Quelle der Mindestversion,
@@ -20,7 +20,7 @@ dependencies = [
     # ungepusht. Ab v0.3.0 taggt semVerBump nur lokal (tag-version.sh setzt das voraus); ab
     # v0.21.0 kommt die Theme-Ausgabe aus cli.lib.sh von CLITheme (clilib-path im PATH).
     "mmit-bashlib @ git+https://github.com/MikeMitterer/bash-lib.git@v0.21.0+261128.1332.05ce66",
-    # deno für docs-check (src/deno/docs-check.ts)
+    # deno für docs-check und screenshots (src/deno/)
     "deno>=2",
     # Hilfe und Ausgabe von changelog (cli_theme); ab 0.15 auf PyPI.
     "mmit-clitheme>=0.15",
@@ -55,6 +55,7 @@ script-files = [
     "bin/pkg-link",
     "bin/publish",
     "bin/repo-info",
+    "bin/screenshots",
     "bin/tag-version",
 ]
 
@@ -72,9 +73,10 @@ script-files = [
     "npm-publish.sh",
     "pkg-link.sh",
     "repo-info.sh",
+    "screenshots.sh",
     "tag-version.sh",
 ]
-"projecttools.tools.deno" = ["docs-check.ts", "clitheme-map.ts"]
+"projecttools.tools.deno" = ["docs-check.ts", "clitheme-map.ts", "screenshots.ts"]
 "projecttools.tools.python" = [
     "py-run.py",
     "dockerhub-readme.py",

@@ -1,10 +1,11 @@
 /**
  * Import-Map für das Deno-Paket @mmit/clitheme der installierten clitheme-Version.
  *
- * docs-check.ts importiert "@mmit/clitheme"; wo mod.ts liegt, nennt `clitheme export --deno`
+ * docs-check.ts und screenshots.ts importieren "@mmit/clitheme"; wo mod.ts liegt, nennt `clitheme export --deno`
  * (ab clitheme 0.14.0). Der Pfad wird zur Datei-URL, damit Zeichen wie #, % oder Leerzeichen
  * zum Pfad gehören, und die Map kommt als data:-URL in Base64, ohne temporäre Datei. Die
- * einzige Stelle dafür: docs-check.sh ruft dieses Modul auf, die Tests importieren es.
+ * einzige Stelle dafür: docs-check.sh und screenshots.sh rufen dieses Modul auf, die Tests
+ * importieren es.
  *
  * Aufruf: deno run --quiet --allow-run=clitheme src/deno/clitheme-map.ts
  * Ausgabe: die data:-URL für deno run --import-map=…; Exit 1 mit leerem stdout, wenn

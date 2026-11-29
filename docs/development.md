@@ -172,6 +172,14 @@ Was die Suiten besonders prüfen:
   sensiblen Dateien; **`tests/deno/clitheme.test.ts`** die Ausgabe über
   `@mmit/clitheme` gegen `cli.lib.sh` von CLITheme und die Import-Map;
   **`tests/bash/docs-check.test.sh`** Config, Optionen und Exit-Codes.
+- **`tests/deno/screenshots.test.ts`** startet `screenshots.sh` mit den Rechten
+  wie im Einsatz gegen eine lokale Testseite auf `127.0.0.1` (darum
+  `--allow-net=127.0.0.1` in `make test-deno`): Aufnahmen bei offener
+  SSE-Verbindung, Doctor, ungültige Configs, Fehler im Lauf mit unverändertem
+  Zielordner und die Schreibrechte. Chrome startet dabei echt und sichtbar; ohne
+  Google Chrome (oder `CHROME_PATH`) scheitern diese Tests.
+  **`tests/bash/screenshots.test.sh`** prüft Hilfe, Optionen, Config-Suche und
+  die Beispiel-Config.
 - **`tests/python/`** testet Changelog, Runner, `dockerhub-readme` und
   `publish` mit temporären Git-Repositories und echten temporären venvs;
   **`test_publish.py`** ersetzt twine durch ein Skript, das seine Argumente

@@ -10,7 +10,7 @@ Theme. clitheme ab 0.14.0 ist Voraussetzung.
   Bash-Libs von CLITheme aus (`make.lib.sh`, `cli.lib.sh`, Ordner über
   `clilib-path`); die Bash-Skripte ebenso, `docs-check`, `dev-ports`,
   `npm-publish` und `repo-info` direkt, die übrigen über BashLib, das dieselbe `cli.lib.sh` einbindet.
-- **docs-check (Deno)** gibt über das Deno-Paket `@mmit/clitheme` aus, das mit
+- **docs-check und screenshots (Deno)** geben über das Deno-Paket `@mmit/clitheme` aus, das mit
   clitheme kommt (ab 0.14.0) und `clitheme export --json` liest; den Ort nennt
   `clitheme export --deno`, `src/deno/clitheme-map.ts` macht daraus die
   Import-Map. Überschriften, Zeilen und Statuszeilen sehen aus wie die von
