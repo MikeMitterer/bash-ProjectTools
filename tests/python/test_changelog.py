@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parents[2] / "src/python/changelog.py"
+BIN = Path(__file__).resolve().parents[2] / "bin"
 
 
 class ChangelogTests(unittest.TestCase):
@@ -46,6 +47,28 @@ class ChangelogTests(unittest.TestCase):
             text=True,
             capture_output=True,
         )
+
+    def test_help_examples_run_as_shown(self) -> None:
+        """Die Beispiele der Hilfe von bin/changelog laufen so, wie sie dastehen."""
+        self.commit("feat: Initial")
+        self.git("tag", "v0.1.0")
+        values = dict(self.env, NO_COLOR="1", PATH=f"{BIN}{os.pathsep}{self.env['PATH']}")
+        shown = subprocess.run(
+            [str(BIN / "changelog"), "--help"],
+            cwd=self.repo,
+            env=values,
+            text=True,
+            capture_output=True,
+        ).stdout
+        examples = [
+            line.strip() for line in shown.splitlines() if line.strip().startswith("changelog ")
+        ]
+        self.assertEqual(examples, ["changelog --dry-run", "changelog --generate"], shown)
+        for example in examples:
+            result = subprocess.run(
+                ["bash", "-c", example], cwd=self.repo, env=values, text=True, capture_output=True
+            )
+            self.assertEqual(result.returncode, 0, f"{example}: {result.stderr}")
 
     def test_releases_filter_merged_commits_and_messages(self) -> None:
         self.commit("feat(ui): First feature")
@@ -271,7 +294,7 @@ class ChangelogTests(unittest.TestCase):
         colored = r"\x1b\[[0-9;]*m"
         self.assertRegex(help_output, colored + r"-g \| --generate")
         self.assertRegex(help_output, colored + r"-o \| --output")
-        self.assertRegex(help_output, colored + r"python3 changelog\.py --dry-run")
+        self.assertRegex(help_output, colored + r"changelog\.py --dry-run")
         status, output = self.terminal("-g")
         self.assertEqual(status, 0, output)
         self.assertRegex(output, colored + "✓")
@@ -304,7 +327,8 @@ class ChangelogTests(unittest.TestCase):
             {30},
         )
         self.assertRegex(lines[3], r"OUTPUT {3,}Output file")
-        self.assertIn("python3 changelog.py --dry-run", output)
+        self.assertIn("changelog.py --dry-run", output)
+        self.assertNotIn("python3", output)
         self.assertNotIn("--publish", output)
         self.assertNotRegex(output, re.compile(r"\x1b\["))
         self.assertFalse((self.root / "cache" / "projecttools").exists())

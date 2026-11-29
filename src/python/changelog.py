@@ -94,9 +94,10 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
     )
     group.add_argument("-h", "--help", action="help", help=_("Show this help and exit."))
     parser.add_rows(
-        # add_rows setzt den Doppelpunkt der Überschrift selbst.
+        # add_rows setzt den Doppelpunkt der Überschrift selbst. Die Beispiele nennen den
+        # Aufrufnamen (Befehl changelog bzw. das Skript): python3 allein fände cli_theme nicht.
         _("Examples:").rstrip(":"),
-        [(f"python3 {Path(__file__).name} {option}", "") for option in ("--dry-run", "--generate")],
+        [(f"{parser.prog} {option}", "") for option in ("--dry-run", "--generate")],
     )
     return parser.parse_args(arguments or ["--help"])
 
