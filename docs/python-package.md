@@ -17,7 +17,7 @@ installieren:
 
 Das zieht BashLib, Deno und `mmit-clitheme` als Abhängigkeiten mit; wer nur die Python-Module
 braucht, ergänzt `--no-deps`. Beides verlangt Python 3.14 oder neuer. Die
-Befehle `docs-check`, `repo-status`, `changelog`, `dev-ports`,
+Befehle `ai-models`, `docs-check`, `repo-status`, `changelog`, `dev-ports`,
 `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `screenshots` und `tag-version` installiert
 man dagegen mit pipx (siehe
 [README](../README.de.md#schnellstart)).
@@ -31,7 +31,7 @@ Die pipx-Befehle sind Bash-Starter (`bin/projecttools`, die übrigen
 sind Links darauf; im Paket `script-files`), keine Python-Starter. Fällt der
 Interpreter der pipx-venv weg, etwa weil Homebrew eine Python-Version
 entfernt, laufen die Befehle weiter: Die Bash-Werkzeuge brauchen kein Python,
-`projecttools`, `changelog`, `publish` und `dockerhub-readme` nehmen dann
+`projecttools`, `ai-models`, `changelog`, `publish` und `dockerhub-readme` nehmen dann
 `python3` aus dem `PATH`. Neu installieren ist erst nötig, wenn auch das
 fehlt. Aus einem Checkout gestartet (`bin/<befehl>`), nimmt der Starter alles
 aus dessen `src/` und BashLib und Deno aus dessen `.venv`. Eine editierbare

@@ -9,7 +9,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
 
 - Projektbezogene Dev-Scripts, die über mehrere Projekte geteilt werden
   (Abgrenzung: BashTools = projektunabhängige Tools mit `/usr/local/bin`-Deploy)
-- **pipx-Paket** — `pipx install` mit Release-Tag liefert `docs-check`, `repo-status`,
+- **pipx-Paket** — `pipx install` mit Release-Tag liefert `ai-models`, `docs-check`, `repo-status`,
   `changelog`, `dev-ports`, `dockerhub-readme`, `npm-publish`, `pkg-link`, `publish`, `repo-info`, `screenshots`, `tag-version` und `projecttools`; Version, Befehle und Abhängigkeiten (BashLib, deno, mmit-clitheme für changelog)
   stehen nur in `pyproject.toml`; die Befehle sind Bash-Starter unter `bin/` (`script-files`,
   ohne Python-Starter), ihr Python-Teil in `src/python/projecttools/cli.py`.
@@ -68,3 +68,11 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   git-Abfragen in `git_access/release.py`. Liest keine Zugangsdaten: twine aus der `.venv`
   des Projekts bzw. `npm-publish` lesen sie selbst. Nur als pipx-Befehl, nicht über
   `PROJECT_TOOLS`. Tests: `.venv/bin/python -m pytest tests/python/test_publish.py`
+- `src/python/projecttools/ai_models.py` — verfügbare KI-Modelle (Anthropic, OpenAI,
+  OpenRouter) anzeigen und die Modell-Variablen der `.env` eines Projekts prüfen, mit
+  `--update` Nachfolger eintragen. Die `.env` liest nur das Werkzeug (`env_file.py`:
+  byte-genau, mehrzeilige Werte bleiben unberührt); ausgegeben werden nur
+  Variablennamen und Modell-IDs, ein Agent ruft es statt die Datei zu lesen. Keine
+  Weiterleitungen: Ein Schlüssel geht nur an die feste Adresse seines Anbieters.
+  `AI_MODELS_<ANBIETER>_URL` lenkt die Abfragen für Tests auf einen lokalen Server.
+  Nur als pipx-Befehl. Tests: `.venv/bin/python -m pytest tests/python/test_ai_models.py`

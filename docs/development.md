@@ -181,10 +181,13 @@ Was die Suiten besonders prüfen:
   Google Chrome (oder `CHROME_PATH`) scheitern diese Tests.
   **`tests/bash/screenshots.test.sh`** prüft Hilfe, Optionen, Config-Suche und
   die Beispiel-Config.
-- **`tests/python/`** testet Changelog, Runner, `dockerhub-readme` und
-  `publish` mit temporären Git-Repositories und echten temporären venvs;
+- **`tests/python/`** testet Changelog, Runner, `dockerhub-readme`,
+  `publish` und `ai-models` mit temporären Git-Repositories und echten temporären venvs;
   **`test_publish.py`** ersetzt twine durch ein Skript, das seine Argumente
   mitschreibt, und lädt nichts hoch.
+  **`test_ai_models.py`** lenkt `ai-models` über `AI_MODELS_<ANBIETER>_URL` auf
+  einen lokalen Server, der die drei Anbieter spielt; kein Netz nach außen, kein
+  echter Schlüssel.
   **`test_package.py`** baut das pip-Paket, installiert es ohne
   Abhängigkeiten normal und editierbar und ruft die Befehle auf; BashLib kommt
   dabei aus `BASH_LIBS` oder `bashlib-path` der `.venv`, Deno aus dem PATH.

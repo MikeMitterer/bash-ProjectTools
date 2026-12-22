@@ -1,5 +1,5 @@
-"""Python-Teil der Befehle des pip-Pakets: projecttools, changelog, publish und
-dockerhub-readme; dazu Übersicht und --skill aller Befehle.
+"""Python-Teil der Befehle des pip-Pakets: projecttools, ai-models, changelog, publish
+und dockerhub-readme; dazu Übersicht und --skill aller Befehle.
 
 Gestartet werden alle Befehle über den Bash-Starter bin/projecttools: Die
 Bash-Werkzeuge ruft er direkt auf, für die übrigen die gleichnamige Funktion
@@ -37,6 +37,14 @@ class Command:
 
 
 COMMANDS = {
+    "ai-models": Command(
+        "Verfügbare KI-Modelle anzeigen und die Modelle in der .env eines Projekts prüfen",
+        "liest, schreibt",
+        "welche Modell-IDs Anthropic, OpenAI oder OpenRouter gerade anbieten (`--list`), ob die "
+        "Modelle in der `.env` eines Projekts noch gelten (`--check`, mit `--example` auch die "
+        "`.env.example`), Nachfolger eintragen (`--check --update`); die `.env` liest nur das "
+        "Werkzeug, die Ausgabe nennt nur Variablennamen und Modell-IDs",
+    ),
     "docs-check": Command(
         "Nutzerdokumente gegen das Projekt prüfen",
         "liest, schreibt",
@@ -139,6 +147,7 @@ EXAMPLES = (
     Example("Letzter Release-Tag", "repo-info --release-tag", "letzter Release-Tag"),
     Example("Bilder vorab prüfen", "screenshots --doctor", "Chrome, Monitor und App erreichbar"),
     Example("Bilder aufnehmen", "screenshots --run", "alle Bilder aus der Config aufnehmen"),
+    Example("KI-Modelle prüfen", "ai-models --check", "Modelle der .env gegen die Anbieter"),
     Example(
         "Release prüfen",
         "publish pypi -n dist/*",
@@ -247,6 +256,12 @@ def publish() -> int:
     from projecttools.publish import main as publish_main
 
     return publish_main()
+
+
+def ai_models() -> int:
+    from projecttools.ai_models import main as ai_models_main
+
+    return ai_models_main()
 
 
 def dockerhub_readme() -> int:
