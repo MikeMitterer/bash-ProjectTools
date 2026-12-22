@@ -2,6 +2,25 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.20.0+261222.1735.5ae1a — 2026-12-22
+
+ai-models zeigt verfügbare KI-Modelle und prüft die Modelle in der Projekt-Konfiguration
+
+### Features
+
+- KI-Modelle der Anbieter anzeigen und Modell-Einstellungen eines Projekts prüfen (T-117) (`43eb392`)
+
+### Fixes
+
+- Antworten der Anbieter und Schlüsselnamen absichern (T-117) (`e741cae`)
+- Befunde der Runde 1 beheben (T-117) (`49bb0c9`)
+- gelistete IDs ohne übliche Form und offene Anführungszeichen (T-117) (`b185443`)
+
+### Documentation
+
+- Test von ai-models nennen (T-117) (`f77e0c7`)
+- Hilfe nennt, dass die OpenRouter-Erkennung für --list gilt (T-117) (`1afb756`)
+
 ## v0.19.0+261129.2205.8b376 — 2026-11-29
 
 screenshots lässt erwartete Fehlerantworten einer App zu (expectedErrors)
