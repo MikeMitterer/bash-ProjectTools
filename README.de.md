@@ -46,6 +46,7 @@ diesen Skripten.
 | [`dev-ports.sh`](docs/tools/dev-ports.md) | `dev-ports` | Ports des Dev-Stacks oder alle offenen Ports samt Anwendung anzeigen, für Makefiles benannt ausgeben und samt Prozessen freigeben | `Procfile.dev`, Vite-Konfiguration |
 | [`pkg-link.sh`](docs/tools/pkg-link.md) | `pkg-link` | npm-Paket zwischen lokalem Repo und Registry umschalten | `.pkg-link.conf.sh` |
 | [`npm-publish.sh`](docs/tools/npm-publish.md) | `npm-publish` | npm-Paket veröffentlichen: anmelden, prüfen, hochladen, nachsehen | — |
+| [`ai_models.py`](docs/tools/ai-models.md) | `ai-models` | KI-Modelle anzeigen, die Anthropic, OpenAI und OpenRouter gerade anbieten, und die Modell-Einstellungen in der `.env` eines Projekts dagegen prüfen; gibt nur Variablennamen und Modell-IDs aus | Optionen |
 | [`publish.py`](docs/tools/publish.md) | `publish` | Gebautes Paket nach PyPI, TestPyPI oder npm hochladen, nach PyPI und npm nur vom Release-Tag | Optionen |
 | [`screenshots.sh`](docs/tools/screenshots.md) | `screenshots` | Anleitungsbilder einer laufenden App nach der Projekt-Config aufnehmen, in sichtbarem Chrome; der Zielordner ändert sich nur, wenn alle Bilder gelingen | `.screenshots.conf.json` |
 | [`tag-version.sh`](docs/tools/tag-version.md) | `tag-version` | Version auf dem Release-Branch (main oder master) heben und taggen; `--fast-forward` spult danach die Stufe (develop) vor; nichts wird gepusht | `.tag-version.conf.sh` (optional) |

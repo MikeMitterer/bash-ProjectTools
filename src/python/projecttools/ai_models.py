@@ -1,0 +1,665 @@
+"""ai-models: verfügbare KI-Modelle anzeigen und die Modell-Einstellungen eines Projekts prüfen.
+
+Die Listen kommen von den Anbietern selbst (Anthropic, OpenAI, OpenRouter). Schlüssel
+und die übrigen Werte der .env liest nur dieses Werkzeug; ausgegeben werden nur
+Variablennamen, Modell-IDs und das Ergebnis. Ein Schlüssel geht nur an seinen Anbieter,
+OpenRouter wird ohne Schlüssel abgefragt (die Liste ist öffentlich).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from projecttools.ui.colors import HelpFormatter, Theme
+
+ENV_FILE = ".env"
+EXAMPLE_FILE = ".env.example"
+TIMEOUT = 20
+USER_AGENT = "projecttools-ai-models"
+# Variablenname einer .env; andere Zeilen werden übersprungen, ohne sie zu nennen.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# Form einer Modell-ID; nur solche Werte erscheinen in der Ausgabe.
+MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}")
+# Dateien, deren Erwähnung von OpenRouter zeigt, dass das Projekt es nutzt.
+DEPENDENCY_FILES = ("package.json", "deno.json", "pyproject.toml")
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    name: str = ""
+    created: float = 0
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class Provider:
+    key: str
+    label: str
+    key_variable: str
+    url: str
+    needs_key: bool
+    parse: Callable[[dict], list[Model]]
+
+    def list_url(self) -> str:
+        """Adresse der Liste; AI_MODELS_<ANBIETER>_URL aus der Umgebung lenkt sie um (Tests)."""
+        return os.environ.get(f"AI_MODELS_{self.key.upper()}_URL") or self.url
+
+
+def _anthropic(page: dict) -> list[Model]:
+    models = []
+    for entry in page.get("data", []):
+        tokens = entry.get("max_tokens")
+        detail = f"bis {tokens} Tokens Ausgabe" if isinstance(tokens, int) else ""
+        models.append(Model(str(entry["id"]), str(entry.get("display_name") or ""), 0, detail))
+    return models
+
+
+def _openai(page: dict) -> list[Model]:
+    models = []
+    for entry in page.get("data", []):
+        created = float(entry.get("created") or 0)
+        day = datetime.fromtimestamp(created, UTC).date().isoformat() if created else ""
+        models.append(Model(str(entry["id"]), "", created, f"seit {day}" if day else ""))
+    return models
+
+
+def _openrouter(page: dict) -> list[Model]:
+    models = []
+    for entry in page.get("data", []):
+        context = entry.get("context_length")
+        detail = f"Kontext {context} Tokens" if isinstance(context, int) else ""
+        models.append(
+            Model(
+                str(entry["id"]),
+                str(entry.get("name") or ""),
+                float(entry.get("created") or 0),
+                detail,
+            )
+        )
+    return models
+
+
+PROVIDERS = {
+    "anthropic": Provider(
+        "anthropic",
+        "Anthropic",
+        "ANTHROPIC_API_KEY",
+        "https://api.anthropic.com/v1/models",
+        True,
+        _anthropic,
+    ),
+    "openai": Provider(
+        "openai", "OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1/models", True, _openai
+    ),
+    "openrouter": Provider(
+        "openrouter",
+        "OpenRouter",
+        "OPENROUTER_API_KEY",
+        "https://openrouter.ai/api/v1/models",
+        False,
+        _openrouter,
+    ),
+}
+
+HINTS = (
+    ("Modelle anzeigen", "ai-models --list"),
+    ("Nur ein Anbieter", "ai-models --list --provider anthropic"),
+    ("Projekt prüfen", "ai-models --check ~/Projekte/app"),
+    ("Mit .env.example", "ai-models --check --example ."),
+    ("Nachfolger eintragen", "ai-models --check --update --example ."),
+)
+
+
+class ModelsError(Exception):
+    """Abbruch mit Meldung und dem nächsten Schritt für den Leser."""
+
+    def __init__(self, message: str, next_step: str = "") -> None:
+        super().__init__(message)
+        self.next_step = next_step
+
+
+# ─── .env lesen und schreiben ──────────────────────────────────────────────────
+
+
+@dataclass
+class Entry:
+    """Eine Zuweisung einer .env: Name, Wert und die Lage des Werts in seiner Zeile."""
+
+    name: str
+    value: str
+    line: int
+    start: int
+    end: int
+
+
+@dataclass
+class EnvFile:
+    path: Path
+    lines: list[str] = field(default_factory=list)
+    entries: list[Entry] = field(default_factory=list)
+
+    def values(self) -> dict[str, str]:
+        return {entry.name: entry.value for entry in self.entries}
+
+
+def _parse_line(text: str) -> tuple[str, str, int, int] | None:
+    """NAME=WERT mit optionalem export, Anführungszeichen und Kommentar am Ende."""
+    body = text.rstrip("\r\n")
+    stripped = body.lstrip()
+    offset = len(body) - len(stripped)
+    if not stripped or stripped.startswith("#"):
+        return None
+    if stripped.startswith("export "):
+        rest = stripped[len("export ") :].lstrip()
+        offset += len(stripped) - len(rest)
+        stripped = rest
+    name, equals, raw = stripped.partition("=")
+    if not equals or not NAME.fullmatch(name.strip()):
+        return None
+    start = offset + len(name) + 1
+    lead = len(raw) - len(raw.lstrip())
+    raw_value = raw.lstrip()
+    start += lead
+    if raw_value[:1] in ("'", '"'):
+        quote = raw_value[0]
+        close = raw_value.find(quote, 1)
+        if close > 0:
+            return name.strip(), raw_value[1:close], start + 1, start + close
+    value = raw_value
+    comment = re.search(r"\s#", value)
+    if comment:
+        value = value[: comment.start()]
+    value = value.rstrip()
+    return name.strip(), value, start, start + len(value)
+
+
+def read_env(path: Path) -> EnvFile | None:
+    """Liest eine .env; None, wenn sie fehlt. Meldungen nennen nie eine Zeile oder einen Wert."""
+    if not path.is_file():
+        return None
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise ModelsError(f"{path} nicht lesbar ({type(error).__name__})") from None
+    env = EnvFile(path, text.splitlines(keepends=True))
+    for number, line in enumerate(env.lines):
+        parsed = _parse_line(line)
+        if parsed:
+            name, value, start, end = parsed
+            env.entries.append(Entry(name, value, number, start, end))
+    return env
+
+
+def write_env(env: EnvFile, changes: dict[int, str]) -> None:
+    """Ersetzt in den Zeilen aus changes nur den Wert; Rest und Rechte bleiben.
+
+    Geschrieben wird in eine neue Datei im selben Ordner, dann umbenannt; ein Link
+    wird nicht geändert, sonst landete der Inhalt in einer fremden Datei."""
+    if env.path.is_symlink():
+        raise ModelsError(f"{env.path} ist ein Link, nicht geändert")
+    lines = list(env.lines)
+    for entry in env.entries:
+        if entry.line in changes:
+            line = lines[entry.line]
+            lines[entry.line] = line[: entry.start] + changes[entry.line] + line[entry.end :]
+    mode = env.path.stat().st_mode & 0o7777
+    handle, temporary = tempfile.mkstemp(prefix=env.path.name + ".", dir=env.path.parent)
+    try:
+        os.fchmod(handle, mode)
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write("".join(lines))
+        os.replace(temporary, env.path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
+# ─── Anbieter abfragen ─────────────────────────────────────────────────────────
+
+
+def _get(url: str, headers: dict[str, str]) -> dict:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **headers})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return json.load(response)
+
+
+def fetch_models(provider: Provider, key: str) -> list[Model]:
+    """Liste des Anbieters, neueste zuerst. Meldungen nennen nur den HTTP-Status, nie die
+    Antwort: Manche Anbieter wiederholen darin Teile des Schlüssels."""
+    try:
+        if provider.key == "anthropic":
+            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+            models: list[Model] = []
+            after = ""
+            while True:
+                url = provider.list_url() + "?limit=1000" + (f"&after_id={after}" if after else "")
+                page = _get(url, headers)
+                models += provider.parse(page)
+                after = str(page.get("last_id") or "")
+                if not page.get("has_more") or not after:
+                    # Die API liefert neueste zuerst.
+                    return models
+        headers = {"Authorization": f"Bearer {key}"} if provider.needs_key else {}
+        page = _get(provider.list_url(), headers)
+    except urllib.error.HTTPError as error:
+        step = (
+            f"{provider.key_variable} prüfen"
+            if error.code in (401, 403) and provider.needs_key
+            else ""
+        )
+        message = f"{provider.label}: Abfrage scheiterte (HTTP {error.code})"
+        raise ModelsError(message, step) from None
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        reason = getattr(error, "reason", None) or type(error).__name__
+        raise ModelsError(f"{provider.label}: nicht erreichbar ({reason})") from None
+    return sorted(provider.parse(page), key=lambda model: model.created, reverse=True)
+
+
+# ─── Projekt auswerten ─────────────────────────────────────────────────────────
+
+
+@dataclass
+class Project:
+    root: Path
+    env: EnvFile | None
+    files: list[EnvFile]
+
+    def key(self, provider: Provider) -> str:
+        """Schlüssel aus der .env des Projekts, sonst aus der Umgebung."""
+        values = self.env.values() if self.env else {}
+        return values.get(provider.key_variable) or os.environ.get(provider.key_variable, "")
+
+    def uses_openrouter(self) -> bool:
+        """OpenRouter-Schlüssel gesetzt, eine OPENROUTER_-Variable in den .env-Dateien oder
+        openrouter in package.json, deno.json, pyproject.toml oder requirements*.txt."""
+        if self.key(PROVIDERS["openrouter"]):
+            return True
+        for env in self.files:
+            if any(entry.name.startswith("OPENROUTER_") for entry in env.entries):
+                return True
+        candidates = [self.root / name for name in DEPENDENCY_FILES]
+        candidates += sorted(self.root.glob("requirements*.txt"))
+        for path in candidates:
+            try:
+                if path.is_file() and "openrouter" in path.read_text(encoding="utf-8").lower():
+                    return True
+            except (OSError, UnicodeError):
+                continue
+        return False
+
+
+def load_project(root: Path, example: bool) -> Project:
+    if not root.is_dir():
+        raise ModelsError(f"Kein Ordner: {root}")
+    env = read_env(root / ENV_FILE)
+    files = [env] if env else []
+    if example:
+        sample = read_env(root / EXAMPLE_FILE)
+        if sample:
+            files.append(sample)
+    return Project(root, env, files)
+
+
+def provider_of(name: str, value: str) -> str | None:
+    """Anbieter einer Modell-Einstellung: zuerst nach dem Namen, sonst nach der Form der ID."""
+    upper = name.upper()
+    if "OPENROUTER" in upper:
+        return "openrouter"
+    if "ANTHROPIC" in upper or "CLAUDE" in upper:
+        return "anthropic"
+    if "OPENAI" in upper or "GPT" in upper:
+        return "openai"
+    if value.startswith("claude-"):
+        return "anthropic"
+    if "/" in value:
+        return "openrouter"
+    if re.match(r"(gpt-|chatgpt-|o\d|text-embedding-|dall-e|whisper|tts-)", value):
+        return "openai"
+    return None
+
+
+def family(model_id: str) -> str:
+    """Familie einer ID: Anbieter-Präfix und Namensteile ohne Ziffern, etwa
+    claude-sonnet-4-5-20251022 → claude-sonnet, gpt-4o-mini → gpt-mini und
+    anthropic/claude-sonnet-4.5 → anthropic/claude-sonnet."""
+    vendor, slash, name = model_id.rpartition("/")
+    name, colon, variant = name.partition(":")
+    words = [word for word in name.split("-") if not any(char.isdigit() for char in word)]
+    return (vendor + slash) + "-".join(words) + (colon + variant)
+
+
+def available(model_id: str, models: list[Model]) -> str | None:
+    """Die gelistete ID, unter der model_id gilt; bei Anthropic auch ein Alias ohne Datum."""
+    ids = [model.id for model in models]
+    if model_id in ids:
+        return model_id
+    base = model_id.removesuffix("-latest")
+    for listed in ids:
+        if re.fullmatch(re.escape(base) + r"-\d{8}", listed):
+            return listed
+    return None
+
+
+def successor(model_id: str, models: list[Model]) -> str | None:
+    """Neuestes gelistetes Modell derselben Familie; models ist neueste zuerst. Ohne
+    Namensteil ohne Ziffern (etwa o3) gibt es keine Familie und keinen Nachfolger."""
+    wanted = family(model_id)
+    if not wanted.rpartition("/")[2].partition(":")[0]:
+        return None
+    for model in models:
+        if family(model.id) == wanted:
+            return model.id
+    return None
+
+
+# ─── Ausgabe ───────────────────────────────────────────────────────────────────
+
+
+def report(error: ModelsError) -> None:
+    theme = Theme()
+    print(
+        theme.indent_group + theme.style("✗ " + str(error), "DANGER", sys.stderr), file=sys.stderr
+    )
+    if error.next_step:
+        indent = str(theme.values.get("THEME_INDENT_HINT", theme.indent_target))
+        print(indent + theme.style(error.next_step, "HINT", sys.stderr), file=sys.stderr)
+
+
+def notice(message: str, next_step: str = "") -> None:
+    """Hinweis ohne Abbruch, etwa ein fehlender Schlüssel; der nächste Schritt in eigener Zeile."""
+    theme = Theme()
+    print(theme.indent_group + theme.style("! " + message, "WARNING"))
+    if next_step:
+        indent = str(theme.values.get("THEME_INDENT_HINT", theme.indent_target))
+        print(indent + theme.style(next_step, "HINT"))
+
+
+class Session:
+    """Abfragen eines Laufs: jeder Anbieter höchstens einmal, Fehler werden gesammelt."""
+
+    def __init__(self, project: Project) -> None:
+        self.project = project
+        self.cache: dict[str, list[Model] | None] = {}
+        self.failed = False
+
+    def models(self, provider: Provider) -> list[Model] | None:
+        if provider.key in self.cache:
+            return self.cache[provider.key]
+        key = self.project.key(provider)
+        result: list[Model] | None = None
+        if provider.needs_key and not key:
+            where = shlex.quote(str(self.project.root / ENV_FILE))
+            notice(
+                f"{provider.label} nicht abgefragt: {provider.key_variable} fehlt",
+                f"{provider.key_variable} in {where} oder in der Umgebung setzen",
+            )
+        else:
+            try:
+                result = fetch_models(provider, key)
+            except ModelsError as error:
+                report(error)
+                self.failed = True
+        self.cache[provider.key] = result
+        return result
+
+
+def run_list(project: Project, only: str | None) -> int:
+    theme = Theme()
+    session = Session(project)
+    names = [only] if only else ["anthropic", "openai"]
+    if not only and project.uses_openrouter():
+        names.append("openrouter")
+    for name in names:
+        provider = PROVIDERS[name]
+        models = session.models(provider)
+        if models is None:
+            continue
+        sys.stdout.write(theme.heading(f"{provider.label} ({len(models)})"))
+        for model in models:
+            text = ", ".join(part for part in (model.name, model.detail) if part)
+            sys.stdout.write(theme.line(model.id, text))
+    print()
+    return 1 if session.failed else 0
+
+
+def _shown(value: str, keys: set[str]) -> str | None:
+    """Wert zur Anzeige, nur wenn er wie eine Modell-ID aussieht und kein Schlüssel ist."""
+    if value in keys or value.startswith("sk-") or not MODEL_ID.fullmatch(value):
+        return None
+    return value
+
+
+def run_check(project: Project, update: bool, example: bool) -> int:
+    theme = Theme()
+    session = Session(project)
+    if not project.files:
+        wanted = f"{ENV_FILE} oder {EXAMPLE_FILE}" if example else ENV_FILE
+        raise ModelsError(f"Keine {wanted} in {project.root}")
+    keys = {project.key(provider) for provider in PROVIDERS.values()} - {""}
+    uses_openrouter = project.uses_openrouter()
+    root = shlex.quote(str(project.root))
+    problems = 0
+    fixable = 0
+    open_providers: list[str] = []
+    for env in project.files:
+        settings = [entry for entry in env.entries if "MODEL" in entry.name.upper()]
+        sys.stdout.write(theme.heading(str(env.path)))
+        if not settings:
+            sys.stdout.write(theme.line("—", "keine Modell-Einstellung"))
+            continue
+        changes: dict[int, str] = {}
+        for entry in settings:
+            if not entry.value:
+                sys.stdout.write(theme.line(entry.name, "leer, nicht geprüft"))
+                continue
+            shown = _shown(entry.value, keys)
+            if shown is None:
+                sys.stdout.write(theme.line(entry.name, "Wert ist keine Modell-ID, nicht geprüft"))
+                continue
+            name = provider_of(entry.name, entry.value)
+            if name == "openrouter" and not uses_openrouter:
+                name = None
+            if name is None:
+                sys.stdout.write(theme.line(entry.name, f"{shown}: Anbieter nicht erkannt"))
+                continue
+            provider = PROVIDERS[name]
+            models = session.models(provider)
+            if models is None:
+                problems += 1
+                sys.stdout.write(
+                    theme.line(
+                        entry.name,
+                        theme.style(f"? {shown}: nicht geprüft ({provider.label})", "WARNING"),
+                    )
+                )
+                continue
+            listed = available(entry.value, models)
+            if listed == entry.value:
+                sys.stdout.write(
+                    theme.line(entry.name, theme.style(f"✓ {shown} verfügbar", "SUCCESS"))
+                )
+                continue
+            if listed:
+                sys.stdout.write(
+                    theme.line(
+                        entry.name,
+                        theme.style(f"✓ {shown} verfügbar (Alias für {listed})", "SUCCESS"),
+                    )
+                )
+                continue
+            follow = successor(entry.value, models)
+            if update and follow:
+                changes[entry.line] = follow
+                sys.stdout.write(
+                    theme.line(
+                        entry.name,
+                        theme.style(f"✓ {shown} → {follow} eingetragen", "SUCCESS"),
+                    )
+                )
+                continue
+            problems += 1
+            fixable += 1 if follow else 0
+            if name not in open_providers:
+                open_providers.append(name)
+            text = f"✗ {shown} unbekannt oder zurückgezogen"
+            text += f"; Nachfolger: {follow}" if follow else "; kein Nachfolger gefunden"
+            sys.stdout.write(theme.line(entry.name, theme.style(text, "DANGER")))
+        if changes:
+            try:
+                write_env(env, changes)
+            except ModelsError as error:
+                # Die übrigen Dateien prüft der Lauf weiter; die Einträge bleiben offen.
+                report(error)
+                problems += len(changes)
+    print()
+    if problems:
+        steps = [f"ai-models --list --provider {name} {root}" for name in open_providers]
+        if fixable and not update:
+            flags = "--check --update" + (" --example" if example else "")
+            steps.insert(0, f"ai-models {flags} {root}")
+        indent = str(theme.values.get("THEME_INDENT_HINT", theme.indent_target))
+        print(theme.indent_group + theme.style(f"{problems} Einstellungen offen", "DANGER"))
+        for step in steps:
+            print(indent + theme.style(step, "HINT"))
+        print()
+    return 1 if problems or session.failed else 0
+
+
+# ─── Aufruf ────────────────────────────────────────────────────────────────────
+
+
+class ModelsParser(argparse.ArgumentParser):
+    """Optionen nativ, dazu Anbieter und Hinweise als eigene Abschnitte."""
+
+    def format_help(self) -> str:
+        theme = Theme()
+        formatter = self._get_formatter()
+        formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
+        formatter.add_text(self.description)
+        formatter.add_rows(
+            "Anbieter",
+            [
+                theme.line(
+                    p.key,
+                    f"{p.label}, Schlüssel {p.key_variable}"
+                    if p.needs_key
+                    else f"{p.label}, ohne Schlüssel; nur wenn das Projekt es nutzt",
+                )
+                for p in PROVIDERS.values()
+            ],
+        )
+        for group in self._action_groups:
+            formatter.start_section(group.title)
+            formatter.add_arguments(group._group_actions)
+            formatter.end_section()
+        formatter.add_rows(
+            "Hinweise", [theme.line(hint, call, role="VALUE") for hint, call in HINTS]
+        )
+        return "\n" + formatter.format_help() + "\n"
+
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stderr)
+        report(ModelsError(message))
+        self.exit(2)
+
+
+DESCRIPTION = """\
+Zeigt die Modelle, die Anthropic, OpenAI und OpenRouter gerade anbieten, neueste
+zuerst, und prüft die Modell-Einstellungen in der .env eines Projekts dagegen.
+Ausgegeben werden nur Variablennamen und Modell-IDs, nie Schlüssel oder andere Werte.
+
+Woher die Angaben kommen:
+  Schlüssel aus PROJEKT/.env, sonst aus der Umgebung; jeder geht nur an seinen Anbieter
+  Geprüft wird jede Variable mit MODEL im Namen
+  OpenRouter, wenn das Projekt es nutzt: OPENROUTER_API_KEY gesetzt, eine
+  OPENROUTER_-Variable in den geprüften Dateien oder openrouter in package.json,
+  deno.json, pyproject.toml oder requirements*.txt
+  Nachfolger: das neueste Modell derselben Familie beim selben Anbieter
+
+Exit-Code:
+  0 alles verfügbar, 1 eine ID unbekannt oder nicht prüfbar, 2 falscher Aufruf"""
+
+
+def parse_args(arguments: list[str]) -> argparse.Namespace:
+    parser = ModelsParser(
+        prog="ai-models",
+        usage="ai-models --list|--check [--example] [--update] [--provider NAME] [PROJEKT]",
+        description=DESCRIPTION,
+        formatter_class=HelpFormatter,
+        add_help=False,
+    )
+    parser.color = False  # Farbe kommt nur aus dem Theme.
+    targets = parser.add_argument_group("Argumente")
+    targets.add_argument(
+        "project",
+        metavar="PROJEKT",
+        nargs="?",
+        default=".",
+        help="Ordner des Projekts mit der .env; Standard: der aktuelle Ordner.",
+    )
+    actions = parser.add_argument_group("Aktionen")
+    action = actions.add_mutually_exclusive_group()
+    action.add_argument(
+        "-l", "--list", action="store_true", help="Zeigt die verfügbaren Modelle je Anbieter."
+    )
+    action.add_argument(
+        "-c",
+        "--check",
+        action="store_true",
+        help="Prüft die Modell-Einstellungen der .env des Projekts.",
+    )
+    options = parser.add_argument_group("Optionen")
+    options.add_argument(
+        "-e",
+        "--example",
+        action="store_true",
+        help="Prüft auch die .env.example; Standard: nur die .env.",
+    )
+    options.add_argument(
+        "-u",
+        "--update",
+        action="store_true",
+        help="Bei --check: trägt für jede unbekannte ID den Nachfolger ein; "
+        "ohne --update bleiben die Dateien unverändert.",
+    )
+    options.add_argument(
+        "-p",
+        "--provider",
+        metavar="NAME",
+        choices=list(PROVIDERS),
+        help="Bei --list nur diesen Anbieter: anthropic, openai oder openrouter.",
+    )
+    options.add_argument("-h", "--help", action="help", help="Zeigt diese Hilfe.")
+    parsed = parser.parse_args(arguments or ["--help"])
+    if not (parsed.list or parsed.check):
+        parser.error("--list oder --check fehlt")
+    if parsed.update and not parsed.check:
+        parser.error("--update gilt nur mit --check")
+    if parsed.provider and not parsed.list:
+        parser.error("--provider gilt nur mit --list")
+    return parsed
+
+
+def main(arguments: list[str] | None = None) -> int:
+    options = parse_args(sys.argv[1:] if arguments is None else arguments)
+    try:
+        project = load_project(Path(options.project), options.example)
+        if options.list:
+            return run_list(project, options.provider)
+        return run_check(project, options.update, options.example)
+    except ModelsError as error:
+        report(error)
+        return 1

@@ -1,0 +1,94 @@
+# ai-models — KI-Modelle anzeigen und die `.env` eines Projekts prüfen
+
+[← README](../../README.md)
+
+`ai-models` zeigt, welche Modell-IDs Anthropic, OpenAI und OpenRouter gerade
+anbieten, neueste zuerst. Es prüft außerdem die Modell-Einstellungen in der `.env`
+eines Projekts gegen diese Listen und meldet veraltete oder unbekannte IDs.
+
+Die `.env` liest nur das Werkzeug. Ausgegeben werden nur Variablennamen und
+Modell-IDs, nie Schlüssel oder andere Werte. Darum kann auch ein KI-Agent den
+Befehl aufrufen, ohne die Datei selbst zu öffnen.
+
+`ai-models` gibt es nur als Befehl des pipx-Pakets (siehe
+[README](../../README.de.md#schnellstart)), nicht über `PROJECT_TOOLS`.
+
+## Übersicht
+
+- [Aufruf](#aufruf)
+- [Woher die Angaben kommen](#woher-die-angaben-kommen)
+- [Prüfen und Nachfolger eintragen](#prüfen-und-nachfolger-eintragen)
+
+## Aufruf
+
+```bash
+ai-models --list                            # Modelle aller genutzten Anbieter
+ai-models --list --provider anthropic       # nur ein Anbieter
+ai-models --check ~/Projekte/app            # .env des Projekts prüfen
+ai-models --check --example .               # dazu die .env.example
+ai-models --check --update --example .      # Nachfolger eintragen
+```
+
+| Option | Bedeutung |
+|---|---|
+| `PROJEKT` | Ordner des Projekts mit der `.env`; Standard: der aktuelle Ordner |
+| `-l` \| `--list` | Verfügbare Modelle je Anbieter zeigen, mit Anzeigename und Grenzen, wo der Anbieter sie nennt |
+| `-c` \| `--check` | Jede Variable mit `MODEL` im Namen gegen die Liste ihres Anbieters prüfen |
+| `-e` \| `--example` | Auch die `.env.example` prüfen; ohne die Option liest `ai-models` sie nicht |
+| `-u` \| `--update` | Nur mit `--check`: für jede unbekannte ID den Nachfolger eintragen |
+| `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter` |
+| `-h` \| `--help` | Hilfe anzeigen; ebenso ohne Argument |
+
+| Exit-Code | Bedeutung |
+|---|---|
+| 0 | Alles verfügbar bzw. alle Listen geholt |
+| 1 | Eine ID ist unbekannt oder ließ sich nicht prüfen, oder eine Abfrage scheiterte |
+| 2 | Falscher Aufruf |
+
+[↑ Übersicht](#übersicht)
+
+## Woher die Angaben kommen
+
+| Anbieter | Liste | Schlüssel |
+|---|---|---|
+| `anthropic` | `GET https://api.anthropic.com/v1/models` | `ANTHROPIC_API_KEY` |
+| `openai` | `GET https://api.openai.com/v1/models` | `OPENAI_API_KEY` |
+| `openrouter` | `GET https://openrouter.ai/api/v1/models` | keiner, die Liste ist öffentlich |
+
+- **Schlüssel:** aus `PROJEKT/.env`, sonst aus der Umgebung. Jeder Schlüssel geht
+  nur an seinen Anbieter. Fehlt einer, nennt `ai-models` ihn und fragt diesen
+  Anbieter nicht ab.
+- **OpenRouter** erscheint nur, wenn das Projekt es nutzt: `OPENROUTER_API_KEY` ist
+  gesetzt, eine Variable beginnt mit `OPENROUTER_`, oder `openrouter` steht in
+  `package.json`, `deno.json`, `pyproject.toml` oder `requirements*.txt`.
+- **Anbieter einer Einstellung:** Zuerst zählt der Name (`ANTHROPIC`/`CLAUDE`,
+  `OPENAI`/`GPT`, `OPENROUTER`). Sonst entscheidet die Form der ID: `claude-…`,
+  `gpt-…`/`o3…` oder `anbieter/modell` für OpenRouter.
+- OpenAI listet auch Bild-, Audio- und Embedding-Modelle. Zum Einordnen hilft die
+  [Modellübersicht von OpenAI](https://developers.openai.com/api/docs/models).
+
+[↑ Übersicht](#übersicht)
+
+## Prüfen und Nachfolger eintragen
+
+```text
+  /home/me/app/.env
+       ANTHROPIC_MODEL        ✓ claude-sonnet-5-5 verfügbar
+       CLAUDE_SMALL_MODEL     ✓ claude-haiku-4-5 verfügbar (Alias für claude-haiku-4-5-20251001)
+       OPENAI_MODEL           ✗ gpt-4o-2024-11-20 unbekannt oder zurückgezogen; Nachfolger: gpt-5.2
+```
+
+- Eine Anthropic-ID ohne Datum (Alias) gilt, wenn die Liste sie mit Datum führt.
+- **Nachfolger** ist das neueste Modell derselben Familie beim selben Anbieter. Zur
+  Familie gehören Anbieter-Präfix und Namensteile ohne Ziffern, etwa
+  `claude-sonnet` oder `gpt-mini`. IDs wie `o3` haben keine Familie und damit
+  keinen Nachfolger.
+- `--update` ersetzt nur den Wert der betroffenen Zeilen. Kommentare,
+  Anführungszeichen, alle übrigen Zeilen und die Dateirechte bleiben. Ohne
+  Nachfolger bleibt die Zeile, und der Exit-Code ist 1. Eine `.env`, die ein Link
+  ist, ändert `ai-models` nicht.
+- Ein neues Modell kann andere Parameter verlangen, etwa einen höheren
+  `max_tokens`. `--list` zeigt bei Anthropic die Ausgabegrenze, bei OpenRouter die
+  Kontextlänge; die Anpassung im Code bleibt Sache des Projekts.
+
+[↑ Übersicht](#übersicht)

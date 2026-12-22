@@ -19,6 +19,13 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
   selbst; twine bzw. npm lesen sie (`publish`, `npm-publish`).
 - **Dateien mit Zugangsdaten in geprüften Projekten:** `docs-check` liest sie
   nie.
+- **`.env` eines Projekts bei `ai-models`:** Das Werkzeug liest sie selbst
+  (Schlüssel der KI-Anbieter, Modell-Variablen). Ausgabe und Meldungen nennen nur
+  Variablennamen, Pfade und Modell-IDs. Ein Wert erscheint nur, wenn er in einer
+  Variable mit `MODEL` im Namen steht, die Form einer Modell-ID hat, nicht mit
+  `sk-` beginnt und keinem gelesenen Schlüssel gleicht. Eine nicht lesbare Datei
+  nennt nur den Fehlertyp, nie eine Zeile (Test mit Kanarienwerten in
+  `tests/python/test_ai_models.py`).
 
 ## Speicherorte
 
@@ -38,6 +45,10 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
 ## Geheimnisse
 
 - ProjectTools führt keine eigenen Schlüssel oder Tokens.
+- `ai-models` schickt `ANTHROPIC_API_KEY` nur an Anthropic und `OPENAI_API_KEY`
+  nur an OpenAI, je im Kopf der Anfrage; OpenRouter fragt es ohne Schlüssel ab.
+  Fehlermeldungen nennen nur den HTTP-Status, nie die Antwort, weil Anbieter
+  darin Teile des Schlüssels wiederholen.
 - `screenshots` startet Deno mit einer festen, kleinen Umgebung (`HOME`,
   `PATH`, `TERM`, `NO_COLOR`, `CLI_THEME`, `XDG_CONFIG_HOME`, `DENO_DIR`,
   `CHROME_PATH`, `LANG`, dazu `TMPDIR`): `playwright-core` liest die ganze
@@ -60,6 +71,11 @@ Passwort entsteht mit `crypto.getRandomValues` nach `login.passwordRule`.
   erreichen (Health- und Doctor-Abfrage). Die Seiten lädt Chrome; Anfragen an
   andere Herkünfte als `baseUrl` und `allowedOrigins` bricht das Routing ab,
   und der Lauf scheitert.
+- **Netz von `ai-models`:** nur die festen Listenadressen der drei Anbieter
+  (https). `AI_MODELS_ANTHROPIC_URL`, `AI_MODELS_OPENAI_URL` und
+  `AI_MODELS_OPENROUTER_URL` lenken sie für Tests um. Gelesen werden sie nur aus
+  der Umgebung des Aufrufs, nie aus der `.env` des Projekts, denn sonst könnte
+  ein Projekt den Schlüssel an eine fremde Adresse schicken lassen.
 
 ## Ausführung
 
@@ -70,4 +86,7 @@ Passwort entsteht mit `crypto.getRandomValues` nach `login.passwordRule`.
   Exit-Code 1.
 - Die Deno-Prüfung von `docs-check` (`docs-check.ts`) startet nur `git` und
   `clitheme`, ohne Netz; die Befehle aus `SKILLS` ruft `docs-check.sh` selbst auf.
+- `ai-models` startet nur `clitheme` für die Ausgabe. Es schreibt nur mit `--update`, und nur in
+  die geprüfte `.env` bzw. `.env.example`: über eine neue Datei im selben Ordner
+  mit den Rechten der alten, dann `rename`; einen Link ändert es nicht.
 - Für die übrigen Werkzeuge noch nicht erhoben.
