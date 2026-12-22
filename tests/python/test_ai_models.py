@@ -47,6 +47,8 @@ OPENAI_MODELS = {
         {"id": "gpt-4o", "created": 1715000000},
         {"id": "gpt-5.2", "created": 1765000000},
         {"id": "gpt-4o-mini", "created": 1721000000},
+        # Feinabstimmung: gelistet, aber ohne die übliche Form einer OpenAI-ID.
+        {"id": "ft:gpt-4o-mini:synthetic:demo:123", "created": 1700000000},
         {"id": "gpt-9 #x\nFOO=1", "created": 1799999999},
     ]
 }
@@ -288,6 +290,7 @@ def test_unverifiable_settings_count_as_open(
         "DEFAULT_MODEL=tippfehler\n"
         "OPENAI_MODEL=bad model\n"
         "GENERIC_MODEL=anthropic/claude-sonnet-5.5\n"
+        "OPENAI_FT_MODEL=ft:gpt-4o-mini:synthetic:demo:123\n"
         "MODEL_PATH=/models\n",
     )
     result = ai_models(
@@ -296,6 +299,8 @@ def test_unverifiable_settings_count_as_open(
     assert result.returncode == 1
     # anbieter/modell prüft OpenRouter auch ohne weiteren Hinweis im Projekt.
     assert "✓ anthropic/claude-sonnet-5.5 verfügbar" in result.stdout
+    # Eine gelistete ID gilt auch ohne die übliche Form.
+    assert "✓ ft:gpt-4o-mini:synthetic:demo:123 verfügbar" in result.stdout
     assert "DEFAULT_MODEL" in result.stdout and "Anbieter nicht erkannt" in result.stdout
     assert "2 Einstellungen offen" in result.stdout
     assert "MODEL_PATH" not in result.stdout
@@ -328,3 +333,14 @@ def test_update_reports_a_refused_write(tmp_path: Path, server: str, requests: l
     assert "gpt-4o-2024-11-20 → gpt-5.2 nicht eingetragen" in result.stdout
     assert "ist ein Link, nicht geändert" in result.stderr
     assert target.read_text(encoding="utf-8") == "OPENAI_MODEL=gpt-4o-2024-11-20\n"
+
+
+def test_open_quote_makes_the_file_uncheckable(
+    tmp_path: Path, server: str, requests: list[dict]
+) -> None:
+    env = 'APP_TEXT="offen\nOPENAI_MODEL=gpt-4o-2024-11-20\n'
+    root = project(tmp_path, env)
+    result = ai_models(server, "--check", "--update", str(root), OPENAI_API_KEY=OPENAI_KEY)
+    assert result.returncode == 1
+    assert "Anführungszeichen ohne Ende: Aufbau nicht prüfbar" in result.stdout
+    assert (root / ".env").read_bytes() == env.encode()

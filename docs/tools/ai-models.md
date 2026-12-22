@@ -88,8 +88,9 @@ ai-models --check --update --example .      # Nachfolger eintragen
 - **Was nicht geprüft werden kann, bleibt offen** (Exit-Code 1): ein nicht
   erkannter Anbieter, ein Wert ohne die Modellform seines Anbieters, ein fehlender
   Schlüssel. Leere Einstellungen zählen nicht.
-- **Werte in der Ausgabe:** Eine ID erscheint nur in der Form einer Modell-ID ihres
-  Anbieters und nur, wenn sie keinem anderen Wert der geprüften Dateien gleicht.
+- **Werte in der Ausgabe:** Eine ID erscheint nur, wenn sie keinem anderen Wert
+  der geprüften Dateien gleicht und entweder in der Liste des Anbieters steht
+  (etwa auch `ft:gpt-…`) oder die übliche Form seiner IDs hat.
   Werte von Schlüsseln und Variablen mit `KEY`, `TOKEN`, `SECRET` oder `PASSWORD`
   ersetzt `ai-models` in jeder Zeile durch `***`, auch in Antworten der Anbieter.
 - Eine Anthropic-ID ohne Datum (Alias) gilt, wenn die Liste sie mit Datum führt.
@@ -102,9 +103,10 @@ ai-models --check --update --example .      # Nachfolger eintragen
   Dateirechte bleiben. Ein Wert in Anführungszeichen über mehrere Zeilen ist Text,
   seine Folgezeilen gelten nicht als Einstellungen. Ohne Nachfolger bleibt die
   Zeile, und der Exit-Code ist 1.
-- Nicht geändert wird eine Datei, die ein Link ist oder in einem offenen
-  Anführungszeichen endet. Die Ausgabe meldet dann „nicht eingetragen“, und der
-  Exit-Code ist 1.
+- Eine Datei, die ein Link ist, ändert `ai-models` nicht. Die Ausgabe meldet dann
+  „nicht eingetragen“, und der Exit-Code ist 1.
+- Endet eine Datei in einem offenen Anführungszeichen, ist ihr Aufbau nicht
+  prüfbar. `--check` meldet das mit Exit-Code 1 und ändert sie nicht.
 - Ein neues Modell kann andere Parameter verlangen, etwa einen höheren
   `max_tokens`. `--list` zeigt bei Anthropic die Ausgabegrenze, bei OpenRouter die
   Kontextlänge; die Anpassung im Code bleibt Sache des Projekts.

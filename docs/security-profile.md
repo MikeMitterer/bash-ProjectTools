@@ -23,9 +23,9 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
   (Schlüssel der KI-Anbieter, Modell-Variablen). Ausgabe und Meldungen nennen nur
   Variablennamen, Pfade und Modell-IDs. Variablen mit `KEY`, `TOKEN`, `SECRET`
   oder `PASSWORD` im Namen gelten nie als Modell-Einstellung. Ein Wert erscheint
-  nur, wenn er in einer Modell-Einstellung steht, die Form einer Modell-ID seines
-  erkannten Anbieters hat, nicht mit `sk-` beginnt und keinem Schlüssel und keinem
-  anderen Wert der geprüften Dateien gleicht. Zusätzlich ersetzt jede
+  nur, wenn er in einer Modell-Einstellung steht, nicht mit `sk-` beginnt, keinem
+  Schlüssel und keinem anderen Wert der geprüften Dateien gleicht und entweder in
+  der Liste seines erkannten Anbieters steht oder die Form von dessen IDs hat. Zusätzlich ersetzt jede
   Ausgabezeile die Werte der Schlüssel und der Variablen mit `KEY`, `TOKEN`,
   `SECRET` oder `PASSWORD` durch `***`, auch in Antworten der Anbieter. Eine nicht
   lesbare Datei nennt nur den Fehlertyp, nie eine Zeile (Tests mit Kanarienwerten

@@ -416,12 +416,16 @@ def is_setting(entry_name: str) -> bool:
     )
 
 
-def _shown(value: str, provider: str, hidden: set[str]) -> str | None:
-    """Wert zur Anzeige, nur in der Form einer Modell-ID des Anbieters und wenn er keinem
-    anderen Wert der Dateien und keinem Schlüssel gleicht; sonst None."""
-    if value in hidden or value.startswith("sk-") or not MODEL_ID.fullmatch(value):
-        return None
-    return value if MODEL_SHAPE[provider].match(value) else None
+def _candidate(value: str, hidden: set[str]) -> bool:
+    """Kann der Wert eine Modell-ID sein? Nicht, wenn er einem Schlüssel oder einem anderen
+    Wert der Dateien gleicht, mit sk- beginnt oder Zeichen enthält, die keine ID hat."""
+    return value not in hidden and not value.startswith("sk-") and bool(MODEL_ID.fullmatch(value))
+
+
+def _shaped(value: str, provider: str) -> bool:
+    """Form einer Modell-ID des Anbieters: Nur dann erscheint ein Wert, den die Liste des
+    Anbieters nicht führt; ein gelisteter Wert ist durch die Liste belegt."""
+    return bool(MODEL_SHAPE[provider].match(value))
 
 
 @dataclass
@@ -447,6 +451,13 @@ def run_check(project: Project, update: bool, example: bool) -> int:
     fixable = 0
     open_providers: list[str] = []
     for env in project.files:
+        if env.ambiguous:
+            # Ab dem offenen Anführungszeichen ist unklar, was Wert und was Einstellung ist.
+            problems += 1
+            out.write(theme.heading(str(env.path)))
+            text = "✗ Anführungszeichen ohne Ende: Aufbau nicht prüfbar, nichts geändert"
+            out.write(theme.line("—", theme.style(text, "DANGER")))
+            continue
         rows: list[Row] = []
         changes: dict[int, str] = {}
         updated: list[tuple[Row, str, str]] = []
@@ -460,23 +471,29 @@ def run_check(project: Project, update: bool, example: bool) -> int:
                 rows.append(Row(entry.name, "? Anbieter nicht erkannt, nicht geprüft", "WARNING"))
                 continue
             provider = PROVIDERS[name]
-            shown = _shown(entry.value, name, hidden)
-            if shown is None:
+            unknown_form = f"? Wert nicht als {provider.label}-Modell-ID erkannt, nicht geprüft"
+            if not _candidate(entry.value, hidden):
                 problems += 1
-                text = f"? Wert nicht als {provider.label}-Modell-ID erkannt, nicht geprüft"
-                rows.append(Row(entry.name, text, "WARNING"))
+                rows.append(Row(entry.name, unknown_form, "WARNING"))
                 continue
+            shaped = _shaped(entry.value, name)
             models = session.models(provider)
             if models is None:
                 problems += 1
+                shown = entry.value if shaped else "Wert"
                 text = f"? {shown}: nicht geprüft ({provider.label})"
                 rows.append(Row(entry.name, text, "WARNING"))
                 continue
             listed = available(entry.value, models)
             if listed:
                 alias = f" (Alias für {listed})" if listed != entry.value else ""
-                rows.append(Row(entry.name, f"✓ {shown} verfügbar{alias}", "SUCCESS"))
+                rows.append(Row(entry.name, f"✓ {entry.value} verfügbar{alias}", "SUCCESS"))
                 continue
+            if not shaped:
+                problems += 1
+                rows.append(Row(entry.name, unknown_form, "WARNING"))
+                continue
+            shown = entry.value
             follow = successor(entry.value, models)
             if update and follow and entry.editable:
                 changes[entry.line] = follow
@@ -572,7 +589,7 @@ Woher die Angaben kommen:
   Schlüssel aus PROJEKT/.env, sonst aus der Umgebung; jeder geht nur an seinen Anbieter
   Geprüft wird jede Variable mit MODEL im Namen, außer mit KEY, TOKEN, SECRET,
   PASSWORD, PATH, DIR, FILE, URL, HOST, PORT, PROVIDER, TIMEOUT oder TEMPERATURE
-  Ein Wert erscheint nur in der Form einer Modell-ID seines Anbieters
+  Ein Wert erscheint nur, wenn die Liste des Anbieters ihn führt oder er dessen Form hat
   OpenRouter in --list, wenn das Projekt es nutzt: OPENROUTER_API_KEY gesetzt, eine
   OPENROUTER_-Variable in den geprüften Dateien oder openrouter in package.json,
   deno.json, pyproject.toml oder requirements*.txt
