@@ -47,12 +47,13 @@ OPENAI_MODELS = {
         {"id": "gpt-4o", "created": 1715000000},
         {"id": "gpt-5.2", "created": 1765000000},
         {"id": "gpt-4o-mini", "created": 1721000000},
+        {"id": "gpt-9 #x\nFOO=1", "created": 1799999999},
     ]
 }
 OPENROUTER_MODELS = {
     "data": [
         {"id": "anthropic/claude-sonnet-4.5", "name": "Sonnet 4.5", "created": 1759000000},
-        {"id": "anthropic/claude-sonnet-5.5", "name": "Sonnet 5.5", "created": 1766000000},
+        {"id": "anthropic/claude-sonnet-5.5", "name": "Sonnet\u001b[31m 5.5", "created": 1766000000},
     ]
 }
 
@@ -162,6 +163,7 @@ def test_list_newest_first_with_keys_from_project(
     assert "Claude Opus 5.5, bis 128000 Tokens Ausgabe" in out
     assert out.index("gpt-5.2") < out.index("gpt-4o-mini") < out.index("gpt-4o ")
     assert "OpenRouter" not in out
+    assert "gpt-9" not in out
     assert {r["path"] for r in requests} == {"/anthropic/v1/models", "/openai/v1/models"}
     assert_no_secret(result)
 
@@ -187,6 +189,7 @@ def test_openrouter_listed_when_project_uses_it_without_sending_a_key(
         "anthropic/claude-sonnet-4.5"
     )
     assert "Authorization" not in requests[0]["headers"]
+    assert "Sonnet[31m 5.5" in result.stdout and "\x1b" not in result.stdout
     # Ohne Hinweis im Projekt erscheint OpenRouter nicht, mit openrouter in package.json schon.
     plain = tmp_path / "plain"
     plain.mkdir()
@@ -206,7 +209,8 @@ ENV = (
     + "export OPENAI_MODEL=\"gpt-4o-2024-11-20\"  # alt\n"
     + "OPENROUTER_MODEL='anthropic/claude-3.5-sonnet'\n"
     + "CLAUDE_VISION_MODEL=claude-instant-1.2\n"
-    + "SECRET_MODEL_TOKEN=sk-kanarie-im-modell\n"
+    + "SECRET_MODEL_TOKEN=claude-kanarie-token\n"
+    + "ALT_MODEL=sk-kanarie-im-modell\n"
 )
 EXAMPLE = "OPENAI_MODEL=gpt-4o-2024-11-20\nOPENAI_API_KEY=\n"
 
@@ -224,6 +228,7 @@ def test_check_reports_each_setting_and_update_writes_successors(
     assert "Nachfolger: anthropic/claude-sonnet-5.5" in out
     assert "✗ claude-instant-1.2 unbekannt oder zurückgezogen; kein Nachfolger gefunden" in out
     assert "Wert ist keine Modell-ID, nicht geprüft" in out
+    assert "SECRET_MODEL_TOKEN" not in out
     assert ".env.example" not in out
     assert (root / ".env").read_text(encoding="utf-8") == ENV
     assert_no_secret(result)

@@ -16,6 +16,7 @@ import shlex
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,6 +33,10 @@ USER_AGENT = "projecttools-ai-models"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # Form einer Modell-ID; nur solche Werte erscheinen in der Ausgabe.
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}")
+# Steuerzeichen (C0, DEL, C1) in Anzeigetexten der Anbieter.
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Namen, die nie als Modell-Einstellung gelten, auch mit MODEL im Namen.
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD", re.IGNORECASE)
 # Dateien, deren Erwähnung von OpenRouter zeigt, dass das Projekt es nutzt.
 DEPENDENCY_FILES = ("package.json", "deno.json", "pyproject.toml")
 
@@ -236,24 +241,34 @@ def _get(url: str, headers: dict[str, str]) -> dict:
         return json.load(response)
 
 
+def _pages(provider: Provider, key: str) -> list[dict]:
+    """Rohe Antworten des Anbieters; Anthropic blättert über after_id."""
+    if provider.key != "anthropic":
+        headers = {"Authorization": f"Bearer {key}"} if provider.needs_key else {}
+        return [_get(provider.list_url(), headers)]
+    headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    pages: list[dict] = []
+    after = ""
+    while True:
+        query = urllib.parse.urlencode({"limit": 1000, **({"after_id": after} if after else {})})
+        page = _get(f"{provider.list_url()}?{query}", headers)
+        pages.append(page)
+        after = str(page.get("last_id") or "")
+        if not page.get("has_more") or not after:
+            return pages
+
+
+def _clean(text: str) -> str:
+    """Anzeigetext ohne Steuerzeichen: Eine Antwort darf das Terminal nicht steuern."""
+    return CONTROL.sub("", text)
+
+
 def fetch_models(provider: Provider, key: str) -> list[Model]:
     """Liste des Anbieters, neueste zuerst. Meldungen nennen nur den HTTP-Status, nie die
-    Antwort: Manche Anbieter wiederholen darin Teile des Schlüssels."""
+    Antwort: Manche Anbieter wiederholen darin Teile des Schlüssels. Einträge, deren ID
+    nicht die Form einer Modell-ID hat, fallen weg; so kann --update nur solche eintragen."""
     try:
-        if provider.key == "anthropic":
-            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
-            models: list[Model] = []
-            after = ""
-            while True:
-                url = provider.list_url() + "?limit=1000" + (f"&after_id={after}" if after else "")
-                page = _get(url, headers)
-                models += provider.parse(page)
-                after = str(page.get("last_id") or "")
-                if not page.get("has_more") or not after:
-                    # Die API liefert neueste zuerst.
-                    return models
-        headers = {"Authorization": f"Bearer {key}"} if provider.needs_key else {}
-        page = _get(provider.list_url(), headers)
+        pages = _pages(provider, key)
     except urllib.error.HTTPError as error:
         step = (
             f"{provider.key_variable} prüfen"
@@ -264,8 +279,20 @@ def fetch_models(provider: Provider, key: str) -> list[Model]:
         raise ModelsError(message, step) from None
     except (urllib.error.URLError, OSError, ValueError) as error:
         reason = getattr(error, "reason", None) or type(error).__name__
-        raise ModelsError(f"{provider.label}: nicht erreichbar ({reason})") from None
-    return sorted(provider.parse(page), key=lambda model: model.created, reverse=True)
+        raise ModelsError(f"{provider.label}: nicht erreichbar ({_clean(str(reason))})") from None
+    try:
+        models = [model for page in pages for model in provider.parse(page)]
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
+        raise ModelsError(f"{provider.label}: Antwort nicht lesbar") from None
+    models = [
+        Model(model.id, _clean(model.name), model.created, model.detail)
+        for model in models
+        if MODEL_ID.fullmatch(model.id)
+    ]
+    if provider.key == "anthropic":
+        # Die API liefert neueste zuerst.
+        return models
+    return sorted(models, key=lambda model: model.created, reverse=True)
 
 
 # ─── Projekt auswerten ─────────────────────────────────────────────────────────
@@ -455,7 +482,11 @@ def run_check(project: Project, update: bool, example: bool) -> int:
     fixable = 0
     open_providers: list[str] = []
     for env in project.files:
-        settings = [entry for entry in env.entries if "MODEL" in entry.name.upper()]
+        settings = [
+            entry
+            for entry in env.entries
+            if "MODEL" in entry.name.upper() and not SECRET_NAME.search(entry.name)
+        ]
         sys.stdout.write(theme.heading(str(env.path)))
         if not settings:
             sys.stdout.write(theme.line("—", "keine Modell-Einstellung"))
@@ -473,7 +504,7 @@ def run_check(project: Project, update: bool, example: bool) -> int:
             if name == "openrouter" and not uses_openrouter:
                 name = None
             if name is None:
-                sys.stdout.write(theme.line(entry.name, f"{shown}: Anbieter nicht erkannt"))
+                sys.stdout.write(theme.line(entry.name, "Anbieter nicht erkannt, nicht geprüft"))
                 continue
             provider = PROVIDERS[name]
             models = session.models(provider)

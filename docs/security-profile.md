@@ -21,11 +21,16 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
   nie.
 - **`.env` eines Projekts bei `ai-models`:** Das Werkzeug liest sie selbst
   (Schlüssel der KI-Anbieter, Modell-Variablen). Ausgabe und Meldungen nennen nur
-  Variablennamen, Pfade und Modell-IDs. Ein Wert erscheint nur, wenn er in einer
-  Variable mit `MODEL` im Namen steht, die Form einer Modell-ID hat, nicht mit
-  `sk-` beginnt und keinem gelesenen Schlüssel gleicht. Eine nicht lesbare Datei
-  nennt nur den Fehlertyp, nie eine Zeile (Test mit Kanarienwerten in
-  `tests/python/test_ai_models.py`).
+  Variablennamen, Pfade und Modell-IDs. Variablen mit `KEY`, `TOKEN`, `SECRET`
+  oder `PASSWORD` im Namen gelten nie als Modell-Einstellung. Ein Wert erscheint
+  nur, wenn er in einer Variable mit `MODEL` im Namen steht, die Form einer
+  Modell-ID hat, nicht mit `sk-` beginnt, keinem gelesenen Schlüssel gleicht und
+  sein Anbieter erkannt ist. Eine nicht lesbare Datei nennt nur den Fehlertyp,
+  nie eine Zeile (Test mit Kanarienwerten in `tests/python/test_ai_models.py`).
+- **Antworten der Anbieter** gelten als fremde Daten: Einträge, deren ID nicht die
+  Form einer Modell-ID hat, fallen weg, sodass `--update` nur solche IDs in eine
+  Datei schreibt; Steuerzeichen in Anzeigenamen entfernt `ai-models` vor der
+  Ausgabe.
 
 ## Speicherorte
 
