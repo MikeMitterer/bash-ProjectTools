@@ -14,29 +14,39 @@ import os
 import re
 import shlex
 import sys
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from projecttools.env_file import EnvFile, EnvFileError, read_env, write_env
 from projecttools.ui.colors import HelpFormatter, Theme
 
 ENV_FILE = ".env"
 EXAMPLE_FILE = ".env.example"
 TIMEOUT = 20
 USER_AGENT = "projecttools-ai-models"
-# Variablenname einer .env; andere Zeilen werden übersprungen, ohne sie zu nennen.
-NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # Form einer Modell-ID; nur solche Werte erscheinen in der Ausgabe.
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}")
 # Steuerzeichen (C0, DEL, C1) in Anzeigetexten der Anbieter.
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-# Namen, die nie als Modell-Einstellung gelten, auch mit MODEL im Namen.
+# Namen von Geheimnissen: nie eine Modell-Einstellung, ihre Werte erscheinen nie.
 SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD", re.IGNORECASE)
+# Weitere Namen mit MODEL, die keine Modell-ID tragen (Pfad, Adresse, Anbieterwahl …).
+NOT_A_MODEL = re.compile(
+    r"(^|_)(PATH|DIR|FILE|URL|URI|HOST|PORT|PROVIDER|TIMEOUT|TEMPERATURE)(_|$)", re.IGNORECASE
+)
+# Form einer Modell-ID je Anbieter; nur passende Werte erscheinen in der Ausgabe.
+MODEL_SHAPE = {
+    "anthropic": re.compile(r"claude-"),
+    "openai": re.compile(
+        r"(gpt-|chatgpt-|o\d|text-|dall-e|whisper|tts-|omni-|davinci|babbage|codex|computer-use)"
+    ),
+    "openrouter": re.compile(r"[a-z0-9][a-z0-9._-]*/[A-Za-z0-9]"),
+}
 # Dateien, deren Erwähnung von OpenRouter zeigt, dass das Projekt es nutzt.
 DEPENDENCY_FILES = ("package.json", "deno.json", "pyproject.toml")
 
@@ -136,108 +146,23 @@ class ModelsError(Exception):
         self.next_step = next_step
 
 
-# ─── .env lesen und schreiben ──────────────────────────────────────────────────
-
-
-@dataclass
-class Entry:
-    """Eine Zuweisung einer .env: Name, Wert und die Lage des Werts in seiner Zeile."""
-
-    name: str
-    value: str
-    line: int
-    start: int
-    end: int
-
-
-@dataclass
-class EnvFile:
-    path: Path
-    lines: list[str] = field(default_factory=list)
-    entries: list[Entry] = field(default_factory=list)
-
-    def values(self) -> dict[str, str]:
-        return {entry.name: entry.value for entry in self.entries}
-
-
-def _parse_line(text: str) -> tuple[str, str, int, int] | None:
-    """NAME=WERT mit optionalem export, Anführungszeichen und Kommentar am Ende."""
-    body = text.rstrip("\r\n")
-    stripped = body.lstrip()
-    offset = len(body) - len(stripped)
-    if not stripped or stripped.startswith("#"):
-        return None
-    if stripped.startswith("export "):
-        rest = stripped[len("export ") :].lstrip()
-        offset += len(stripped) - len(rest)
-        stripped = rest
-    name, equals, raw = stripped.partition("=")
-    if not equals or not NAME.fullmatch(name.strip()):
-        return None
-    start = offset + len(name) + 1
-    lead = len(raw) - len(raw.lstrip())
-    raw_value = raw.lstrip()
-    start += lead
-    if raw_value[:1] in ("'", '"'):
-        quote = raw_value[0]
-        close = raw_value.find(quote, 1)
-        if close > 0:
-            return name.strip(), raw_value[1:close], start + 1, start + close
-    value = raw_value
-    comment = re.search(r"\s#", value)
-    if comment:
-        value = value[: comment.start()]
-    value = value.rstrip()
-    return name.strip(), value, start, start + len(value)
-
-
-def read_env(path: Path) -> EnvFile | None:
-    """Liest eine .env; None, wenn sie fehlt. Meldungen nennen nie eine Zeile oder einen Wert."""
-    if not path.is_file():
-        return None
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as error:
-        raise ModelsError(f"{path} nicht lesbar ({type(error).__name__})") from None
-    env = EnvFile(path, text.splitlines(keepends=True))
-    for number, line in enumerate(env.lines):
-        parsed = _parse_line(line)
-        if parsed:
-            name, value, start, end = parsed
-            env.entries.append(Entry(name, value, number, start, end))
-    return env
-
-
-def write_env(env: EnvFile, changes: dict[int, str]) -> None:
-    """Ersetzt in den Zeilen aus changes nur den Wert; Rest und Rechte bleiben.
-
-    Geschrieben wird in eine neue Datei im selben Ordner, dann umbenannt; ein Link
-    wird nicht geändert, sonst landete der Inhalt in einer fremden Datei."""
-    if env.path.is_symlink():
-        raise ModelsError(f"{env.path} ist ein Link, nicht geändert")
-    lines = list(env.lines)
-    for entry in env.entries:
-        if entry.line in changes:
-            line = lines[entry.line]
-            lines[entry.line] = line[: entry.start] + changes[entry.line] + line[entry.end :]
-    mode = env.path.stat().st_mode & 0o7777
-    handle, temporary = tempfile.mkstemp(prefix=env.path.name + ".", dir=env.path.parent)
-    try:
-        os.fchmod(handle, mode)
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write("".join(lines))
-        os.replace(temporary, env.path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
 # ─── Anbieter abfragen ─────────────────────────────────────────────────────────
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Folgt keiner Weiterleitung: urllib gäbe den Schlüssel im Kopf an das neue Ziel weiter.
+    Die Weiterleitung endet als HTTPError mit ihrem Status (3xx)."""
+
+    def redirect_request(self, *arguments: object, **options: object) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _get(url: str, headers: dict[str, str]) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **headers})
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    with _OPENER.open(request, timeout=TIMEOUT) as response:
         return json.load(response)
 
 
@@ -270,11 +195,11 @@ def fetch_models(provider: Provider, key: str) -> list[Model]:
     try:
         pages = _pages(provider, key)
     except urllib.error.HTTPError as error:
-        step = (
-            f"{provider.key_variable} prüfen"
-            if error.code in (401, 403) and provider.needs_key
-            else ""
-        )
+        step = ""
+        if error.code in (401, 403) and provider.needs_key:
+            step = f"{provider.key_variable} prüfen"
+        elif 300 <= error.code < 400:
+            step = "Weiterleitungen folgt ai-models nicht; Adresse des Anbieters prüfen"
         message = f"{provider.label}: Abfrage scheiterte (HTTP {error.code})"
         raise ModelsError(message, step) from None
     except (urllib.error.URLError, OSError, ValueError) as error:
@@ -309,6 +234,14 @@ class Project:
         values = self.env.values() if self.env else {}
         return values.get(provider.key_variable) or os.environ.get(provider.key_variable, "")
 
+    def secrets(self) -> set[str]:
+        """Werte, die nie erscheinen: Schlüssel und Werte von Variablen mit KEY, TOKEN,
+        SECRET oder PASSWORD im Namen; Schutz auch gegen Antworten der Anbieter."""
+        found = {self.key(provider) for provider in PROVIDERS.values()}
+        for env in self.files:
+            found |= {e.value for e in env.entries if SECRET_NAME.search(e.name)}
+        return {value for value in found if len(value) >= 4}
+
     def uses_openrouter(self) -> bool:
         """OpenRouter-Schlüssel gesetzt, eine OPENROUTER_-Variable in den .env-Dateien oder
         openrouter in package.json, deno.json, pyproject.toml oder requirements*.txt."""
@@ -331,13 +264,12 @@ class Project:
 def load_project(root: Path, example: bool) -> Project:
     if not root.is_dir():
         raise ModelsError(f"Kein Ordner: {root}")
-    env = read_env(root / ENV_FILE)
-    files = [env] if env else []
-    if example:
-        sample = read_env(root / EXAMPLE_FILE)
-        if sample:
-            files.append(sample)
-    return Project(root, env, files)
+    try:
+        env = read_env(root / ENV_FILE)
+        sample = read_env(root / EXAMPLE_FILE) if example else None
+    except EnvFileError as error:
+        raise ModelsError(str(error)) from None
+    return Project(root, env, [file for file in (env, sample) if file])
 
 
 def provider_of(name: str, value: str) -> str | None:
@@ -414,6 +346,18 @@ def notice(message: str, next_step: str = "") -> None:
         print(indent + theme.style(next_step, "HINT"))
 
 
+class Printer:
+    """Schreibt nach stdout und ersetzt jeden bekannten Geheimwert durch ***."""
+
+    def __init__(self, secrets: set[str]) -> None:
+        self.secrets = sorted(secrets, key=len, reverse=True)
+
+    def write(self, text: str) -> None:
+        for secret in self.secrets:
+            text = text.replace(secret, "***")
+        sys.stdout.write(text)
+
+
 class Session:
     """Abfragen eines Laufs: jeder Anbieter höchstens einmal, Fehler werden gesammelt."""
 
@@ -446,6 +390,7 @@ class Session:
 def run_list(project: Project, only: str | None) -> int:
     theme = Theme()
     session = Session(project)
+    out = Printer(project.secrets())
     names = [only] if only else ["anthropic", "openai"]
     if not only and project.uses_openrouter():
         names.append("openrouter")
@@ -454,92 +399,90 @@ def run_list(project: Project, only: str | None) -> int:
         models = session.models(provider)
         if models is None:
             continue
-        sys.stdout.write(theme.heading(f"{provider.label} ({len(models)})"))
+        out.write(theme.heading(f"{provider.label} ({len(models)})"))
         for model in models:
             text = ", ".join(part for part in (model.name, model.detail) if part)
-            sys.stdout.write(theme.line(model.id, text))
+            out.write(theme.line(model.id, text))
     print()
     return 1 if session.failed else 0
 
 
-def _shown(value: str, keys: set[str]) -> str | None:
-    """Wert zur Anzeige, nur wenn er wie eine Modell-ID aussieht und kein Schlüssel ist."""
-    if value in keys or value.startswith("sk-") or not MODEL_ID.fullmatch(value):
+def is_setting(entry_name: str) -> bool:
+    """Modell-Einstellung: MODEL im Namen, kein Geheimnis und kein Pfad, Adresse o. Ä."""
+    return (
+        "MODEL" in entry_name.upper()
+        and not SECRET_NAME.search(entry_name)
+        and not NOT_A_MODEL.search(entry_name)
+    )
+
+
+def _shown(value: str, provider: str, hidden: set[str]) -> str | None:
+    """Wert zur Anzeige, nur in der Form einer Modell-ID des Anbieters und wenn er keinem
+    anderen Wert der Dateien und keinem Schlüssel gleicht; sonst None."""
+    if value in hidden or value.startswith("sk-") or not MODEL_ID.fullmatch(value):
         return None
-    return value
+    return value if MODEL_SHAPE[provider].match(value) else None
+
+
+@dataclass
+class Row:
+    label: str
+    text: str
+    role: str = "DESC"
 
 
 def run_check(project: Project, update: bool, example: bool) -> int:
+    """Prüft jede Modell-Einstellung; was sich nicht prüfen lässt, zählt als offen."""
     theme = Theme()
     session = Session(project)
+    out = Printer(project.secrets())
     if not project.files:
         wanted = f"{ENV_FILE} oder {EXAMPLE_FILE}" if example else ENV_FILE
         raise ModelsError(f"Keine {wanted} in {project.root}")
-    keys = {project.key(provider) for provider in PROVIDERS.values()} - {""}
-    uses_openrouter = project.uses_openrouter()
+    hidden = {project.key(provider) for provider in PROVIDERS.values()} - {""}
+    for env in project.files:
+        hidden |= {e.value for e in env.entries if e.value and not is_setting(e.name)}
     root = shlex.quote(str(project.root))
     problems = 0
     fixable = 0
     open_providers: list[str] = []
     for env in project.files:
-        settings = [
-            entry
-            for entry in env.entries
-            if "MODEL" in entry.name.upper() and not SECRET_NAME.search(entry.name)
-        ]
-        sys.stdout.write(theme.heading(str(env.path)))
-        if not settings:
-            sys.stdout.write(theme.line("—", "keine Modell-Einstellung"))
-            continue
+        rows: list[Row] = []
         changes: dict[int, str] = {}
-        for entry in settings:
+        updated: list[tuple[Row, str, str]] = []
+        for entry in [entry for entry in env.entries if is_setting(entry.name)]:
             if not entry.value:
-                sys.stdout.write(theme.line(entry.name, "leer, nicht geprüft"))
-                continue
-            shown = _shown(entry.value, keys)
-            if shown is None:
-                sys.stdout.write(theme.line(entry.name, "Wert ist keine Modell-ID, nicht geprüft"))
+                rows.append(Row(entry.name, "leer, nicht geprüft"))
                 continue
             name = provider_of(entry.name, entry.value)
-            if name == "openrouter" and not uses_openrouter:
-                name = None
             if name is None:
-                sys.stdout.write(theme.line(entry.name, "Anbieter nicht erkannt, nicht geprüft"))
+                problems += 1
+                rows.append(Row(entry.name, "? Anbieter nicht erkannt, nicht geprüft", "WARNING"))
                 continue
             provider = PROVIDERS[name]
+            shown = _shown(entry.value, name, hidden)
+            if shown is None:
+                problems += 1
+                text = f"? Wert nicht als {provider.label}-Modell-ID erkannt, nicht geprüft"
+                rows.append(Row(entry.name, text, "WARNING"))
+                continue
             models = session.models(provider)
             if models is None:
                 problems += 1
-                sys.stdout.write(
-                    theme.line(
-                        entry.name,
-                        theme.style(f"? {shown}: nicht geprüft ({provider.label})", "WARNING"),
-                    )
-                )
+                text = f"? {shown}: nicht geprüft ({provider.label})"
+                rows.append(Row(entry.name, text, "WARNING"))
                 continue
             listed = available(entry.value, models)
-            if listed == entry.value:
-                sys.stdout.write(
-                    theme.line(entry.name, theme.style(f"✓ {shown} verfügbar", "SUCCESS"))
-                )
-                continue
             if listed:
-                sys.stdout.write(
-                    theme.line(
-                        entry.name,
-                        theme.style(f"✓ {shown} verfügbar (Alias für {listed})", "SUCCESS"),
-                    )
-                )
+                alias = f" (Alias für {listed})" if listed != entry.value else ""
+                rows.append(Row(entry.name, f"✓ {shown} verfügbar{alias}", "SUCCESS"))
                 continue
             follow = successor(entry.value, models)
-            if update and follow:
+            if update and follow and entry.editable:
                 changes[entry.line] = follow
-                sys.stdout.write(
-                    theme.line(
-                        entry.name,
-                        theme.style(f"✓ {shown} → {follow} eingetragen", "SUCCESS"),
-                    )
-                )
+                row = Row(entry.name, "")
+                updated.append((row, shown, follow))
+                rows.append(row)
                 continue
             problems += 1
             fixable += 1 if follow else 0
@@ -547,14 +490,27 @@ def run_check(project: Project, update: bool, example: bool) -> int:
                 open_providers.append(name)
             text = f"✗ {shown} unbekannt oder zurückgezogen"
             text += f"; Nachfolger: {follow}" if follow else "; kein Nachfolger gefunden"
-            sys.stdout.write(theme.line(entry.name, theme.style(text, "DANGER")))
+            rows.append(Row(entry.name, text, "DANGER"))
+        written = True
         if changes:
             try:
                 write_env(env, changes)
-            except ModelsError as error:
+            except EnvFileError as error:
                 # Die übrigen Dateien prüft der Lauf weiter; die Einträge bleiben offen.
-                report(error)
+                report(ModelsError(str(error)))
                 problems += len(changes)
+                written = False
+        # Erst nach dem Schreiben steht fest, ob ein Nachfolger eingetragen ist.
+        for row, shown, follow in updated:
+            if written:
+                row.text, row.role = f"✓ {shown} → {follow} eingetragen", "SUCCESS"
+            else:
+                row.text, row.role = f"✗ {shown} → {follow} nicht eingetragen", "DANGER"
+        out.write(theme.heading(str(env.path)))
+        if not rows:
+            out.write(theme.line("—", "keine Modell-Einstellung"))
+        for row in rows:
+            out.write(theme.line(row.label, theme.style(row.text, row.role)))
     print()
     if problems:
         steps = [f"ai-models --list --provider {name} {root}" for name in open_providers]
@@ -614,7 +570,9 @@ Ausgegeben werden nur Variablennamen und Modell-IDs, nie Schlüssel oder andere 
 
 Woher die Angaben kommen:
   Schlüssel aus PROJEKT/.env, sonst aus der Umgebung; jeder geht nur an seinen Anbieter
-  Geprüft wird jede Variable mit MODEL im Namen
+  Geprüft wird jede Variable mit MODEL im Namen, außer mit KEY, TOKEN, SECRET,
+  PASSWORD, PATH, DIR, FILE, URL, HOST, PORT, PROVIDER, TIMEOUT oder TEMPERATURE
+  Ein Wert erscheint nur in der Form einer Modell-ID seines Anbieters
   OpenRouter, wenn das Projekt es nutzt: OPENROUTER_API_KEY gesetzt, eine
   OPENROUTER_-Variable in den geprüften Dateien oder openrouter in package.json,
   deno.json, pyproject.toml oder requirements*.txt

@@ -33,7 +33,7 @@ ai-models --check --update --example .      # Nachfolger eintragen
 |---|---|
 | `PROJEKT` | Ordner des Projekts mit der `.env`; Standard: der aktuelle Ordner |
 | `-l` \| `--list` | Verfügbare Modelle je Anbieter zeigen, mit Anzeigename und Grenzen, wo der Anbieter sie nennt |
-| `-c` \| `--check` | Jede Variable mit `MODEL` im Namen gegen die Liste ihres Anbieters prüfen |
+| `-c` \| `--check` | Jede Modell-Einstellung gegen die Liste ihres Anbieters prüfen (welche Variablen das sind: [Prüfen](#prüfen-und-nachfolger-eintragen)) |
 | `-e` \| `--example` | Auch die `.env.example` prüfen; ohne die Option liest `ai-models` sie nicht |
 | `-u` \| `--update` | Nur mit `--check`: für jede unbekannte ID den Nachfolger eintragen |
 | `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter` |
@@ -42,7 +42,7 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | Alles verfügbar bzw. alle Listen geholt |
-| 1 | Eine ID ist unbekannt oder ließ sich nicht prüfen, oder eine Abfrage scheiterte |
+| 1 | Eine Einstellung ist unbekannt oder ließ sich nicht prüfen (Anbieter nicht erkannt, Wert ohne Modellform, Schlüssel fehlt), oder eine Abfrage scheiterte |
 | 2 | Falscher Aufruf |
 
 [↑ Übersicht](#übersicht)
@@ -56,14 +56,17 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | `openrouter` | `GET https://openrouter.ai/api/v1/models` | keiner, die Liste ist öffentlich |
 
 - **Schlüssel:** aus `PROJEKT/.env`, sonst aus der Umgebung. Jeder Schlüssel geht
-  nur an seinen Anbieter. Fehlt einer, nennt `ai-models` ihn und fragt diesen
-  Anbieter nicht ab.
+  nur an die feste Adresse seines Anbieters. Einer Weiterleitung folgt
+  `ai-models` nicht, die Abfrage endet dann mit ihrem HTTP-Status. Fehlt ein
+  Schlüssel, nennt `ai-models` ihn und fragt diesen Anbieter nicht ab.
 - **OpenRouter** erscheint nur, wenn das Projekt es nutzt: `OPENROUTER_API_KEY` ist
   gesetzt, eine Variable beginnt mit `OPENROUTER_`, oder `openrouter` steht in
   `package.json`, `deno.json`, `pyproject.toml` oder `requirements*.txt`.
 - **Anbieter einer Einstellung:** Zuerst zählt der Name (`ANTHROPIC`/`CLAUDE`,
   `OPENAI`/`GPT`, `OPENROUTER`). Sonst entscheidet die Form der ID: `claude-…`,
-  `gpt-…`/`o3…` oder `anbieter/modell` für OpenRouter.
+  `gpt-…`/`o3…` oder `anbieter/modell` für OpenRouter. Eine Einstellung der Form
+  `anbieter/modell` prüft `--check` bei OpenRouter, auch wenn das Projekt
+  OpenRouter sonst nicht erkennen lässt.
 - OpenAI listet auch Bild-, Audio- und Embedding-Modelle. Zum Einordnen hilft die
   [Modellübersicht von OpenAI](https://developers.openai.com/api/docs/models).
 
@@ -78,15 +81,30 @@ ai-models --check --update --example .      # Nachfolger eintragen
        OPENAI_MODEL           ✗ gpt-4o-2024-11-20 unbekannt oder zurückgezogen; Nachfolger: gpt-5.2
 ```
 
+- **Modell-Einstellung** ist jede Variable mit `MODEL` im Namen, außer der Name
+  enthält `KEY`, `TOKEN`, `SECRET` oder `PASSWORD` oder einen Teil wie `_PATH`,
+  `_DIR`, `_FILE`, `_URL`, `_HOST`, `_PORT`, `_PROVIDER`, `_TIMEOUT` oder
+  `_TEMPERATURE`.
+- **Was nicht geprüft werden kann, bleibt offen** (Exit-Code 1): ein nicht
+  erkannter Anbieter, ein Wert ohne die Modellform seines Anbieters, ein fehlender
+  Schlüssel. Leere Einstellungen zählen nicht.
+- **Werte in der Ausgabe:** Eine ID erscheint nur in der Form einer Modell-ID ihres
+  Anbieters und nur, wenn sie keinem anderen Wert der geprüften Dateien gleicht.
+  Werte von Schlüsseln und Variablen mit `KEY`, `TOKEN`, `SECRET` oder `PASSWORD`
+  ersetzt `ai-models` in jeder Zeile durch `***`, auch in Antworten der Anbieter.
 - Eine Anthropic-ID ohne Datum (Alias) gilt, wenn die Liste sie mit Datum führt.
 - **Nachfolger** ist das neueste Modell derselben Familie beim selben Anbieter. Zur
   Familie gehören Anbieter-Präfix und Namensteile ohne Ziffern, etwa
   `claude-sonnet` oder `gpt-mini`. IDs wie `o3` haben keine Familie und damit
   keinen Nachfolger.
 - `--update` ersetzt nur den Wert der betroffenen Zeilen. Kommentare,
-  Anführungszeichen, alle übrigen Zeilen und die Dateirechte bleiben. Ohne
-  Nachfolger bleibt die Zeile, und der Exit-Code ist 1. Eine `.env`, die ein Link
-  ist, ändert `ai-models` nicht.
+  Anführungszeichen, Zeilenenden (auch CRLF), alle übrigen Zeilen und die
+  Dateirechte bleiben. Ein Wert in Anführungszeichen über mehrere Zeilen ist Text,
+  seine Folgezeilen gelten nicht als Einstellungen. Ohne Nachfolger bleibt die
+  Zeile, und der Exit-Code ist 1.
+- Nicht geändert wird eine Datei, die ein Link ist oder in einem offenen
+  Anführungszeichen endet. Die Ausgabe meldet dann „nicht eingetragen“, und der
+  Exit-Code ist 1.
 - Ein neues Modell kann andere Parameter verlangen, etwa einen höheren
   `max_tokens`. `--list` zeigt bei Anthropic die Ausgabegrenze, bei OpenRouter die
   Kontextlänge; die Anpassung im Code bleibt Sache des Projekts.

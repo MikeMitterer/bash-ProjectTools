@@ -23,10 +23,14 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
   (Schlüssel der KI-Anbieter, Modell-Variablen). Ausgabe und Meldungen nennen nur
   Variablennamen, Pfade und Modell-IDs. Variablen mit `KEY`, `TOKEN`, `SECRET`
   oder `PASSWORD` im Namen gelten nie als Modell-Einstellung. Ein Wert erscheint
-  nur, wenn er in einer Variable mit `MODEL` im Namen steht, die Form einer
-  Modell-ID hat, nicht mit `sk-` beginnt, keinem gelesenen Schlüssel gleicht und
-  sein Anbieter erkannt ist. Eine nicht lesbare Datei nennt nur den Fehlertyp,
-  nie eine Zeile (Test mit Kanarienwerten in `tests/python/test_ai_models.py`).
+  nur, wenn er in einer Modell-Einstellung steht, die Form einer Modell-ID seines
+  erkannten Anbieters hat, nicht mit `sk-` beginnt und keinem Schlüssel und keinem
+  anderen Wert der geprüften Dateien gleicht. Zusätzlich ersetzt jede
+  Ausgabezeile die Werte der Schlüssel und der Variablen mit `KEY`, `TOKEN`,
+  `SECRET` oder `PASSWORD` durch `***`, auch in Antworten der Anbieter. Eine nicht
+  lesbare Datei nennt nur den Fehlertyp, nie eine Zeile (Tests mit Kanarienwerten
+  in `tests/python/test_ai_models.py`). Gelesen und geschrieben wird in
+  `src/python/projecttools/env_file.py`.
 - **Antworten der Anbieter** gelten als fremde Daten: Einträge, deren ID nicht die
   Form einer Modell-ID hat, fallen weg, sodass `--update` nur solche IDs in eine
   Datei schreibt; Steuerzeichen in Anzeigenamen entfernt `ai-models` vor der
@@ -52,6 +56,8 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
 - ProjectTools führt keine eigenen Schlüssel oder Tokens.
 - `ai-models` schickt `ANTHROPIC_API_KEY` nur an Anthropic und `OPENAI_API_KEY`
   nur an OpenAI, je im Kopf der Anfrage; OpenRouter fragt es ohne Schlüssel ab.
+  Einer Weiterleitung folgt es nicht, denn urllib gäbe den Kopf samt Schlüssel an
+  das neue Ziel weiter (Test `test_key_never_follows_a_redirect`).
   Fehlermeldungen nennen nur den HTTP-Status, nie die Antwort, weil Anbieter
   darin Teile des Schlüssels wiederholen.
 - `screenshots` startet Deno mit einer festen, kleinen Umgebung (`HOME`,
@@ -91,7 +97,10 @@ Passwort entsteht mit `crypto.getRandomValues` nach `login.passwordRule`.
   Exit-Code 1.
 - Die Deno-Prüfung von `docs-check` (`docs-check.ts`) startet nur `git` und
   `clitheme`, ohne Netz; die Befehle aus `SKILLS` ruft `docs-check.sh` selbst auf.
-- `ai-models` startet nur `clitheme` für die Ausgabe. Es schreibt nur mit `--update`, und nur in
-  die geprüfte `.env` bzw. `.env.example`: über eine neue Datei im selben Ordner
-  mit den Rechten der alten, dann `rename`; einen Link ändert es nicht.
+- `ai-models` startet nur `clitheme` für die Ausgabe. Es schreibt nur mit
+  `--update`, und nur in die geprüfte `.env` bzw. `.env.example`: über eine neue
+  Datei im selben Ordner mit den Rechten der alten, dann `rename`. Ersetzt werden
+  nur einzeilige Werte von Modell-Einstellungen; Zeilenenden und mehrzeilige
+  Werte bleiben Byte für Byte. Eine Datei, die ein Link ist oder in einem offenen
+  Anführungszeichen endet, ändert es nicht.
 - Für die übrigen Werkzeuge noch nicht erhoben.

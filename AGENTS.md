@@ -70,7 +70,9 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   `PROJECT_TOOLS`. Tests: `.venv/bin/python -m pytest tests/python/test_publish.py`
 - `src/python/projecttools/ai_models.py` — verfügbare KI-Modelle (Anthropic, OpenAI,
   OpenRouter) anzeigen und die Modell-Variablen der `.env` eines Projekts prüfen, mit
-  `--update` Nachfolger eintragen. Die `.env` liest nur das Werkzeug; ausgegeben werden nur
-  Variablennamen und Modell-IDs, ein Agent ruft es statt die Datei zu lesen.
+  `--update` Nachfolger eintragen. Die `.env` liest nur das Werkzeug (`env_file.py`:
+  byte-genau, mehrzeilige Werte bleiben unberührt); ausgegeben werden nur
+  Variablennamen und Modell-IDs, ein Agent ruft es statt die Datei zu lesen. Keine
+  Weiterleitungen: Ein Schlüssel geht nur an die feste Adresse seines Anbieters.
   `AI_MODELS_<ANBIETER>_URL` lenkt die Abfragen für Tests auf einen lokalen Server.
   Nur als pipx-Befehl. Tests: `.venv/bin/python -m pytest tests/python/test_ai_models.py`

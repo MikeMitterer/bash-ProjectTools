@@ -53,7 +53,13 @@ OPENAI_MODELS = {
 OPENROUTER_MODELS = {
     "data": [
         {"id": "anthropic/claude-sonnet-4.5", "name": "Sonnet 4.5", "created": 1759000000},
-        {"id": "anthropic/claude-sonnet-5.5", "name": "Sonnet\u001b[31m 5.5", "created": 1766000000},
+        # Steuerzeichen im Namen; ein Name mit dem Schlüssel des Projekts.
+        {
+            "id": "anthropic/claude-sonnet-5.5",
+            "name": "Sonnet\u001b[31m 5.5",
+            "created": 1766000000,
+        },
+        {"id": "x/leak", "name": "Leak or-kanarie", "created": 1},
     ]
 }
 
@@ -75,6 +81,13 @@ class Provider(BaseHTTPRequestHandler):
             return self.answer(200, OPENAI_MODELS)
         if url.path == "/openrouter/api/v1/models":
             return self.answer(200, OPENROUTER_MODELS)
+        if url.path == "/redirect":
+            # Eine Weiterleitung auf eine andere Adresse: Dorthin darf kein Schlüssel gehen.
+            self.send_response(302)
+            self.send_header("Location", "/capture")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
         return self.answer(404, {})
 
     def answer(self, status: int, body: dict) -> None:
@@ -117,8 +130,8 @@ def ai_models(server: str, *arguments: str, **env: str) -> subprocess.CompletedP
         AI_MODELS_ANTHROPIC_URL=f"{server}/anthropic/v1/models",
         AI_MODELS_OPENAI_URL=f"{server}/openai/v1/models",
         AI_MODELS_OPENROUTER_URL=f"{server}/openrouter/api/v1/models",
-        **env,
     )
+    environment.update(env)
     return subprocess.run(
         [
             sys.executable,
@@ -141,7 +154,7 @@ def assert_no_secret(result: subprocess.CompletedProcess[str]) -> None:
 def project(tmp_path: Path, env: str, example: str | None = None) -> Path:
     root = tmp_path / "app"
     root.mkdir()
-    (root / ".env").write_text(env, encoding="utf-8")
+    (root / ".env").write_bytes(env.encode())
     (root / ".env").chmod(0o640)
     if example is not None:
         (root / ".env.example").write_text(example, encoding="utf-8")
@@ -196,7 +209,7 @@ def test_openrouter_listed_when_project_uses_it_without_sending_a_key(
     (plain / ".env").write_text(KEYS, encoding="utf-8")
     assert "OpenRouter" not in ai_models(server, "--list", str(plain)).stdout
     (plain / "package.json").write_text('{"dependencies": {"@openrouter/sdk": "1"}}')
-    assert "OpenRouter (2)" in ai_models(server, "--list", str(plain)).stdout
+    assert "OpenRouter (3)" in ai_models(server, "--list", str(plain)).stdout
     assert_no_secret(result)
 
 
@@ -210,8 +223,13 @@ ENV = (
     + "OPENROUTER_MODEL='anthropic/claude-3.5-sonnet'\n"
     + "CLAUDE_VISION_MODEL=claude-instant-1.2\n"
     + "SECRET_MODEL_TOKEN=claude-kanarie-token\n"
-    + "ALT_MODEL=sk-kanarie-im-modell\n"
-)
+    + "OPENAI_ALT_MODEL=sk-kanarie-im-modell\n"
+    # Derselbe Wert wie ein Passwort: hat die Form einer ID, erscheint aber nicht.
+    + "DB_PASSWORD=claude-kanarie-pw\n"
+    + "CLAUDE_BACKUP_MODEL=claude-kanarie-pw\n"
+    # Mehrzeiliger Wert: Die mittlere Zeile ist Text, keine Einstellung.
+    + 'APP_TEXT="Zeile eins\nOPENAI_MODEL=gpt-1\nende"\n'
+).replace("\n", "\r\n")
 EXAMPLE = "OPENAI_MODEL=gpt-4o-2024-11-20\nOPENAI_API_KEY=\n"
 
 
@@ -227,10 +245,11 @@ def test_check_reports_each_setting_and_update_writes_successors(
     assert "✗ gpt-4o-2024-11-20 unbekannt oder zurückgezogen; Nachfolger: gpt-5.2" in out
     assert "Nachfolger: anthropic/claude-sonnet-5.5" in out
     assert "✗ claude-instant-1.2 unbekannt oder zurückgezogen; kein Nachfolger gefunden" in out
-    assert "Wert ist keine Modell-ID, nicht geprüft" in out
-    assert "SECRET_MODEL_TOKEN" not in out
+    assert "OPENAI_ALT_MODEL" in out and "CLAUDE_BACKUP_MODEL" in out
+    assert out.count("Modell-ID erkannt, nicht geprüft") == 2
+    assert "SECRET_MODEL_TOKEN" not in out and "gpt-1" not in out
     assert ".env.example" not in out
-    assert (root / ".env").read_text(encoding="utf-8") == ENV
+    assert (root / ".env").read_bytes() == ENV.encode()
     assert_no_secret(result)
 
     result = ai_models(server, "--check", "--update", "--example", str(root))
@@ -241,7 +260,8 @@ def test_check_reports_each_setting_and_update_writes_successors(
         ENV.replace('"gpt-4o-2024-11-20"', '"gpt-5.2"')
         .replace("'anthropic/claude-3.5-sonnet'", "'anthropic/claude-sonnet-5.5'")
     )
-    assert (root / ".env").read_text(encoding="utf-8") == expected
+    # Byte für Byte: nur die beiden Werte, CRLF und der mehrzeilige Wert bleiben.
+    assert (root / ".env").read_bytes() == expected.encode()
     assert (root / ".env").stat().st_mode & 0o777 == 0o640
     assert (root / ".env.example").read_text(encoding="utf-8") == EXAMPLE.replace(
         "gpt-4o-2024-11-20", "gpt-5.2"
@@ -257,3 +277,54 @@ def test_check_passes_with_key_from_environment(
     assert result.returncode == 0, result.stdout + result.stderr
     assert "✓ claude-opus-5-5 verfügbar" in result.stdout
     assert_no_secret(result)
+
+
+def test_unverifiable_settings_count_as_open(
+    tmp_path: Path, server: str, requests: list[dict]
+) -> None:
+    root = project(
+        tmp_path,
+        "ANTHROPIC_MODEL=claude-opus-5-5\n"
+        "DEFAULT_MODEL=tippfehler\n"
+        "OPENAI_MODEL=bad model\n"
+        "GENERIC_MODEL=anthropic/claude-sonnet-5.5\n"
+        "MODEL_PATH=/models\n",
+    )
+    result = ai_models(
+        server, "--check", str(root), ANTHROPIC_API_KEY=ANTHROPIC_KEY, OPENAI_API_KEY=OPENAI_KEY
+    )
+    assert result.returncode == 1
+    # anbieter/modell prüft OpenRouter auch ohne weiteren Hinweis im Projekt.
+    assert "✓ anthropic/claude-sonnet-5.5 verfügbar" in result.stdout
+    assert "DEFAULT_MODEL" in result.stdout and "Anbieter nicht erkannt" in result.stdout
+    assert "2 Einstellungen offen" in result.stdout
+    assert "MODEL_PATH" not in result.stdout
+
+
+def test_key_never_follows_a_redirect(tmp_path: Path, server: str, requests: list[dict]) -> None:
+    root = project(tmp_path, "APP_NAME=demo\n")
+    result = ai_models(
+        server,
+        "--list",
+        "--provider",
+        "openai",
+        str(root),
+        OPENAI_API_KEY=OPENAI_KEY,
+        AI_MODELS_OPENAI_URL=f"{server}/redirect",
+    )
+    assert result.returncode == 1
+    assert "HTTP 302" in result.stderr
+    assert [r["path"] for r in requests] == ["/redirect"]
+
+
+def test_update_reports_a_refused_write(tmp_path: Path, server: str, requests: list[dict]) -> None:
+    root = tmp_path / "app"
+    root.mkdir()
+    target = tmp_path / "geteilt"
+    target.write_text("OPENAI_MODEL=gpt-4o-2024-11-20\n", encoding="utf-8")
+    (root / ".env").symlink_to(target)
+    result = ai_models(server, "--check", "--update", str(root), OPENAI_API_KEY=OPENAI_KEY)
+    assert result.returncode == 1
+    assert "gpt-4o-2024-11-20 → gpt-5.2 nicht eingetragen" in result.stdout
+    assert "ist ein Link, nicht geändert" in result.stderr
+    assert target.read_text(encoding="utf-8") == "OPENAI_MODEL=gpt-4o-2024-11-20\n"
