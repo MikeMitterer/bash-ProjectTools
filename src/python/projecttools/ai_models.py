@@ -573,7 +573,7 @@ Woher die Angaben kommen:
   Geprüft wird jede Variable mit MODEL im Namen, außer mit KEY, TOKEN, SECRET,
   PASSWORD, PATH, DIR, FILE, URL, HOST, PORT, PROVIDER, TIMEOUT oder TEMPERATURE
   Ein Wert erscheint nur in der Form einer Modell-ID seines Anbieters
-  OpenRouter, wenn das Projekt es nutzt: OPENROUTER_API_KEY gesetzt, eine
+  OpenRouter in --list, wenn das Projekt es nutzt: OPENROUTER_API_KEY gesetzt, eine
   OPENROUTER_-Variable in den geprüften Dateien oder openrouter in package.json,
   deno.json, pyproject.toml oder requirements*.txt
   Nachfolger: das neueste Modell derselben Familie beim selben Anbieter
