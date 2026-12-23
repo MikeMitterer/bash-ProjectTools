@@ -185,9 +185,9 @@ Was die Suiten besonders prüfen:
   `publish` und `ai-models` mit temporären Git-Repositories und echten temporären venvs;
   **`test_publish.py`** ersetzt twine durch ein Skript, das seine Argumente
   mitschreibt, und lädt nichts hoch.
-  **`test_ai_models.py`** lenkt `ai-models` über `AI_MODELS_<ANBIETER>_URL` auf
-  einen lokalen Server, der die drei Anbieter spielt; kein Netz nach außen, kein
-  echter Schlüssel.
+  **`test_ai_models.py`** lenkt `ai-models` über `AI_MODELS_<ANBIETER>_URL` und
+  `AI_MODELS_CATALOG_URL` auf einen lokalen Server, der die drei Anbieter und den
+  Katalog models.dev spielt; kein Netz nach außen, kein echter Schlüssel.
   **`test_package.py`** baut das pip-Paket, installiert es ohne
   Abhängigkeiten normal und editierbar und ruft die Befehle auf; BashLib kommt
   dabei aus `BASH_LIBS` oder `bashlib-path` der `.venv`, Deno aus dem PATH.

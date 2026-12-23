@@ -74,5 +74,7 @@ ProjectTools ist Teil des **DevBash-Ökosystems** unter `/Volumes/DevLocal/DevBa
   byte-genau, mehrzeilige Werte bleiben unberührt); ausgegeben werden nur
   Variablennamen und Modell-IDs, ein Agent ruft es statt die Datei zu lesen. Keine
   Weiterleitungen: Ein Schlüssel geht nur an die feste Adresse seines Anbieters.
-  `AI_MODELS_<ANBIETER>_URL` lenkt die Abfragen für Tests auf einen lokalen Server.
+  Ohne Schlüssel kommen Anthropic und OpenAI aus dem Katalog models.dev, der nichts
+  aus der `.env` bekommt. `AI_MODELS_<ANBIETER>_URL` und `AI_MODELS_CATALOG_URL`
+  lenken die Abfragen für Tests auf einen lokalen Server.
   Nur als pipx-Befehl. Tests: `.venv/bin/python -m pytest tests/python/test_ai_models.py`

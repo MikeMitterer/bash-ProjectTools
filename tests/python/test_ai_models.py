@@ -1,4 +1,5 @@
-"""ai-models über die echte CLI gegen einen lokalen Server, der die drei Anbieter spielt.
+"""ai-models über die echte CLI gegen einen lokalen Server, der die drei Anbieter und den
+Katalog models.dev spielt.
 
 Der Server antwortet nur mit dem richtigen Schlüssel und schreibt jede Anfrage mit; so
 belegen die Tests, welcher Anbieter abgefragt wurde und mit welchem Schlüssel. Die
@@ -65,13 +66,48 @@ OPENROUTER_MODELS = {
     ]
 }
 
+# Katalog models.dev: je Anbieter ein Objekt models, Schlüssel ist die ID.
+CATALOG = {
+    "anthropic": {
+        "models": {
+            "claude-sonnet-5-5": {
+                "id": "claude-sonnet-5-5",
+                "name": "Claude Sonnet 5.5",
+                "release_date": "2026-09-01",
+                "limit": {"output": 64000},
+            },
+            "claude-opus-5-6": {
+                "id": "claude-opus-5-6",
+                "name": "Claude Opus 5.6",
+                "release_date": "2026-12-21",
+                "limit": {"output": 128000},
+            },
+            "claude-opus-4-5": {
+                "id": "claude-opus-4-5",
+                "release_date": "2025-11-01",
+                "status": "deprecated",
+            },
+            "kaputt": {"id": "claude-x\nFOO=1", "release_date": "2027-01-01"},
+        }
+    },
+    "openai": {
+        "models": {
+            "gpt-4o": {"id": "gpt-4o", "release_date": "2024-05-13", "status": "deprecated"},
+            "gpt-6": {"id": "gpt-6", "name": "GPT-6", "release_date": "2026-12-11"},
+            # Keine OpenAI-Form: fällt weg wie eine fremde Antwort.
+            "fremd": {"id": "leak-kanarie", "release_date": "2027-01-01"},
+        }
+    },
+    "mistral": {"models": {"mistral-large": {"id": "mistral-large"}}},
+}
+
 
 class Provider(BaseHTTPRequestHandler):
     log: list[dict] = []
 
     def do_GET(self) -> None:  # noqa: N802 - Name aus http.server
         url = urlparse(self.path)
-        self.log.append({"path": url.path, "headers": dict(self.headers)})
+        self.log.append({"path": url.path, "query": url.query, "headers": dict(self.headers)})
         if url.path == "/anthropic/v1/models":
             if self.headers.get("x-api-key") != ANTHROPIC_KEY:
                 return self.answer(401, {"error": {"message": f"bad key {ANTHROPIC_KEY}"}})
@@ -83,6 +119,8 @@ class Provider(BaseHTTPRequestHandler):
             return self.answer(200, OPENAI_MODELS)
         if url.path == "/openrouter/api/v1/models":
             return self.answer(200, OPENROUTER_MODELS)
+        if url.path == "/catalog/api.json":
+            return self.answer(200, CATALOG)
         if url.path == "/redirect":
             # Eine Weiterleitung auf eine andere Adresse: Dorthin darf kein Schlüssel gehen.
             self.send_response(302)
@@ -119,7 +157,9 @@ def requests(server: str) -> list[dict]:
     return Provider.log
 
 
-def ai_models(server: str, *arguments: str, **env: str) -> subprocess.CompletedProcess[str]:
+def ai_models(
+    server: str, *arguments: str, cwd: Path | None = None, **env: str
+) -> subprocess.CompletedProcess[str]:
     """Startet ai-models wie der Befehl des Pakets; Schlüssel der Shell gelten nicht."""
     environment = {
         name: value
@@ -132,6 +172,7 @@ def ai_models(server: str, *arguments: str, **env: str) -> subprocess.CompletedP
         AI_MODELS_ANTHROPIC_URL=f"{server}/anthropic/v1/models",
         AI_MODELS_OPENAI_URL=f"{server}/openai/v1/models",
         AI_MODELS_OPENROUTER_URL=f"{server}/openrouter/api/v1/models",
+        AI_MODELS_CATALOG_URL=f"{server}/catalog/api.json",
     )
     environment.update(env)
     return subprocess.run(
@@ -144,6 +185,7 @@ def ai_models(server: str, *arguments: str, **env: str) -> subprocess.CompletedP
         capture_output=True,
         text=True,
         env=environment,
+        cwd=cwd,
         check=False,
     )
 
@@ -183,15 +225,62 @@ def test_list_newest_first_with_keys_from_project(
     assert_no_secret(result)
 
 
-def test_list_without_keys_names_them_and_asks_nobody(
+def test_list_without_keys_comes_from_the_catalogue_which_gets_nothing(
     tmp_path: Path, server: str, requests: list[dict]
 ) -> None:
-    root = project(tmp_path, "APP_NAME=demo\n")
-    result = ai_models(server, "--list", str(root))
+    root = project(tmp_path, f"APP_NAME=demo\nDATABASE_PASSWORD={OTHER_SECRET}\n")
+    # Ohne PROJEKT: die .env des Ordners, in dem ai-models läuft.
+    result = ai_models(server, "--list", cwd=root)
     assert result.returncode == 0, result.stderr
-    assert "Anthropic nicht abgefragt: ANTHROPIC_API_KEY fehlt" in result.stdout
-    assert "OpenAI nicht abgefragt: OPENAI_API_KEY fehlt" in result.stdout
-    assert requests == []
+    out = result.stdout
+    assert "Anthropic laut Katalog models.dev, nicht kontobezogen" in out
+    assert f"ANTHROPIC_API_KEY in {root / '.env'} oder in der Umgebung setzen" in out
+    # Neueste zuerst, ohne zurückgezogene Modelle und ohne IDs fremder Form.
+    assert out.index("claude-opus-5-6") < out.index("claude-sonnet-5-5")
+    assert "Claude Opus 5.6, seit 2026-12-21, bis 128000 Tokens Ausgabe" in out
+    assert "claude-opus-4-5" not in out and "gpt-4o" not in out and "FOO" not in out
+    assert "OpenAI (1, laut Katalog models.dev)" in out and "mistral" not in out
+    # Ein Abruf des Katalogs für beide Anbieter, ohne Schlüssel und ohne Werte der .env.
+    assert [(r["path"], r["query"]) for r in requests] == [("/catalog/api.json", "")]
+    assert_no_secret(result)
+
+    # Mit Schlüssel gilt die Liste des Anbieters; der Katalog bekommt den Schlüssel nicht.
+    requests.clear()
+    result = ai_models(server, "--list", cwd=root, ANTHROPIC_API_KEY=ANTHROPIC_KEY)
+    assert result.returncode == 0, result.stderr
+    assert "claude-haiku-4-5-20251001" in result.stdout
+    assert "Anthropic (3)" in result.stdout
+    assert sorted(r["path"] for r in requests) == [
+        "/anthropic/v1/models",
+        "/anthropic/v1/models",
+        "/catalog/api.json",
+    ]
+    catalogue = next(r for r in requests if r["path"] == "/catalog/api.json")
+    assert not any(canary in str(catalogue) for canary in CANARIES)
+    assert_no_secret(result)
+
+
+def test_check_without_keys_goes_by_the_catalogue(
+    tmp_path: Path, server: str, requests: list[dict]
+) -> None:
+    env = "ANTHROPIC_MODEL=claude-sonnet-5-5\nOPENAI_MODEL=gpt-4o\n"
+    root = project(tmp_path, env, "OPENAI_MODEL=gpt-4o\n")
+    result = ai_models(server, "--check", "--update", "--example", cwd=root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "✓ claude-sonnet-5-5 verfügbar laut Katalog" in result.stdout
+    assert result.stdout.count("✓ gpt-4o → gpt-6 eingetragen laut Katalog") == 2
+    assert (root / ".env").read_text(encoding="utf-8") == env.replace("gpt-4o", "gpt-6")
+    assert (root / ".env.example").read_text(encoding="utf-8") == "OPENAI_MODEL=gpt-6\n"
+    assert [r["path"] for r in requests] == ["/catalog/api.json"]
+
+    # Ist der Katalog nicht erreichbar, bleibt jede Einstellung offen.
+    result = ai_models(
+        server, "--check", cwd=root, AI_MODELS_CATALOG_URL=f"{server}/fehlt/api.json"
+    )
+    assert result.returncode == 1
+    assert "Katalog models.dev: Abfrage scheiterte (HTTP 404)" in result.stderr
+    assert result.stderr.count("Katalog models.dev") == 1
+    assert "2 Einstellungen offen" in result.stdout
 
 
 def test_openrouter_listed_when_project_uses_it_without_sending_a_key(
