@@ -233,8 +233,9 @@ def test_list_without_keys_comes_from_the_catalogue_which_gets_nothing(
     result = ai_models(server, "--list", cwd=root)
     assert result.returncode == 0, result.stderr
     out = result.stdout
-    assert "Anthropic laut Katalog models.dev, nicht kontobezogen" in out
-    assert f"ANTHROPIC_API_KEY in {root / '.env'} oder in der Umgebung setzen" in out
+    # Die Überschrift nennt die Quelle; ein Hinweis auf den fehlenden Schlüssel fehlt.
+    assert "Anthropic (2, laut Katalog models.dev)" in out
+    assert "API_KEY" not in out + result.stderr and "!" not in out
     # Neueste zuerst, ohne zurückgezogene Modelle und ohne IDs fremder Form.
     assert out.index("claude-opus-5-6") < out.index("claude-sonnet-5-5")
     assert "Claude Opus 5.6, seit 2026-12-21, bis 128000 Tokens Ausgabe" in out
@@ -258,6 +259,29 @@ def test_list_without_keys_comes_from_the_catalogue_which_gets_nothing(
     catalogue = next(r for r in requests if r["path"] == "/catalog/api.json")
     assert not any(canary in str(catalogue) for canary in CANARIES)
     assert_no_secret(result)
+
+
+def test_provider_accepts_part_of_the_name(
+    tmp_path: Path, server: str, requests: list[dict]
+) -> None:
+    root = project(tmp_path, KEYS)
+
+    def headings(part: str) -> list[str]:
+        result = ai_models(server, "--list", "--provider", part, str(root))
+        assert result.returncode == 0, result.stderr
+        return [line.split(" (")[0].strip() for line in result.stdout.splitlines() if " (" in line]
+
+    assert headings("anth") == ["Anthropic"]
+    assert headings("OAI") == ["OpenAI"]
+    # Passt ein Teil auf mehrere Anbieter, erscheint jede ihrer Listen.
+    assert headings("open") == ["OpenAI", "OpenRouter"]
+    # Anfang und zusammenhängender Teil gehen vor einer losen Buchstabenfolge.
+    assert headings("op") == ["OpenAI", "OpenRouter"]
+    assert headings("ai") == ["OpenAI"]
+    assert headings("or") == ["OpenRouter"]
+    result = ai_models(server, "--list", "--provider", "xyz", str(root))
+    assert result.returncode == 2
+    assert "xyz passt zu keinem Anbieter: anthropic, openai, openrouter" in result.stderr
 
 
 def test_check_without_keys_goes_by_the_catalogue(
