@@ -39,7 +39,7 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | `-c` \| `--check` | Jede Modell-Einstellung gegen die Liste ihres Anbieters prüfen (welche Variablen das sind: [Prüfen](#prüfen-und-nachfolger-eintragen)) |
 | `-e` \| `--example` | Die `.env.example` dazunehmen: `--check` prüft auch ihre Einstellungen, `--list` sucht auch in ihr nach OpenRouter; ohne die Option liest `ai-models` sie nicht |
 | `-u` \| `--update` | Nur mit `--check`: für jede unbekannte ID den Nachfolger eintragen |
-| `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter`. Ein Teil reicht, wenn seine Buchstaben in dieser Reihenfolge im Namen stehen, gleich ob groß oder klein: `anth` zeigt Anthropic, `oai` OpenAI, `open` OpenAI und OpenRouter. Passt der Teil auf keinen Anbieter, endet der Aufruf mit Exit-Code 2 |
+| `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter`. Ein Teil reicht, gleich ob groß oder klein. Es gilt der Anfang des Namens (`anth`, `open` zeigt OpenAI und OpenRouter), sonst ein zusammenhängender Teil (`ai`), sonst ein Kürzel ab dem ersten Buchstaben (`oai`, `or`). Passt der Teil auf keinen Anbieter, endet der Aufruf mit Exit-Code 2 |
 | `-h` \| `--help` | Hilfe anzeigen; ebenso ohne Argument |
 
 | Exit-Code | Bedeutung |

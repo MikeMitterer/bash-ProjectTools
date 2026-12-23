@@ -275,6 +275,10 @@ def test_provider_accepts_part_of_the_name(
     assert headings("OAI") == ["OpenAI"]
     # Passt ein Teil auf mehrere Anbieter, erscheint jede ihrer Listen.
     assert headings("open") == ["OpenAI", "OpenRouter"]
+    # Anfang und zusammenhängender Teil gehen vor einer losen Buchstabenfolge.
+    assert headings("op") == ["OpenAI", "OpenRouter"]
+    assert headings("ai") == ["OpenAI"]
+    assert headings("or") == ["OpenRouter"]
     result = ai_models(server, "--list", "--provider", "xyz", str(root))
     assert result.returncode == 2
     assert "xyz passt zu keinem Anbieter: anthropic, openai, openrouter" in result.stderr

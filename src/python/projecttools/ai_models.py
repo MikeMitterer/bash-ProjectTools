@@ -166,17 +166,25 @@ HINTS = (
 )
 
 
+def _abbreviates(name: str, part: str) -> bool:
+    """Kürzel: gleicher erster Buchstabe, die übrigen in dieser Reihenfolge im Namen."""
+    letters = iter(name)
+    return name.startswith(part[:1]) and all(char in letters for char in part)
+
+
 def matching_providers(part: str) -> list[str]:
-    """Anbieter, deren Name die Buchstaben von part in dieser Reihenfolge enthält, ohne
-    Rücksicht auf Groß- und Kleinschreibung: anth → anthropic, oai → openai,
-    open → openai und openrouter."""
+    """Anbieter zu einem Teil des Namens, ohne Rücksicht auf Groß- und Kleinschreibung.
+    Die erste Stufe mit Treffern gilt: Anfang des Namens (anth, op → openai und
+    openrouter), dann ein zusammenhängender Teil (ai → openai), dann ein Kürzel ab dem
+    ersten Buchstaben (oai → openai, or → openrouter)."""
     wanted = part.lower()
-    found = []
-    for name in PROVIDERS:
-        letters = iter(name)
-        if wanted and all(char in letters for char in wanted):
-            found.append(name)
-    return found
+    if not wanted:
+        return []
+    for matches in (str.startswith, str.__contains__, _abbreviates):
+        found = [name for name in PROVIDERS if matches(name, wanted)]
+        if found:
+            return found
+    return []
 
 
 class ModelsError(Exception):
