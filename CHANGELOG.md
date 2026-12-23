@@ -2,6 +2,18 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.22.0+261223.2313.a4797 — 2026-12-23
+
+ai-models --list ohne Schlüssel-Hinweis, --provider erkennt Teile des Anbieternamens
+
+### Features
+
+- --list ohne Schlüssel-Hinweis, --provider mit Teilen des Namens (T-119) (`e20ae8f`)
+
+### Fixes
+
+- --provider zieht Anfang und Namensteil einer losen Buchstabenfolge vor (T-119) (`3471d71`)
+
 ## v0.21.0+261223.1538.a0195 — 2026-12-23
 
 ai-models listet und prüft Modelle ohne API-Schlüssel über den Katalog models.dev
