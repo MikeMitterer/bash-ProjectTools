@@ -4,7 +4,9 @@
 
 `ai-models` zeigt, welche Modell-IDs Anthropic, OpenAI und OpenRouter gerade
 anbieten, neueste zuerst. Es prüft außerdem die Modell-Einstellungen in der `.env`
-eines Projekts gegen diese Listen und meldet veraltete oder unbekannte IDs.
+eines Projekts gegen diese Listen und meldet veraltete oder unbekannte IDs. Einen
+API-Schlüssel braucht es dafür nicht: Ohne ihn kommen die Listen von Anthropic und
+OpenAI aus dem öffentlichen Katalog [models.dev](https://models.dev).
 
 Die `.env` liest nur das Werkzeug. Ausgegeben werden nur Variablennamen und
 Modell-IDs, nie Schlüssel oder andere Werte. Darum kann auch ein KI-Agent den
@@ -23,6 +25,7 @@ Befehl aufrufen, ohne die Datei selbst zu öffnen.
 
 ```bash
 ai-models --list                            # Modelle aller genutzten Anbieter
+ai-models --check                           # .env des aktuellen Ordners prüfen
 ai-models --list --provider anthropic       # nur ein Anbieter
 ai-models --check ~/Projekte/app            # .env des Projekts prüfen
 ai-models --check --example .               # dazu die .env.example
@@ -31,10 +34,10 @@ ai-models --check --update --example .      # Nachfolger eintragen
 
 | Option | Bedeutung |
 |---|---|
-| `PROJEKT` | Ordner des Projekts mit der `.env`; Standard: der aktuelle Ordner |
+| `PROJEKT` | Ordner des Projekts mit der `.env`; Standard: der aktuelle Ordner, also seine `.env` (mit `--example` auch seine `.env.example`) |
 | `-l` \| `--list` | Verfügbare Modelle je Anbieter zeigen, mit Anzeigename und Grenzen, wo der Anbieter sie nennt |
 | `-c` \| `--check` | Jede Modell-Einstellung gegen die Liste ihres Anbieters prüfen (welche Variablen das sind: [Prüfen](#prüfen-und-nachfolger-eintragen)) |
-| `-e` \| `--example` | Auch die `.env.example` prüfen; ohne die Option liest `ai-models` sie nicht |
+| `-e` \| `--example` | Die `.env.example` dazunehmen: `--check` prüft auch ihre Einstellungen, `--list` sucht auch in ihr nach OpenRouter; ohne die Option liest `ai-models` sie nicht |
 | `-u` \| `--update` | Nur mit `--check`: für jede unbekannte ID den Nachfolger eintragen |
 | `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter` |
 | `-h` \| `--help` | Hilfe anzeigen; ebenso ohne Argument |
@@ -42,7 +45,7 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | Alles verfügbar bzw. alle Listen geholt |
-| 1 | Eine Einstellung ist unbekannt oder ließ sich nicht prüfen (Anbieter nicht erkannt, Wert ohne Modellform, Schlüssel fehlt), oder eine Abfrage scheiterte |
+| 1 | Eine Einstellung ist unbekannt oder ließ sich nicht prüfen (Anbieter nicht erkannt, Wert ohne Modellform, Liste nicht erreichbar), oder eine Abfrage scheiterte |
 | 2 | Falscher Aufruf |
 
 [↑ Übersicht](#übersicht)
@@ -54,11 +57,20 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | `anthropic` | `GET https://api.anthropic.com/v1/models` | `ANTHROPIC_API_KEY` |
 | `openai` | `GET https://api.openai.com/v1/models` | `OPENAI_API_KEY` |
 | `openrouter` | `GET https://openrouter.ai/api/v1/models` | keiner, die Liste ist öffentlich |
+| ohne Schlüssel | `GET https://models.dev/api.json` für `anthropic` und `openai` | keiner, der Katalog ist öffentlich |
 
-- **Schlüssel:** aus `PROJEKT/.env`, sonst aus der Umgebung. Jeder Schlüssel geht
-  nur an die feste Adresse seines Anbieters. Einer Weiterleitung folgt
-  `ai-models` nicht, die Abfrage endet dann mit ihrem HTTP-Status. Fehlt ein
-  Schlüssel, nennt `ai-models` ihn und fragt diesen Anbieter nicht ab.
+- **Schlüssel:** aus `PROJEKT/.env`, sonst aus der Umgebung; aus der
+  `.env.example` nie. Jeder Schlüssel geht nur an die feste Adresse seines
+  Anbieters. Einer Weiterleitung folgt `ai-models` nicht, die Abfrage endet dann
+  mit ihrem HTTP-Status.
+- **Ohne Schlüssel** kommen Anthropic und OpenAI aus dem Katalog models.dev.
+  `ai-models` meldet das mit dem Pfad der geprüften `.env`. Die Überschrift trägt
+  „laut Katalog models.dev“, bei `--check` jedes Ergebnis „laut Katalog“. Der
+  Katalog ist nicht kontobezogen und kann einige Tage hinter den Anbietern
+  liegen. Zurückgezogene Modelle (`status: deprecated`) lässt `ai-models` weg,
+  sodass `--check` für sie einen Nachfolger nennt. Der Katalog wird einmal je
+  Lauf geholt (rund 7 MB) und bekommt weder einen Schlüssel noch einen Wert der
+  `.env`.
 - **OpenRouter** erscheint nur, wenn das Projekt es nutzt: `OPENROUTER_API_KEY` ist
   gesetzt, eine Variable beginnt mit `OPENROUTER_`, oder `openrouter` steht in
   `package.json`, `deno.json`, `pyproject.toml` oder `requirements*.txt`.
@@ -86,8 +98,8 @@ ai-models --check --update --example .      # Nachfolger eintragen
   `_DIR`, `_FILE`, `_URL`, `_HOST`, `_PORT`, `_PROVIDER`, `_TIMEOUT` oder
   `_TEMPERATURE`.
 - **Was nicht geprüft werden kann, bleibt offen** (Exit-Code 1): ein nicht
-  erkannter Anbieter, ein Wert ohne die Modellform seines Anbieters, ein fehlender
-  Schlüssel. Leere Einstellungen zählen nicht.
+  erkannter Anbieter, ein Wert ohne die Modellform seines Anbieters, eine Liste
+  oder ein Katalog, der nicht erreichbar ist. Leere Einstellungen zählen nicht.
 - **Werte in der Ausgabe:** Eine ID erscheint nur, wenn sie keinem anderen Wert
   der geprüften Dateien gleicht und entweder in der Liste des Anbieters steht
   (etwa auch `ft:gpt-…`) oder die übliche Form seiner IDs hat.

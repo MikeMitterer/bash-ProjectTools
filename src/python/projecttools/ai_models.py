@@ -1,9 +1,10 @@
 """ai-models: verfügbare KI-Modelle anzeigen und die Modell-Einstellungen eines Projekts prüfen.
 
-Die Listen kommen von den Anbietern selbst (Anthropic, OpenAI, OpenRouter). Schlüssel
+Die Listen kommen von den Anbietern selbst (Anthropic, OpenAI, OpenRouter); fehlt der
+Schlüssel von Anthropic oder OpenAI, aus dem öffentlichen Katalog models.dev. Schlüssel
 und die übrigen Werte der .env liest nur dieses Werkzeug; ausgegeben werden nur
 Variablennamen, Modell-IDs und das Ergebnis. Ein Schlüssel geht nur an seinen Anbieter,
-OpenRouter wird ohne Schlüssel abgefragt (die Liste ist öffentlich).
+OpenRouter und der Katalog werden ohne Schlüssel abgefragt (beide Listen sind öffentlich).
 """
 
 from __future__ import annotations
@@ -47,6 +48,10 @@ MODEL_SHAPE = {
     ),
     "openrouter": re.compile(r"[a-z0-9][a-z0-9._-]*/[A-Za-z0-9]"),
 }
+# Öffentlicher Katalog für Anthropic und OpenAI ohne Schlüssel; AI_MODELS_CATALOG_URL
+# aus der Umgebung lenkt ihn um (Tests).
+CATALOG_URL = "https://models.dev/api.json"
+CATALOG_LABEL = "Katalog models.dev"
 # Dateien, deren Erwähnung von OpenRouter zeigt, dass das Projekt es nutzt.
 DEPENDENCY_FILES = ("package.json", "deno.json", "pyproject.toml")
 
@@ -104,6 +109,29 @@ def _openrouter(page: dict) -> list[Model]:
                 detail,
             )
         )
+    return models
+
+
+def _day(value: object) -> float:
+    """Zeitpunkt eines Datums JJJJ-MM-TT, sonst 0."""
+    try:
+        return datetime.fromisoformat(str(value)).replace(tzinfo=UTC).timestamp()
+    except ValueError:
+        return 0
+
+
+def _catalog(catalog: dict, provider: str) -> list[Model]:
+    """Modelle des Anbieters im Katalog, ohne zurückgezogene (status deprecated)."""
+    models = []
+    for entry in catalog[provider]["models"].values():
+        if entry.get("status") == "deprecated":
+            continue
+        created = _day(entry.get("release_date"))
+        output = (entry.get("limit") or {}).get("output")
+        details = [f"seit {str(entry['release_date'])[:10]}" if created else ""]
+        details.append(f"bis {output} Tokens Ausgabe" if isinstance(output, int) else "")
+        detail = ", ".join(part for part in details if part)
+        models.append(Model(str(entry["id"]), str(entry.get("name") or ""), created, detail))
     return models
 
 
@@ -188,36 +216,69 @@ def _clean(text: str) -> str:
     return CONTROL.sub("", text)
 
 
-def fetch_models(provider: Provider, key: str) -> list[Model]:
-    """Liste des Anbieters, neueste zuerst. Meldungen nennen nur den HTTP-Status, nie die
-    Antwort: Manche Anbieter wiederholen darin Teile des Schlüssels. Einträge, deren ID
-    nicht die Form einer Modell-ID hat, fallen weg; so kann --update nur solche eintragen."""
+def _download(label: str, load: Callable[[], list[dict]], key_variable: str = "") -> list[dict]:
+    """Antworten einer Quelle. Meldungen nennen nur den HTTP-Status, nie die Antwort:
+    Manche Anbieter wiederholen darin Teile des Schlüssels."""
     try:
-        pages = _pages(provider, key)
+        return load()
     except urllib.error.HTTPError as error:
         step = ""
-        if error.code in (401, 403) and provider.needs_key:
-            step = f"{provider.key_variable} prüfen"
+        if error.code in (401, 403) and key_variable:
+            step = f"{key_variable} prüfen"
         elif 300 <= error.code < 400:
             step = "Weiterleitungen folgt ai-models nicht; Adresse des Anbieters prüfen"
-        message = f"{provider.label}: Abfrage scheiterte (HTTP {error.code})"
-        raise ModelsError(message, step) from None
+        raise ModelsError(f"{label}: Abfrage scheiterte (HTTP {error.code})", step) from None
     except (urllib.error.URLError, OSError, ValueError) as error:
         reason = getattr(error, "reason", None) or type(error).__name__
-        raise ModelsError(f"{provider.label}: nicht erreichbar ({_clean(str(reason))})") from None
+        raise ModelsError(f"{label}: nicht erreichbar ({_clean(str(reason))})") from None
+
+
+def _readable(label: str, parse: Callable[[], list[Model]], shape: str = "") -> list[Model]:
+    """Gelesene Einträge ohne Steuerzeichen im Namen. Einträge, deren ID nicht die Form
+    einer Modell-ID (bei shape: des Anbieters) hat, fallen weg; so kann --update nur
+    solche eintragen."""
     try:
-        models = [model for page in pages for model in provider.parse(page)]
+        models = parse()
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
-        raise ModelsError(f"{provider.label}: Antwort nicht lesbar") from None
-    models = [
+        raise ModelsError(f"{label}: Antwort nicht lesbar") from None
+    return [
         Model(model.id, _clean(model.name), model.created, model.detail)
         for model in models
-        if MODEL_ID.fullmatch(model.id)
+        if MODEL_ID.fullmatch(model.id) and (not shape or MODEL_SHAPE[shape].match(model.id))
     ]
+
+
+def _newest_first(models: list[Model]) -> list[Model]:
+    return sorted(models, key=lambda model: (model.created, model.id), reverse=True)
+
+
+def fetch_models(provider: Provider, key: str) -> list[Model]:
+    """Liste des Anbieters, neueste zuerst."""
+    variable = provider.key_variable if provider.needs_key else ""
+    pages = _download(provider.label, lambda: _pages(provider, key), variable)
+    models = _readable(
+        provider.label, lambda: [model for page in pages for model in provider.parse(page)]
+    )
     if provider.key == "anthropic":
         # Die API liefert neueste zuerst.
         return models
-    return sorted(models, key=lambda model: model.created, reverse=True)
+    return _newest_first(models)
+
+
+def fetch_catalog() -> dict:
+    """Der ganze Katalog, ohne Schlüssel und ohne Werte des Projekts abgefragt."""
+    url = os.environ.get("AI_MODELS_CATALOG_URL") or CATALOG_URL
+    catalog = _download(CATALOG_LABEL, lambda: [_get(url, {})])[0]
+    if not isinstance(catalog, dict):
+        raise ModelsError(f"{CATALOG_LABEL}: Antwort nicht lesbar")
+    return catalog
+
+
+def catalog_models(catalog: dict, provider: Provider) -> list[Model]:
+    """Modelle des Anbieters laut Katalog, neueste zuerst, nur IDs in seiner Form."""
+    return _newest_first(
+        _readable(CATALOG_LABEL, lambda: _catalog(catalog, provider.key), provider.key)
+    )
 
 
 # ─── Projekt auswerten ─────────────────────────────────────────────────────────
@@ -359,32 +420,57 @@ class Printer:
 
 
 class Session:
-    """Abfragen eines Laufs: jeder Anbieter höchstens einmal, Fehler werden gesammelt."""
+    """Abfragen eines Laufs: jeder Anbieter und der Katalog höchstens einmal, Fehler werden
+    gesammelt und je Quelle einmal gemeldet."""
 
     def __init__(self, project: Project) -> None:
         self.project = project
         self.cache: dict[str, list[Model] | None] = {}
+        self.from_catalog: set[str] = set()
+        self.catalog: dict | ModelsError | None = None
         self.failed = False
+
+    def _catalog(self) -> dict:
+        if self.catalog is None:
+            try:
+                self.catalog = fetch_catalog()
+            except ModelsError as error:
+                report(error)
+                self.failed = True
+                self.catalog = error
+        if isinstance(self.catalog, ModelsError):
+            raise self.catalog
+        return self.catalog
 
     def models(self, provider: Provider) -> list[Model] | None:
         if provider.key in self.cache:
             return self.cache[provider.key]
         key = self.project.key(provider)
         result: list[Model] | None = None
-        if provider.needs_key and not key:
-            where = shlex.quote(str(self.project.root / ENV_FILE))
-            notice(
-                f"{provider.label} nicht abgefragt: {provider.key_variable} fehlt",
-                f"{provider.key_variable} in {where} oder in der Umgebung setzen",
-            )
-        else:
-            try:
+        try:
+            if provider.needs_key and not key:
+                where = shlex.quote(str(self.project.root / ENV_FILE))
+                notice(
+                    f"{provider.label} laut {CATALOG_LABEL}, nicht kontobezogen: "
+                    f"{provider.key_variable} fehlt",
+                    f"Für die Liste des Kontos {provider.key_variable} in {where} "
+                    "oder in der Umgebung setzen",
+                )
+                catalog = self._catalog()
+                self.from_catalog.add(provider.key)
+                result = catalog_models(catalog, provider)
+            else:
                 result = fetch_models(provider, key)
-            except ModelsError as error:
+        except ModelsError as error:
+            if error is not self.catalog:
                 report(error)
-                self.failed = True
+            self.failed = True
         self.cache[provider.key] = result
         return result
+
+    def source(self, provider: Provider) -> str:
+        """Zusatz für Ergebnisse aus dem Katalog statt aus der Liste des Anbieters."""
+        return " laut Katalog" if provider.key in self.from_catalog else ""
 
 
 def run_list(project: Project, only: str | None) -> int:
@@ -399,7 +485,8 @@ def run_list(project: Project, only: str | None) -> int:
         models = session.models(provider)
         if models is None:
             continue
-        out.write(theme.heading(f"{provider.label} ({len(models)})"))
+        source = f", laut {CATALOG_LABEL}" if provider.key in session.from_catalog else ""
+        out.write(theme.heading(f"{provider.label} ({len(models)}{source})"))
         for model in models:
             text = ", ".join(part for part in (model.name, model.detail) if part)
             out.write(theme.line(model.id, text))
@@ -460,7 +547,7 @@ def run_check(project: Project, update: bool, example: bool) -> int:
             continue
         rows: list[Row] = []
         changes: dict[int, str] = {}
-        updated: list[tuple[Row, str, str]] = []
+        updated: list[tuple[Row, str, str, str]] = []
         for entry in [entry for entry in env.entries if is_setting(entry.name)]:
             if not entry.value:
                 rows.append(Row(entry.name, "leer, nicht geprüft"))
@@ -484,10 +571,12 @@ def run_check(project: Project, update: bool, example: bool) -> int:
                 text = f"? {shown}: nicht geprüft ({provider.label})"
                 rows.append(Row(entry.name, text, "WARNING"))
                 continue
+            source = session.source(provider)
             listed = available(entry.value, models)
             if listed:
                 alias = f" (Alias für {listed})" if listed != entry.value else ""
-                rows.append(Row(entry.name, f"✓ {entry.value} verfügbar{alias}", "SUCCESS"))
+                text = f"✓ {entry.value} verfügbar{source}{alias}"
+                rows.append(Row(entry.name, text, "SUCCESS"))
                 continue
             if not shaped:
                 problems += 1
@@ -498,14 +587,14 @@ def run_check(project: Project, update: bool, example: bool) -> int:
             if update and follow and entry.editable:
                 changes[entry.line] = follow
                 row = Row(entry.name, "")
-                updated.append((row, shown, follow))
+                updated.append((row, shown, follow, source))
                 rows.append(row)
                 continue
             problems += 1
             fixable += 1 if follow else 0
             if name not in open_providers:
                 open_providers.append(name)
-            text = f"✗ {shown} unbekannt oder zurückgezogen"
+            text = f"✗ {shown}{source} unbekannt oder zurückgezogen"
             text += f"; Nachfolger: {follow}" if follow else "; kein Nachfolger gefunden"
             rows.append(Row(entry.name, text, "DANGER"))
         written = True
@@ -518,9 +607,9 @@ def run_check(project: Project, update: bool, example: bool) -> int:
                 problems += len(changes)
                 written = False
         # Erst nach dem Schreiben steht fest, ob ein Nachfolger eingetragen ist.
-        for row, shown, follow in updated:
+        for row, shown, follow, source in updated:
             if written:
-                row.text, row.role = f"✓ {shown} → {follow} eingetragen", "SUCCESS"
+                row.text, row.role = f"✓ {shown} → {follow} eingetragen{source}", "SUCCESS"
             else:
                 row.text, row.role = f"✗ {shown} → {follow} nicht eingetragen", "DANGER"
         out.write(theme.heading(str(env.path)))
@@ -558,7 +647,7 @@ class ModelsParser(argparse.ArgumentParser):
             [
                 theme.line(
                     p.key,
-                    f"{p.label}, Schlüssel {p.key_variable}"
+                    f"{p.label}, Schlüssel {p.key_variable}; ohne ihn laut {CATALOG_LABEL}"
                     if p.needs_key
                     else f"{p.label}, ohne Schlüssel; nur wenn das Projekt es nutzt",
                 )
@@ -586,7 +675,11 @@ zuerst, und prüft die Modell-Einstellungen in der .env eines Projekts dagegen.
 Ausgegeben werden nur Variablennamen und Modell-IDs, nie Schlüssel oder andere Werte.
 
 Woher die Angaben kommen:
-  Schlüssel aus PROJEKT/.env, sonst aus der Umgebung; jeder geht nur an seinen Anbieter
+  Ohne PROJEKT gilt der aktuelle Ordner: seine .env, mit --example auch seine .env.example
+  Schlüssel aus PROJEKT/.env, sonst aus der Umgebung; jeder geht nur an seinen Anbieter,
+  aus der .env.example liest ai-models nie einen Schlüssel
+  Ohne Schlüssel kommen Anthropic und OpenAI aus dem öffentlichen Katalog models.dev:
+  ohne zurückgezogene Modelle und nicht kontobezogen; er bekommt keinen Wert der .env
   Geprüft wird jede Variable mit MODEL im Namen, außer mit KEY, TOKEN, SECRET,
   PASSWORD, PATH, DIR, FILE, URL, HOST, PORT, PROVIDER, TIMEOUT oder TEMPERATURE
   Ein Wert erscheint nur, wenn die Liste des Anbieters ihn führt oder er dessen Form hat
@@ -632,7 +725,8 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         "-e",
         "--example",
         action="store_true",
-        help="Prüft auch die .env.example; Standard: nur die .env.",
+        help="Nimmt die .env.example dazu: --check prüft auch ihre Einstellungen, "
+        "--list sucht auch in ihr nach OpenRouter; Standard: nur die .env.",
     )
     options.add_argument(
         "-u",
@@ -662,7 +756,8 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
 def main(arguments: list[str] | None = None) -> int:
     options = parse_args(sys.argv[1:] if arguments is None else arguments)
     try:
-        project = load_project(Path(options.project), options.example)
+        # Absolut, damit Meldungen den Ordner nennen, auch ohne PROJEKT.
+        project = load_project(Path(options.project).absolute(), options.example)
         if options.list:
             return run_list(project, options.provider)
         return run_check(project, options.update, options.example)

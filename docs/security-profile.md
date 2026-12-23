@@ -31,10 +31,11 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
   lesbare Datei nennt nur den Fehlertyp, nie eine Zeile (Tests mit Kanarienwerten
   in `tests/python/test_ai_models.py`). Gelesen und geschrieben wird in
   `src/python/projecttools/env_file.py`.
-- **Antworten der Anbieter** gelten als fremde Daten: Einträge, deren ID nicht die
-  Form einer Modell-ID hat, fallen weg, sodass `--update` nur solche IDs in eine
-  Datei schreibt; Steuerzeichen in Anzeigenamen entfernt `ai-models` vor der
-  Ausgabe.
+- **Antworten der Anbieter und des Katalogs models.dev** gelten als fremde Daten:
+  Einträge, deren ID nicht die Form einer Modell-ID hat, fallen weg, beim Katalog
+  auch IDs ohne die Form des Anbieters (`claude-…`, `gpt-…` …), sodass `--update`
+  nur solche IDs in eine Datei schreibt; Steuerzeichen in Anzeigenamen entfernt
+  `ai-models` vor der Ausgabe.
 
 ## Speicherorte
 
@@ -55,7 +56,9 @@ Angelegt mit T-113 (Anmeldung von `screenshots`). Erhoben sind bisher
 
 - ProjectTools führt keine eigenen Schlüssel oder Tokens.
 - `ai-models` schickt `ANTHROPIC_API_KEY` nur an Anthropic und `OPENAI_API_KEY`
-  nur an OpenAI, je im Kopf der Anfrage; OpenRouter fragt es ohne Schlüssel ab.
+  nur an OpenAI, je im Kopf der Anfrage; OpenRouter und den Katalog models.dev
+  fragt es ohne Schlüssel, ohne Abfrageteil und ohne Wert der `.env` ab (Test
+  `test_list_without_keys_comes_from_the_catalogue_which_gets_nothing`).
   Einer Weiterleitung folgt es nicht, denn urllib gäbe den Kopf samt Schlüssel an
   das neue Ziel weiter (Test `test_key_never_follows_a_redirect`).
   Fehlermeldungen nennen nur den HTTP-Status, nie die Antwort, weil Anbieter
@@ -82,9 +85,10 @@ Passwort entsteht mit `crypto.getRandomValues` nach `login.passwordRule`.
   erreichen (Health- und Doctor-Abfrage). Die Seiten lädt Chrome; Anfragen an
   andere Herkünfte als `baseUrl` und `allowedOrigins` bricht das Routing ab,
   und der Lauf scheitert.
-- **Netz von `ai-models`:** nur die festen Listenadressen der drei Anbieter
-  (https). `AI_MODELS_ANTHROPIC_URL`, `AI_MODELS_OPENAI_URL` und
-  `AI_MODELS_OPENROUTER_URL` lenken sie für Tests um. Gelesen werden sie nur aus
+- **Netz von `ai-models`:** nur die festen Listenadressen der drei Anbieter und,
+  wenn ein Schlüssel fehlt, `https://models.dev/api.json`.
+  `AI_MODELS_ANTHROPIC_URL`, `AI_MODELS_OPENAI_URL`, `AI_MODELS_OPENROUTER_URL` und
+  `AI_MODELS_CATALOG_URL` lenken sie für Tests um. Gelesen werden sie nur aus
   der Umgebung des Aufrufs, nie aus der `.env` des Projekts, denn sonst könnte
   ein Projekt den Schlüssel an eine fremde Adresse schicken lassen.
 
