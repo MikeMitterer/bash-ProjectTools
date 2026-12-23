@@ -159,11 +159,24 @@ PROVIDERS = {
 
 HINTS = (
     ("Modelle anzeigen", "ai-models --list"),
-    ("Nur ein Anbieter", "ai-models --list --provider anthropic"),
+    ("Nur ein Anbieter", "ai-models --list --provider anth"),
     ("Projekt prüfen", "ai-models --check ~/Projekte/app"),
     ("Mit .env.example", "ai-models --check --example ."),
     ("Nachfolger eintragen", "ai-models --check --update --example ."),
 )
+
+
+def matching_providers(part: str) -> list[str]:
+    """Anbieter, deren Name die Buchstaben von part in dieser Reihenfolge enthält, ohne
+    Rücksicht auf Groß- und Kleinschreibung: anth → anthropic, oai → openai,
+    open → openai und openrouter."""
+    wanted = part.lower()
+    found = []
+    for name in PROVIDERS:
+        letters = iter(name)
+        if wanted and all(char in letters for char in wanted):
+            found.append(name)
+    return found
 
 
 class ModelsError(Exception):
@@ -423,8 +436,10 @@ class Session:
     """Abfragen eines Laufs: jeder Anbieter und der Katalog höchstens einmal, Fehler werden
     gesammelt und je Quelle einmal gemeldet."""
 
-    def __init__(self, project: Project) -> None:
+    def __init__(self, project: Project, explain: bool = True) -> None:
         self.project = project
+        # Hinweis, wenn ein Schlüssel fehlt; --list zeigt die Quelle nur in der Überschrift.
+        self.explain = explain
         self.cache: dict[str, list[Model] | None] = {}
         self.from_catalog: set[str] = set()
         self.catalog: dict | ModelsError | None = None
@@ -449,13 +464,14 @@ class Session:
         result: list[Model] | None = None
         try:
             if provider.needs_key and not key:
-                where = shlex.quote(str(self.project.root / ENV_FILE))
-                notice(
-                    f"{provider.label} laut {CATALOG_LABEL}, nicht kontobezogen: "
-                    f"{provider.key_variable} fehlt",
-                    f"Für die Liste des Kontos {provider.key_variable} in {where} "
-                    "oder in der Umgebung setzen",
-                )
+                if self.explain:
+                    where = shlex.quote(str(self.project.root / ENV_FILE))
+                    notice(
+                        f"{provider.label} laut {CATALOG_LABEL}, nicht kontobezogen: "
+                        f"{provider.key_variable} fehlt",
+                        f"Für die Liste des Kontos {provider.key_variable} in {where} "
+                        "oder in der Umgebung setzen",
+                    )
                 catalog = self._catalog()
                 self.from_catalog.add(provider.key)
                 result = catalog_models(catalog, provider)
@@ -473,11 +489,11 @@ class Session:
         return " laut Katalog" if provider.key in self.from_catalog else ""
 
 
-def run_list(project: Project, only: str | None) -> int:
+def run_list(project: Project, only: list[str] | None) -> int:
     theme = Theme()
-    session = Session(project)
+    session = Session(project, explain=False)
     out = Printer(project.secrets())
-    names = [only] if only else ["anthropic", "openai"]
+    names = only or ["anthropic", "openai"]
     if not only and project.uses_openrouter():
         names.append("openrouter")
     for name in names:
@@ -739,8 +755,8 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         "-p",
         "--provider",
         metavar="NAME",
-        choices=list(PROVIDERS),
-        help="Bei --list nur diesen Anbieter: anthropic, openai oder openrouter.",
+        help="Bei --list nur diese Anbieter: anthropic, openai oder openrouter, auch "
+        "abgekürzt (anth, oai); passt ein Teil auf mehrere, erscheint jede Liste (open).",
     )
     options.add_argument("-h", "--help", action="help", help="Zeigt diese Hilfe.")
     parsed = parser.parse_args(arguments or ["--help"])
@@ -750,6 +766,13 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         parser.error("--update gilt nur mit --check")
     if parsed.provider and not parsed.list:
         parser.error("--provider gilt nur mit --list")
+    if parsed.provider is not None:
+        found = matching_providers(parsed.provider)
+        if not found:
+            names = ", ".join(PROVIDERS)
+            part = _clean(parsed.provider)
+            parser.error(f"--provider {part} passt zu keinem Anbieter: {names}")
+        parsed.provider = found
     return parsed
 
 

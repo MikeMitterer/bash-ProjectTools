@@ -26,7 +26,7 @@ Befehl aufrufen, ohne die Datei selbst zu öffnen.
 ```bash
 ai-models --list                            # Modelle aller genutzten Anbieter
 ai-models --check                           # .env des aktuellen Ordners prüfen
-ai-models --list --provider anthropic       # nur ein Anbieter
+ai-models --list --provider anth            # nur ein Anbieter, auch abgekürzt
 ai-models --check ~/Projekte/app            # .env des Projekts prüfen
 ai-models --check --example .               # dazu die .env.example
 ai-models --check --update --example .      # Nachfolger eintragen
@@ -39,7 +39,7 @@ ai-models --check --update --example .      # Nachfolger eintragen
 | `-c` \| `--check` | Jede Modell-Einstellung gegen die Liste ihres Anbieters prüfen (welche Variablen das sind: [Prüfen](#prüfen-und-nachfolger-eintragen)) |
 | `-e` \| `--example` | Die `.env.example` dazunehmen: `--check` prüft auch ihre Einstellungen, `--list` sucht auch in ihr nach OpenRouter; ohne die Option liest `ai-models` sie nicht |
 | `-u` \| `--update` | Nur mit `--check`: für jede unbekannte ID den Nachfolger eintragen |
-| `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter` |
+| `-p` \| `--provider NAME` | Nur mit `--list`: `anthropic`, `openai` oder `openrouter`. Ein Teil reicht, wenn seine Buchstaben in dieser Reihenfolge im Namen stehen, gleich ob groß oder klein: `anth` zeigt Anthropic, `oai` OpenAI, `open` OpenAI und OpenRouter. Passt der Teil auf keinen Anbieter, endet der Aufruf mit Exit-Code 2 |
 | `-h` \| `--help` | Hilfe anzeigen; ebenso ohne Argument |
 
 | Exit-Code | Bedeutung |
@@ -64,8 +64,9 @@ ai-models --check --update --example .      # Nachfolger eintragen
   Anbieters. Einer Weiterleitung folgt `ai-models` nicht, die Abfrage endet dann
   mit ihrem HTTP-Status.
 - **Ohne Schlüssel** kommen Anthropic und OpenAI aus dem Katalog models.dev.
-  `ai-models` meldet das mit dem Pfad der geprüften `.env`. Die Überschrift trägt
-  „laut Katalog models.dev“, bei `--check` jedes Ergebnis „laut Katalog“. Der
+  `--check` meldet das mit dem Pfad der geprüften `.env` und kennzeichnet jedes
+  Ergebnis mit „laut Katalog“; bei `--list` trägt nur die Überschrift „laut
+  Katalog models.dev“, ein Hinweis auf den fehlenden Schlüssel entfällt. Der
   Katalog ist nicht kontobezogen und kann einige Tage hinter den Anbietern
   liegen. Zurückgezogene Modelle (`status: deprecated`) lässt `ai-models` weg,
   sodass `--check` für sie einen Nachfolger nennt. Der Katalog wird einmal je
