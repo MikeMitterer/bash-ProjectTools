@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.21.0+261223.1538.a0195 — 2026-12-23
+
+ai-models listet und prüft Modelle ohne API-Schlüssel über den Katalog models.dev
+
+### Features
+
+- Modelle ohne API-Schlüssel aus dem Katalog models.dev (T-118) (`c2d2e32`)
+
 ## v0.20.0+261222.1735.5ae1a — 2026-12-22
 
 ai-models zeigt verfügbare KI-Modelle und prüft die Modelle in der Projekt-Konfiguration
